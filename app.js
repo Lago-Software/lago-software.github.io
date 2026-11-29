@@ -2344,13 +2344,15 @@ function pdfBuild(title,sub,foot,fn,o){
   const wrapT=(t,mw,sz,b)=>{const out=[];String(t==null?'':t).split('\n').forEach(par=>{let l='';par.split(' ').forEach(wd=>{const nl=l?l+' '+wd:wd;if(l&&tw(nl,sz,b)>mw){out.push(l);l=wd}else l=nl;
     while(l.length>1&&tw(l,sz,b)>mw){let k=l.length;while(k>1&&tw(l.slice(0,k),sz,b)>mw)k--;out.push(l.slice(0,k));l=l.slice(k)}});out.push(l)});return out};
   const bottom=V2?60:62;
+  let D=1;const S1=n=>n*(.6+.4*D); /* densité : la mise en page est calculée plusieurs fois, on garde la plus aérée qui ne coûte pas de page de plus */
+  const clip=(t,mw,sz,b)=>{t=String(t==null?'':t);if(tw(t,sz,b)<=mw)return t;while(t.length>1&&tw(t+'…',sz,b)>mw)t=t.slice(0,-1);return t.trimEnd()+'…'}; /* texte trop long : coupé avec … plutôt que de déborder */
   function np(){
     if(!V2){cur=[];pages.push(cur);rect(M,H-34,W-2*M,3,'1 0.48 0.1');if(LG){const hh=36,ww=Math.min(170,hh*LG.w/LG.h);cur.push(`q ${ww.toFixed(1)} 0 0 ${(ww*LG.h/LG.w).toFixed(1)} ${M} ${H-72} cm /Im1 Do Q`)}else op(M,H-62,(st.name||'WE FLY').toUpperCase(),22,1,'0.1 0.3 0.84');op(M,H-84,title,13,1);if(sub)op(W-M-sub.length*5.2,H-62,sub,10,0,'0.4 0.45 0.55');rect(M,H-92,W-2*M,1,'0.85 0.88 0.93');y=H-114;return}
     const first=!pages.length;cur=[];pages.push(cur);
     rect(0,H-9,W,9,NAVY);rect(0,H-9,132,9,ORG);
     if(first){
       if(LG){const hh=34,ww=Math.min(150,hh*LG.w/LG.h),ih=ww*LG.h/LG.w;cur.push(`q ${ww.toFixed(1)} 0 0 ${ih.toFixed(1)} ${M} ${(H-30-ih).toFixed(1)} cm /Im1 Do Q`)}
-      else op(M,H-47,st.name||'We Fly',18,1,BLUE);
+      else op(M,H-47,clip(st.name||'We Fly',W-2*M-Math.max(tw(foot,8,0),o.ref?tw('Réf. '+o.ref,8,1):0)-24,18,1),18,1,BLUE);
       opR(W-M,H-46,foot,8,0,MUT);if(o.ref)opR(W-M,H-58,'Réf. '+o.ref,8,1,MUT);
       const bw=o.badge?tw(o.badge[0],9.5,1)+30:0,aw=W-2*M-30-14-bw-(bw?14:0);let ts=21;while(ts>16&&tw(title,ts,1)>aw)ts-=.5;const tl=wrapT(title,aw,ts,1).slice(0,2);
       const pt=H-72,b0=pt-14-ts*.8,ph=14+ts*.8+(tl.length-1)*(ts+4)+(sub?21:0)+13;
@@ -2360,7 +2362,7 @@ function pdfBuild(title,sub,foot,fn,o){
       if(sub)op(M+30,b0-(tl.length-1)*(ts+4)-22,sub,11.5,0,MUT);
       y=pt-ph-16;
     }else{
-      op(M,H-36,st.name||'We Fly',11,1,BLUE);opR(W-M,H-36,title+(sub?'  ·  '+sub:''),8.5,0,MUT);rect(M,H-46,W-2*M,.7,HAIR);y=H-70;
+      const nm2=clip(st.name||'We Fly',(W-2*M)*.45,11,1);op(M,H-36,nm2,11,1,BLUE);opR(W-M,H-36,clip(title+(sub?'  ·  '+sub:''),W-2*M-tw(nm2,11,1)-24,8.5,0),8.5,0,MUT);rect(M,H-46,W-2*M,.7,HAIR);y=H-70;
     }
   }
   const need=n=>{if(y-n<bottom)np()};
@@ -2370,11 +2372,14 @@ function pdfBuild(title,sub,foot,fn,o){
     /* grille de champs : intitulé en petit, valeur en dessous */
     const grid=(items,cols,card)=>{
       cols=Math.max(1,Math.min(cols||items.length,4));const pad=card?12:0,gx=14,cw=(CW-2*pad-gx*(cols-1))/cols,rows=[];
-      for(let i=0;i<items.length;i+=cols){const cells=items.slice(i,i+cols).map(it=>{const v=none(it[1]);return{l:it[0],v:v[0],c:v[1],ls:wrapT(v[0],cw,10.5,1)}});rows.push({cells,h:12+Math.max(...cells.map(c=>c.ls.length))*13.5+8})}
+      for(let i=0;i<items.length;i+=cols){const cells=items.slice(i,i+cols).map(it=>{const v=none(it[1]),big=!!it[2]&&v[1]!==MUT;return{l:it[0],v:v[0],c:v[1],u:big?it[2]:'',big,ls:big?[v[0]]:wrapT(v[0],cw,11,1)}});
+        const hb=cells.some(c=>c.big);rows.push({cells,hb,h:S1(12)+Math.max(hb?22:0,...cells.map(c=>c.ls.length*14))+S1(8)})}
       const th=rows.reduce((a,r)=>a+r.h,0)+(card?2*pad-8:0);need(Math.min(th,160)+6);
       if(card)rr(M,y-th,CW,th,10,'0.962 0.970 0.988',HAIR,.8);
       let yy=y-(card?pad:0);
-      rows.forEach(r=>{r.cells.forEach((c,j)=>{const x=M+pad+j*(cw+gx);op(x,yy-8,c.l,8,0,MUT);c.ls.forEach((ln,k)=>op(x,yy-21-k*13.5,ln,10.5,c.c===MUT?0:1,c.c))});yy-=r.h});
+      rows.forEach(r=>{r.cells.forEach((c,j)=>{const x=M+pad+j*(cw+gx);op(x,yy-S1(8),c.l,8.5,0,MUT);const vb=S1(12)+(r.hb?17:9);
+        if(c.big){op(x,yy-vb,c.v,17,1,c.c);op(x+tw(c.v,17,1)+4,yy-vb,c.u,9.5,0,MUT)}
+        else c.ls.forEach((ln,k)=>op(x,yy-vb-k*14,ln,11,c.c===MUT?0:1,c.c))});yy-=r.h});
       y-=th+(card?12:6);
     };
     return{
@@ -2382,23 +2387,24 @@ function pdfBuild(title,sub,foot,fn,o){
       meta:(items,cols)=>grid(items,cols,true),
       fields:(items,cols)=>grid(items,cols,false),
       kv:(l,v)=>grid([[l,v]],1,false),
-      sec:(t,right)=>{need(54);y-=18;rect(M,y-3,3.5,15,ORG);op(M+11,y,t,12,1,INK);if(right)opR(W-M,y+.5,right,8.5,0,MUT);rect(M,y-11,CW,.7,HAIR);y-=18},
-      sum:tiles=>{const n=tiles.length,g=10,tl=(CW-g*(n-1))/n,h=46;need(h+14);
+      sec:(t,right)=>{need(100);y-=S1(18);rect(M,y-3,3.5,15,ORG);op(M+11,y,t,12,1,INK);if(right)opR(W-M,y+.5,right,9,0,MUT);rect(M,y-11,CW,.7,HAIR);y-=S1(18)},
+      sum:tiles=>{const n=tiles.length,g=10,tl=(CW-g*(n-1))/n,h=S1(48);need(h+14);
         tiles.forEach((t,i)=>{const x=M+i*(tl+g),T=TONE[t[2]]||TONE.mute,ns=String(t[0]);rr(x,y-h,tl,h,10,T.bg,T.bd,.8);op(x+16,y-h/2-8,ns,24,1,T.fg);op(x+16+tw(ns,24,1)+9,y-h/2-3.5,t[1],9.5,1,T.fg)});y-=h+10},
       chk:(l,s,note,val)=>{
-        const k=(s==='C'||s==='ok')?'ok':(s==='NC'||s==='ko')?'bad':s==='SO'?'mute':'none',T=TONE[k==='none'?'mute':k];
-        const lab=k==='ok'?'Conforme':k==='bad'?'Non conforme':k==='mute'?'Sans objet':'Non renseigné',pw=tw(lab,8,1)+18,px=W-M-pw-4;
-        const vw=val?tw(val,10.5,1)+14:0,lw=px-12-vw-(M+34),ls=wrapT(l,lw,10.5,0),ns=note?wrapT(note,px-12-(M+34),9,2):[];
-        const h=Math.max(28,7+ls.length*13+(ns.length?3+ns.length*11.5:0)+8);need(h);
-        if(k==='bad')rect(M,y-h,CW,h,'0.995 0.957 0.957');
-        const cy=y-13;rr(M+8,cy-7.5,15,15,7.5,k==='ok'?'0.13 0.62 0.36':k==='bad'?'0.84 0.2 0.2':k==='mute'?'0.62 0.67 0.76':'0.88 0.9 0.94');
+        const k=(s==='C'||s==='ok')?'ok':(s==='NC'||s==='ko')?'bad':s==='SO'?'mute':'none',T=TONE[k==='none'?'mute':k],RED='0.84 0.2 0.2';
+        const lab=k==='ok'?'Conforme':k==='bad'?'Non conforme':k==='mute'?'Sans objet':'Non renseigné',pw=tw('Non conforme',8.5,1)+22,px=W-M-pw-4;
+        const vw=val?tw(val,10.5,1)+14:0,lw=px-12-vw-(M+34),ls=wrapT(l,lw,11,0),ns=note?wrapT(note,px-12-(M+34),9.5,0):[];
+        const pd=7.5*D,n0=pd*2+ls.length*13.5+(ns.length?4+ns.length*12:0),h=Math.max(28*D,n0);need(h);const ty=y-(pd+(h-n0)/2+9.5),cy=ty+3.5;
+        if(k==='bad'){rect(M,y-h,CW,h,'0.995 0.957 0.957');rect(M,y-h,3,h,RED)}
+        rr(M+8,cy-7.5,15,15,7.5,k==='ok'?'0.13 0.62 0.36':k==='bad'?RED:k==='mute'?'0.62 0.67 0.76':'0.88 0.9 0.94');
         if(k==='ok')seg(WHITE,1.6,[[M+11.6,cy-.3],[M+14.6,cy-3.3],[M+19.6,cy+3.6]]);
         else if(k==='bad'){seg(WHITE,1.6,[[M+12.3,cy-3.4],[M+18.7,cy+3.4]]);seg(WHITE,1.6,[[M+12.3,cy+3.4],[M+18.7,cy-3.4]])}
         else seg(k==='mute'?WHITE:'0.55 0.6 0.7',1.6,[[M+12,cy],[M+19,cy]]);
-        ls.forEach((x,i)=>op(M+34,y-16.5-i*13,x,10.5,0,INK));
-        ns.forEach((x,i)=>op(M+34,y-16.5-ls.length*13-1-i*11.5,x,9,2,TONE.bad.fg));
-        if(val)opR(px-10,y-16.5,val,10.5,1,INK);
-        rr(px,cy-7.5,pw,15,7.5,T.bg,T.bd,.7);opC(px+pw/2,cy-2.8,lab,8,1,T.fg);
+        ls.forEach((x,i)=>op(M+34,ty-i*13.5,x,11,k==='bad'?1:0,INK));
+        ns.forEach((x,i)=>op(M+34,ty-(ls.length-1)*13.5-14-i*12,x,9.5,0,'0.62 0.12 0.12'));
+        if(val)opR(px-10,ty,val,10.5,1,INK);
+        if(k==='bad'){rr(px,cy-8,pw,16,8,RED);opC(px+pw/2,cy-3,lab,8.5,1,WHITE)}
+        else opR(W-M-4,ty,lab,9,1,k==='ok'?T.fg:'0.50 0.55 0.64');
         rect(M,y-h,CW,.5,HAIR);y-=h},
       box:(label,text,tone)=>{
         const T=TONE[tone]||{bg:'0.975 0.980 0.991',bd:HAIR},ls=wrapT(none(text)[0],CW-28,10.5,0),empty=none(text)[1]===MUT;
@@ -2444,10 +2450,11 @@ function pdfBuild(title,sub,foot,fn,o){
     row:(l,st)=>{const ls=wrap(l,W-2*M-70,10);need(ls.length*13+6);ls.forEach((x,i)=>op(M,y-i*13,x,10,0));const col=st==='NC'?'0.85 0.2 0.2':st==='C'?'0.1 0.55 0.3':'0.45 0.5 0.6';op(W-M-30,y,st||'-',10,1,col);y-=ls.length*13+3;rect(M,y+1,W-2*M,.5,'0.9 0.92 0.96');y-=3},
     sig:(l,v)=>{need(60);y-=6;op(M,y,l,10,1,'0.35 0.4 0.5');op(M,y-14,v||'',10,0);rect(M,y-40,220,.8,'0.5 0.55 0.65');op(M,y-52,'Signature',8,0,'0.5 0.55 0.65');y-=64}
   };
-  np();fn(w);
+  const renderAt=d=>{D=d;pages.length=0;imgs.length=0;for(const q in pim)delete pim[q];np();fn(w)};
+  if(V2){const tries=[1.3,1.2,1.1,1,.92,.85,.78];renderAt(tries[tries.length-1]);const nMin=pages.length;for(const d of tries){if(nMin>1&&d>1)continue;renderAt(d);if(pages.length<=nMin)break}}else{np();fn(w)}
   const N=pages.length;
   if(V2){const gen='Document généré par Lago le '+new Date().toLocaleDateString('fr-FR')+' à '+hm(Date.now());
-    pages.forEach((p,i)=>{cur=p;rect(M,52,W-2*M,.7,HAIR);op(M,38,(st.name||'We Fly')+'  ·  '+foot,8,0,MUT);opR(W-M,38,'Page '+(i+1)+' / '+N,8,1,MUT);op(M,26,gen,7.5,0,'0.58 0.62 0.7')})}
+    pages.forEach((p,i)=>{cur=p;rect(M,52,W-2*M,.7,HAIR);const pg='Page '+(i+1)+' / '+N;op(M,38,clip((st.name||'We Fly')+'  ·  '+foot,W-2*M-tw(pg,8,1)-24,8,0),8,0,MUT);opR(W-M,38,pg,8,1,MUT);op(M,26,gen,7.5,0,'0.58 0.62 0.7')})}
   else pages.forEach((p,i)=>{cur=p;rect(M,40,W-2*M,.8,'0.85 0.88 0.93');op(M,28,(st.name||'WE FLY').toUpperCase()+' / '+foot,8,0,'0.5 0.55 0.65');const t='Page '+(i+1)+'/'+N;op(W-M-t.length*4.4,28,t,8,0,'0.5 0.55 0.65')});
   let out='%PDF-1.4\n',off=[];const add=s=>{off.push(out.length);out+=(off.length)+' 0 obj\n'+s+'\nendobj\n'};
   const P0=6,kids=pages.map((_,i)=>(P0+i*2)+' 0 R').join(' ');
@@ -2469,7 +2476,7 @@ function pdfFor(k,id){
     const its=CHECKS.flatMap(g=>g.items.map(i=>c.items[i[0]])),nOk=its.filter(a=>a&&a.s==='ok').length,nKo=its.filter(a=>a&&a.s==='ko').length,nNo=its.length-nOk-nKo;
     const badge=!c.done?['EN COURS','mute']:nKo?[nKo>1?nKo+' ANOMALIES':'1 ANOMALIE','bad']:['CONFORME','ok'];
     return['Contrôle visuel quotidien-'+day,pdfBuild('CONTRÔLE VISUEL QUOTIDIEN',pdfLong(day),'REGISTRE DES CONTRÔLES QUOTIDIENS',w=>{
-      w.meta([['Réalisé par',by||'-'],['Statut',c.done?'Validé à '+hm(c.ts):'En cours'],...(!hasPress()?[]:c.press2!==undefined?[['Pression airbag 1',c.press?c.press+' hPa':'-'],['Pression airbag 2',c.press2?c.press2+' hPa':'-']]:[['Pression relevée',c.press?c.press+' hPa':'-']])]);
+      w.meta([['Réalisé par',by||'-'],['Statut',c.done?'Validé à '+hm(c.ts):'En cours'],...(!hasPress()?[]:c.press2!==undefined?[['Pression airbag 1',c.press||'','hPa'],['Pression airbag 2',c.press2||'','hPa']]:[['Pression relevée',c.press||'','hPa']])]);
       w.sum([[nOk,nOk>1?'conformes':'conforme','ok'],[nKo,nKo>1?'non conformes':'non conforme',nKo?'bad':'mute'],[nNo,nNo>1?'non renseignés':'non renseigné','mute']]);
       CHECKS.forEach(g=>{w.sec(g.g,pdfN(g.items.length,'point'));g.items.forEach(([kk,l])=>{const a=c.items[kk];w.chk(l,a?(a.s==='ok'?'C':'NC'):'-',a&&a.s==='ko'?a.note:'')})});
       if(c.note&&String(c.note).trim()){w.sec('Note du contrôleur');w.box('',String(c.note).trim())}
@@ -2478,7 +2485,7 @@ function pdfFor(k,id){
     const nC=MPTS.filter((_,i)=>v(i)==='C').length,nNC=MPTS.filter((_,i)=>v(i)==='NC').length,nSO=MPTS.filter((_,i)=>v(i)==='SO').length,nNo=MPTS.length-nC-nNC-nSO;
     const badge=nNC?[nNC>1?nNC+' NON CONFORMES':'1 NON CONFORME','bad']:r.signed||nC?['CONFORME','ok']:['EN COURS','mute'];
     return['Controle mensuel-'+ctl.mon,pdfBuild('CONTRÔLE MENSUEL DES ÉQUIPEMENTS',ml.charAt(0).toUpperCase()+ml.slice(1)+'  ·  contrôle du '+dfr(r.date),'REGISTRE DES CONTRÔLES MENSUELS',w=>{
-      w.meta([['Date du contrôle',dfr(r.date)],['Contrôle réalisé par',sname(r.by)],...(hasPress()?[['Pression gonflable 1',r.p1?r.p1+' hPa':'-'],['Pression gonflable 2',r.p2?r.p2+' hPa':'-']]:[])]);
+      w.meta([['Date du contrôle',dfr(r.date)],['Contrôle réalisé par',sname(r.by)],...(hasPress()?[['Pression gonflable 1',r.p1||'','hPa'],['Pression gonflable 2',r.p2||'','hPa']]:[])]);
       w.sum([[nC,nC>1?'conformes':'conforme','ok'],[nNC,nNC>1?'non conformes':'non conforme',nNC?'bad':'mute'],[nSO,'sans objet','mute'],...(nNo?[[nNo,nNo>1?'non renseignés':'non renseigné','mute']]:[])]);
       w.sec('Points de contrôle',MPTS.length+' points');
       MPTS.forEach((l,i)=>w.chk((i+1)+'. '+l,r.items[i]||'-'));
@@ -5293,7 +5300,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v117';
+const LAGO_V='v118';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
