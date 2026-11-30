@@ -2888,7 +2888,7 @@ function vSetAccBase(m){
      <select data-acprof="${a.id}" aria-label="Accès">${po(a.admin?'admin':a.profileId)}</select>
      <select data-acstaff="${a.id}" aria-label="Employé lié"><option value="">Employé : —</option>${(S.staff||[]).map(s=>`<option value="${s.id}" ${a.staffId===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
      <button class="btn" data-act="ac_mail" data-id="${a.id}">E-mail</button><button class="btn" data-act="ac_pw" data-id="${a.id}">Mot de passe</button><button class="btn" data-act="ac_off" data-id="${a.id}">${a.status==='off'?'Réactiver':'Désactiver'}</button><button class="btn" data-act="ac_del" data-id="${a.id}">${ic('trash')}</button></div>`).join('')}</div>
-   <div class="card"><h3>Sécurité</h3>${accs().some(a=>a.admin&&!a.pwd)?'<div class="banner"><span>Un compte administrateur n’a pas de mot de passe : toute personne sur cet appareil peut modifier le logiciel.</span></div>':''}${ctlSelect()}${fld('Verrouillage automatique (minutes d’inactivité, 0 = jamais)',`<input id="lockmin" type="number" min="0" max="240" value="${+S.settings.lockMin||0}">`,'L’écran de connexion revient après ce délai : pratique sur une caisse partagée.')}
+   <div class="card"><h3>Sécurité</h3>${accs().some(a=>a.admin&&!a.pwd)?'<div class="banner"><span>Un compte administrateur n’a pas de mot de passe : toute personne sur cet appareil peut modifier le logiciel.</span></div>':''}${ctlSelect()}${ctlRemindSel()}${fld('Verrouillage automatique (minutes d’inactivité, 0 = jamais)',`<input id="lockmin" type="number" min="0" max="240" value="${+S.settings.lockMin||0}">`,'L’écran de connexion revient après ce délai : pratique sur une caisse partagée.')}
    <p class="muted" style="font-size:13px">Les accès sont définis par les profils (Paramètres › Profils). Les comptes et mots de passe (chiffrés) restent sur cet appareil : pour qu’ils fonctionnent entre plusieurs postes, il faudra l’hébergement avec base de données partagée.</p></div>`;
 }
 TABS.params.splice(3,0,['pacc','Comptes']);SUBS.pacc=vSetAcc;
@@ -3981,6 +3981,14 @@ function ctlSelect(){
   return fld('Qui peut remplir et valider les contrôles ?',`<select id="ctlacc"><option value="*" ${cm==='*'?'selected':''}>Tous les comptes (opérateurs compris)</option><option value="" ${cm===''?'selected':''}>Administrateur seul</option>${L.map(a=>`<option value="${a.id}" ${cm===a.id?'selected':''}>Administrateur et ${esc(a.name)}</option>`).join('')}</select>`,'Contrôle quotidien, mensuel et maintenance. Tous les comptes peuvent toujours les consulter et en télécharger le PDF. Les rapports d’incident restent ouverts à tous.');
 }
 document.addEventListener('change',e=>{if(e.target.id==='ctlacc'&&isAdmin()){S.settings.ctlAcc=e.target.value;S.settings.ctlV2=1;save();toast('Réglage enregistré')}});
+/* réglage : heure du rappel « contrôle du jour pas fait » (notification sur le téléphone des personnes qui remplissent les contrôles) */
+function ctlRemindSel(){
+  const v=/^\d\d:\d\d$/.test(S.settings.ctlRemind||'')?S.settings.ctlRemind:'',hs=[];
+  for(let h=8;h<=20;h++)['00','30'].forEach(m=>{if(h<20||m==='00')hs.push(pad(h)+':'+m)});
+  if(v&&!hs.includes(v)){hs.push(v);hs.sort()}
+  return fld('Rappel si le contrôle visuel du jour n’est pas fait',`<select id="ctlrm"><option value="" ${v?'':'selected'}>Aucun rappel</option>${hs.map(h=>`<option value="${h}" ${h===v?'selected':''}>${h.replace(':','h')}</option>`).join('')}</select>`,'À cette heure, si le contrôle n’est pas validé, une notification part sur le téléphone des personnes autorisées à le remplir (chacune l’active dans « Mon compte »).');
+}
+document.addEventListener('change',e=>{if(e.target.id==='ctlrm'&&isAdmin()){S.settings.ctlRemind=e.target.value;save();puAgendaSync(true);toast('Réglage enregistré')}});
 
 /* ---------- T. Réservations Qweekle : import fichier (CSV, Excel, tableau copié), consultation par tous ---------- */
 const QWF=[['ref','Référence / n° de réservation',/r[ée]f|num[ée]ro|n°|^id|code|r[ée]servation/],['date','Date',/date|jour/],['time','Heure de début',/heure|d[ée]but|d[ée]part|horaire|cr[ée]neau/],['n','Nombre de personnes',/^nb|nombre|pers|particip|quantit|places|sauteurs/],['dur','Durée (minutes)',/dur[ée]e/],['name','Nom du client',/client|nom|r[ée]servant|contact/],['act','Activité / produit',/activit|produit|prestation|offre|service|formule/],['phone','Téléphone',/t[ée]l|phone|mobile|portable/],['mail','E-mail',/mail/],['stat','Statut',/statut|[ée]tat/]];
@@ -5300,7 +5308,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v118';
+const LAGO_V='v119';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -6646,6 +6654,8 @@ const puStandalone=()=>!!(navigator.standalone||(window.matchMedia&&matchMedia('
 const puSupported=()=>location.protocol.startsWith('http')&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const puName=()=>/iPhone|iPod/.test(navigator.userAgent)?'iPhone':/iPad/.test(navigator.userAgent)?'iPad':/Android/.test(navigator.userAgent)?'Android':'Ordinateur';
 const puMine=()=>{const p=(S.push||{})[puDev()];return p&&p.ep?p:null};
+/* un réglage jamais touché prend sa valeur par défaut : contrôles pour les administrateurs, rappel de shift pour les comptes liés à un membre de l'équipe */
+const puOn=(p,k)=>{if(!p||!p.on)return false;if(p.on[k]!==undefined)return !!p.on[k];return k==='ctl'?!!p.adm:k==='shift'?!!p.emp:false};
 function puState(){
   if(puIos()&&!puStandalone())return 'ios';
   if(!puSupported())return 'nosupport';
@@ -6655,7 +6665,7 @@ function puState(){
 }
 /* qui reçoit quoi : les appareils inscrits pour ce type de message, sauf ceux du compte qui écrit */
 function puTargets(kind,pick){
-  return Object.entries(S.push||{}).filter(([id,p])=>p&&p.ep&&p.k&&p.a&&p.on&&p.on[kind]&&!(ME&&p.uid===ME.id)&&(!pick||pick(p))).map(([id,p])=>({ep:p.ep,k:p.k,a:p.a}));
+  return Object.entries(S.push||{}).filter(([id,p])=>p&&p.ep&&p.k&&p.a&&puOn(p,kind)&&!(ME&&p.uid===ME.id)&&(!pick||pick(p))).map(([id,p])=>({ep:p.ep,k:p.k,a:p.a}));
 }
 function puPrune(gone){
   if(!gone.length)return;const P=S.push||{};let ch=false;
@@ -6674,6 +6684,7 @@ async function pushSend(kind,msg,pick){
 }
 /* réservations en ligne : le serveur doit connaître les appareils du gérant (la page de réservation n'est pas dans Lago) */
 async function puWatchSync(force){
+  if(force)setTimeout(()=>puAgendaSync(true),300);
   try{
     if(!ME||!isAdmin())return;const w=webCfg();if(!w.k)return;
     const subs=Object.values(S.push||{}).filter(p=>p&&p.ep&&p.k&&p.a&&p.adm&&p.on&&p.on.resa).slice(0,5).map(p=>({ep:p.ep,k:p.k,a:p.a}));
@@ -6688,6 +6699,56 @@ async function puWatchSync(force){
     if(document.getElementById('accpush'))puDraw();
   }catch(e){}
 }
+/* ---- rappels programmés : l'appli d'un administrateur calcule les 48 prochaines heures et les dépose sur le serveur, qui les envoie à l'heure (même téléphone fermé) ---- */
+const PU_AG='lago-pusha';let PU_AGERR=0;
+const puAt=(dy,min)=>{const d=new Date(dy+'T00:00');d.setHours(0,Math.round(min),0,0);return d.getTime()};
+function puAgenda(){
+  const P=S.push||{},now=Date.now(),days=[today(),addDays(today(),1)],devs={},items=[];
+  const rm=/^\d\d:\d\d$/.test(S.settings.ctlRemind||'')?S.settings.ctlRemind:'',rmin=rm?(+rm.slice(0,2))*60+(+rm.slice(3)):0;
+  Object.keys(P).slice(0,20).forEach(id=>{
+    const p=P[id];if(!p||!p.ep||!p.k||!p.a||!/^[A-Za-z0-9_-]{2,24}$/.test(id))return;let used=false;
+    if(rm&&!ctlOff()&&puOn(p,'ctl')&&(p.adm||ctlMode()==='*'||ctlMode()===p.uid)){
+      days.forEach(dy=>{const at=puAt(dy,rmin),c=S.checks[dy];if(at<now-10*60000||(c&&c.done))return;
+        items.push({id:'ctl-'+dy+'-'+id,at,d:id,t:'Contrôle visuel du jour',b:'Il n’est pas encore fait. Ouvrez Lago pour le valider.',u:'#controle',g:'ctl'});used=true})}
+    if(p.emp&&puOn(p,'shift')&&S.staff.some(x=>x.id===p.emp)){
+      days.forEach(dy=>{if(onLeave(p.emp,dy))return;const c=cellsOf(planFor(dy),dy,p.emp);if(!c.length)return;
+        const at=puAt(dy,(10+2*Math.min(...c.map(x=>x[0])))*60-60);if(at<now-10*60000)return; /* le planning découpe la journée en tranches de 2 h à partir de 10 h */
+        items.push({id:'sh-'+id+'-'+dy,at,d:id,t:'Votre shift commence dans une heure',b:'Aujourd’hui : '+shiftLabel(dy,p.emp),u:'#staff',g:'sh'});used=true})}
+    if(used)devs[id]={ep:p.ep,k:p.k,a:p.a};
+  });
+  return{devs,items:items.slice(0,120)};
+}
+async function puAgendaSync(force){
+  try{
+    if(!ME||!isAdmin()||navigator.onLine===false||!S.push)return;
+    if(!force&&Date.now()-PU_AGERR<10*60000)return;
+    const a=puAgenda(),sig=JSON.stringify(a);let prev='';try{prev=localStorage.getItem(PU_AG)||''}catch(e){}
+    if(!force&&sig===prev)return;
+    if(!a.items.length&&!prev)return;
+    if(!S.settings.pushNt){S.settings.pushNt=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('');save()}
+    const r=await fetch(CF_SEAL_URL+'/v1/push/agenda',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nt:S.settings.pushNt,...a})});
+    if(r.ok){PU_AGERR=0;try{localStorage.setItem(PU_AG,a.items.length?sig:'')}catch(e){}}else PU_AGERR=Date.now();
+  }catch(e){PU_AGERR=Date.now()}
+}
+/* le contrôle vient d'être validé (depuis n'importe quel appareil) : le rappel de ce jour n'a plus lieu d'être */
+async function puSkip(pre){
+  try{if(!S.settings.pushNt||navigator.onLine===false)return;
+    await fetch(CF_SEAL_URL+'/v1/push/skip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nt:S.settings.pushNt,pre})})}catch(e){}
+}
+setInterval(()=>{if(!document.hidden)puAgendaSync()},120000);setTimeout(()=>puAgendaSync(),9000);
+/* après la validation d'un contrôle : on retire le rappel du jour, et on prévient les administrateurs s'il y a des anomalies */
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-act="chkdone"],[data-act="m_sign"]');if(!b)return;
+  const a=b.dataset.act,t0=Date.now(),mk=ctl.mon;
+  setTimeout(()=>{try{
+    let n=0,txt='';
+    if(a==='chkdone'){const dy=CHKDAY||today(),c=S.checks[dy];if(!(c&&c.done&&c.ts>=t0-1000))return;
+      puSkip('ctl-'+dy);setTimeout(()=>puAgendaSync(true),600);
+      n=Object.values(c.items||{}).filter(x=>x&&x.s==='ko').length;txt='contrôle visuel';
+    }else{const r=S.monthly[mk];if(!(r&&r.signed>=t0-1000))return;n=MPTS.filter((_,i)=>r.items[i]==='NC').length;txt='contrôle mensuel'}
+    if(n&&ME)pushSend('ctl',{title:(a==='chkdone'?'Contrôle du jour':'Contrôle mensuel')+' : '+n+(n>1?' points non conformes':' point non conforme'),body:ME.name+' a validé le '+txt+'. Ouvrez Lago pour voir le détail.',url:'#controle',tag:'ctlnc',ttl:86400},p=>p.adm);
+  }catch(err){}},250);
+});
 async function puReg(){
   return Promise.race([navigator.serviceWorker.ready,new Promise((_,rj)=>setTimeout(()=>rj(new Error('sw')),6000))]);
 }
@@ -6707,7 +6768,7 @@ async function puEnable(btn){
     const P=S.push||(S.push={}),dev=puDev();
     Object.keys(P).forEach(id=>{if(id!==dev&&P[id]&&P[id].ep===j.endpoint)delete P[id]});
     const old=P[dev]&&P[dev].uid===ME.id?P[dev].on:null;
-    P[dev]={ep:j.endpoint,k:j.keys.p256dh,a:j.keys.auth,uid:ME.id,emp:swMe(),adm:isAdmin(),n:puName(),at:Date.now(),on:old||{chat:1,swap:1,resa:isAdmin()?1:0}};
+    P[dev]={ep:j.endpoint,k:j.keys.p256dh,a:j.keys.auth,uid:ME.id,emp:swMe(),adm:isAdmin(),n:puName(),at:Date.now(),on:old||{chat:1,swap:1,resa:isAdmin()?1:0,ctl:canCtl()?1:0,shift:swMe()?1:0}};
     save();puWatchSync(true);puDraw();toast('Notifications activées sur cet appareil');
   }catch(e){toast('Impossible d’activer les notifications pour le moment. Vérifiez la connexion et réessayez.')}
   finally{if(btn&&btn.isConnected)btn.disabled=false}
@@ -6741,19 +6802,20 @@ async function puVerify(){
 function accPushHtml(){
   if(!ME)return '';
   const st=puState(),on=st==='on'?puMine().on||{}:{};
-  const row=(k,l)=>`<label class="check" style="margin:4px 0"><input type="checkbox" data-pk="${k}" ${on[k]?'checked':''}>${l}</label>`;
+  const row=(k,l)=>`<label class="check" style="margin:4px 0"><input type="checkbox" data-pk="${k}" ${st==='on'&&puOn(puMine(),k)?'checked':''}>${l}</label>`;
   let h='';
   if(st==='ios')h=`<p class="muted">Sur iPhone et iPad, ajoutez d’abord Lago à l’écran d’accueil : touchez le bouton Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite Lago depuis cette icône pour activer les notifications.</p>`;
   else if(st==='nosupport')h=`<p class="muted">Ce navigateur ne peut pas recevoir de notifications. Essayez avec Chrome, Edge, Firefox ou Safari à jour.</p>`;
   else if(st==='denied')h=`<p class="muted">Les notifications sont bloquées pour Lago sur cet appareil. Autorisez-les dans les réglages du navigateur (ou de l’appli installée), puis revenez ici.</p>`;
-  else if(st==='off')h=`<p class="muted">Recevez une alerte sur ce téléphone, même quand Lago est fermé : messages du chat, échanges de shift${isAdmin()?', nouvelles réservations en ligne':''}.</p><div class="acts"><button class="btn primary" data-act="pu_on">Activer les notifications</button></div>`;
+  else if(st==='off')h=`<p class="muted">Recevez une alerte sur ce téléphone, même quand Lago est fermé : messages du chat, échanges de shift, rappel avant votre shift, contrôles${isAdmin()?', nouvelles réservations en ligne':''}.</p><div class="acts"><button class="btn primary" data-act="pu_on">Activer les notifications</button></div>`;
   else if(st==='other')h=`<p class="muted">Les notifications de cet appareil sont réglées pour un autre compte. Activez-les pour vous : elles seront retirées à l’autre compte.</p><div class="acts"><button class="btn primary" data-act="pu_on">Les activer pour moi</button></div>`;
   else{
     const chat=!chOff(),swp=!!(swMe()||isAdmin()),resa=isAdmin()&&webCfg().on;
     h=`<p class="muted"><b style="color:var(--ink)">Activées sur cet appareil.</b> Choisissez ce que vous voulez recevoir :</p>
-     ${chat?row('chat','Messages du chat d’équipe'):''}${swp?row('swap','Échanges de shift'):''}${resa?row('resa','Nouvelles réservations en ligne'):''}
+     ${chat?row('chat','Messages du chat d’équipe'):''}${swp?row('swap','Échanges de shift'):''}${swMe()?row('shift','Rappel une heure avant mon shift'):''}${canCtl()?row('ctl','Contrôles : anomalies signalées, rappel du contrôle du jour'):''}${resa?row('resa','Nouvelles réservations en ligne'):''}
+     ${canCtl()&&isAdmin()&&!S.settings.ctlRemind?'<p class="muted" style="font-size:12.5px;margin:2px 0 4px">Pour être aussi rappelé quand le contrôle du jour n’est pas fait, choisissez une heure dans Paramètres › Comptes.</p>':''}
      ${resa&&PU_WERR?'<p class="gerr" style="margin:4px 0">Ce site de réservation est déjà relié à une autre installation de Lago : les alertes de réservation ne partiront pas d’ici.</p>':''}
-     <p class="muted" style="font-size:12.5px;margin-top:6px">Le texte d’une notification (message du chat, échange de shift) passe par le serveur de Lago pour être chiffré vers votre téléphone ; il n’y est pas conservé. Pour une réservation en ligne, aucune coordonnée du client n’est envoyée.</p>
+     <p class="muted" style="font-size:12.5px;margin-top:6px">Le texte d’une notification (message du chat, échange de shift) passe par le serveur de Lago pour être chiffré vers votre téléphone ; il n’y est pas conservé. Les rappels programmés (shift, contrôle) ne contiennent que l’heure et un texte fixe : ils restent sur le serveur jusqu’à leur envoi. Pour une réservation en ligne, aucune coordonnée du client n’est envoyée.</p>
      <div class="acts"><button class="btn" data-act="pu_test">Envoyer un test</button><button class="btn" data-act="pu_off">Désactiver</button></div>`;
   }
   return `<div id="accpush" class="accpush"><h3 class="mah">Notifications sur le téléphone</h3>${h}</div>`;
