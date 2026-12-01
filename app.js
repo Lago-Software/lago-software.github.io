@@ -614,11 +614,24 @@ const ART={
 };
 const ARTCAT={park:'p1',event:'a1',bar:'s3',gestion:'a4'};
 /* v83 : images des dalles (photos des activités). La dalle garde seulement une clé courte (p.tile) : légère à synchroniser. */
-const TILES={'jump-1h':'tiles/jump-1h.webp','jump-1h30':'tiles/jump-1h30.webp','laser-20':'tiles/laser-20.webp','barbe':'tiles/barbe.webp','coupe-homme':'tiles/coupe-homme.webp','cafe-gourmand':'tiles/cafe-gourmand.webp','menu-jour':'tiles/menu-jour.webp','t-shirt':'tiles/t-shirt.webp','chaussettes':'tiles/chaussettes.webp','gourde':'tiles/gourde.webp','mini-sauteur':'tiles/mini-sauteur.webp','anniversaire':'tiles/anniversaire.webp','boisson':'tiles/boisson.webp','accro-adulte':'tiles/accro-adulte.webp','accro-enfant':'tiles/accro-enfant.webp','boutique-accessoire':'tiles/boutique-accessoire.webp','boutique-pantalon':'tiles/boutique-pantalon.webp','boutique-t-shirt':'tiles/boutique-t-shirt.webp','bowling-adulte':'tiles/bowling-adulte.webp','bowling-enfant':'tiles/bowling-enfant.webp','coiffure-coupe':'tiles/coiffure-coupe.webp','escalade-entree':'tiles/escalade-entree.webp','escalade-chaussons':'tiles/escalade-chaussons.webp','escape-4':'tiles/escape-4.webp','escape-6':'tiles/escape-6.webp','institut-manucure':'tiles/institut-manucure.webp','institut-visage':'tiles/institut-visage.webp','karting-gp':'tiles/karting-gp.webp','karting-10':'tiles/karting-10.webp','karting-junior':'tiles/karting-junior.webp','laser-blaster':'tiles/laser-blaster.webp','laser-gilet':'tiles/laser-gilet.webp','laser-pack4':'tiles/laser-pack4.webp','laser-prive':'tiles/laser-prive.webp','laser-30':'tiles/laser-30.webp','parc-entree':'tiles/parc-entree.webp','parc-anniv':'tiles/parc-anniv.webp'};
+const TILES={'jump-1h':'tiles/jump-1h.webp','jump-1h30':'tiles/jump-1h30.webp','laser-20':'tiles/laser-20.webp','barbe':'tiles/barbe.webp','coupe-homme':'tiles/coupe-homme.webp','cafe-gourmand':'tiles/cafe-gourmand.webp','menu-jour':'tiles/menu-jour.webp','t-shirt':'tiles/t-shirt.webp','chaussettes':'tiles/chaussettes.webp','gourde':'tiles/gourde.webp','mini-sauteur':'tiles/mini-sauteur.webp','anniversaire':'tiles/anniversaire.webp','boisson':'tiles/boisson.webp','accro-adulte':'tiles/accro-adulte.webp','accro-enfant':'tiles/accro-enfant.webp','boutique-accessoire':'tiles/boutique-accessoire.webp','boutique-pantalon':'tiles/boutique-pantalon.webp','boutique-t-shirt':'tiles/boutique-t-shirt.webp','bowling-adulte':'tiles/bowling-adulte.webp','bowling-enfant':'tiles/bowling-enfant.webp','coiffure-coupe':'tiles/coiffure-coupe.webp','escalade-entree':'tiles/escalade-entree.webp','escalade-chaussons':'tiles/escalade-chaussons.webp','escape-4':'tiles/escape-4.webp','escape-6':'tiles/escape-6.webp','institut-manucure':'tiles/institut-manucure.webp','institut-visage':'tiles/institut-visage.webp','karting-gp':'tiles/karting-gp.webp','karting-10':'tiles/karting-10.webp','karting-junior':'tiles/karting-junior.webp','laser-blaster':'tiles/laser-blaster.webp','laser-gilet':'tiles/laser-gilet.webp','laser-pack4':'tiles/laser-pack4.webp','laser-prive':'tiles/laser-prive.webp','laser-30':'tiles/laser-30.webp','parc-entree':'tiles/parc-entree.webp','parc-anniv':'tiles/parc-anniv.webp','accrobranche-boisson':'tiles/accrobranche-boisson.webp','accrobranche-bon-cadeau':'tiles/accrobranche-bon-cadeau.webp','accrobranche-pack-famille':'tiles/accrobranche-pack-famille.webp','accrobranche-parcours-ado':'tiles/accrobranche-parcours-ado.webp','boutique-ceinture':'tiles/boutique-ceinture.webp','boutique-chaussures':'tiles/boutique-chaussures.webp','boutique-echarpe':'tiles/boutique-echarpe.webp','bowling-anniversaire':'tiles/bowling-anniversaire.webp','bowling-boisson':'tiles/bowling-boisson.webp','bowling-chaussures':'tiles/bowling-chaussures.webp','bowling-frites':'tiles/bowling-frites.webp','coiffure-brushing':'tiles/coiffure-brushing.webp','coiffure-couleur':'tiles/coiffure-couleur.webp','coiffure-coupe-enfant':'tiles/coiffure-coupe-enfant.webp','coiffure-shampoing':'tiles/coiffure-shampoing.webp','escalade-carte-10-entrees':'tiles/escalade-carte-10-entrees.webp','escalade-cours-decouverte':'tiles/escalade-cours-decouverte.webp','escalade-entree-enfant':'tiles/escalade-entree-enfant.webp','escalade-magnesie':'tiles/escalade-magnesie.webp','escape-game-bon-cadeau':'tiles/escape-game-bon-cadeau.webp','escape-game-equipe-de-2':'tiles/escape-game-equipe-de-2.webp','escape-game-team-building':'tiles/escape-game-team-building.webp','institut-beaute-creme':'tiles/institut-beaute-creme.webp','institut-beaute-massage':'tiles/institut-beaute-massage.webp','institut-beaute-pose-vernis':'tiles/institut-beaute-pose-vernis.webp','institut-beaute-sourcils':'tiles/institut-beaute-sourcils.webp','karting-casque':'tiles/karting-casque.webp','karting-pack-3-sessions':'tiles/karting-pack-3-sessions.webp','karting-photo':'tiles/karting-photo.webp','laser-game-anniversaire':'tiles/laser-game-anniversaire.webp','laser-game-boisson':'tiles/laser-game-boisson.webp','laser-game-carte-5-parties':'tiles/laser-game-carte-5-parties.webp','laser-game-photo-equipe':'tiles/laser-game-photo-equipe.webp','parc-indoor-accompagnateur':'tiles/parc-indoor-accompagnateur.webp','parc-indoor-boisson':'tiles/parc-indoor-boisson.webp','parc-indoor-carte-10-entrees':'tiles/parc-indoor-carte-10-entrees.webp','parc-indoor-gouter':'tiles/parc-indoor-gouter.webp','restaurant-cafe-cafe':'tiles/restaurant-cafe-cafe.webp','restaurant-cafe-dessert':'tiles/restaurant-cafe-dessert.webp','restaurant-cafe-eau':'tiles/restaurant-cafe-eau.webp','restaurant-cafe-plat-du-jour':'tiles/restaurant-cafe-plat-du-jour.webp','trampoline-park-anniversaire-premium':'tiles/trampoline-park-anniversaire-premium.webp','trampoline-park-cafe':'tiles/trampoline-park-cafe.webp','trampoline-park-eau':'tiles/trampoline-park-eau.webp','trampoline-park-enfant-supplementaire':'tiles/trampoline-park-enfant-supplementaire.webp','trampoline-park-gaufre':'tiles/trampoline-park-gaufre.webp','trampoline-park-glace':'tiles/trampoline-park-glace.webp','trampoline-park-gouter':'tiles/trampoline-park-gouter.webp','trampoline-park-hot-dog':'tiles/trampoline-park-hot-dog.webp','trampoline-park-privatisation':'tiles/trampoline-park-privatisation.webp','trampoline-park-team-building':'tiles/trampoline-park-team-building.webp'};
+/* v120 : mêmes photos que sur le site (une image par produit et par métier). Les règles les plus précises passent en premier. */
+const TILE_RULES_V120=[['trampoline-park-eau',/^eau(50cl)?$/,'parc'],['trampoline-park-cafe',/^(cafe|cafeallonge|cappuccino)$/,'parc'],['trampoline-park-gaufre',/^gaufre(sucre)?$/,'parc'],['trampoline-park-hot-dog',/^hot-?dog$/,'parc'],['trampoline-park-glace',/^glace/,'parc'],['trampoline-park-anniversaire-premium',/^anniversairepremium$/,'parc'],['trampoline-park-enfant-supplementaire',/^enfantsupplementaire/,'parc'],['trampoline-park-privatisation',/^privatisation/,'parc'],['trampoline-park-team-building',/^teambuilding/,'parc'],['trampoline-park-gouter',/^gouter/,'parc'],
+  ['accrobranche-boisson',/^(boisson|soda|coca|ice-?tea|limonade|jusde|eau)/,'accrobranche'],['accrobranche-bon-cadeau',/^boncadeau/,'accrobranche'],['accrobranche-pack-famille',/^(pack|pass)famille/,'accrobranche'],['accrobranche-parcours-ado',/^parcoursado/,'accrobranche'],
+  ['boutique-ceinture',/^ceinture/,'boutique'],['boutique-chaussures',/^(chaussures|baskets|bottines|sandales|bottes)/,'boutique'],['boutique-echarpe',/^echarpe/,'boutique'],
+  ['bowling-anniversaire',/^anniversaire/,'bowling'],['bowling-boisson',/^(boisson|soda|coca|ice-?tea|limonade|jusde|eau)/,'bowling'],['bowling-chaussures',/^location(de)?chaussures/,'bowling'],['bowling-frites',/^frites/,'bowling'],
+  ['coiffure-brushing',/^brushing/,'coiffeur'],['coiffure-couleur',/^(couleur|meches|balayage|patine|decoloration)/,'coiffeur'],['coiffure-coupe-enfant',/^coupe(enfant|garcon|fille|ado)/,'coiffeur'],['coiffure-shampoing',/^shampoing$/,'coiffeur'],
+  ['escalade-carte-10-entrees',/^(carnet|carte|pass)\d+entrees/,'salle-d-escalade'],['escalade-cours-decouverte',/^cours/,'salle-d-escalade'],['escalade-entree-enfant',/^entree(enfant|scolaire)/,'salle-d-escalade'],['escalade-magnesie',/^(magnesie|sachetdemagnesie)/,'salle-d-escalade'],
+  ['escape-game-bon-cadeau',/^boncadeau/,'escape-game'],['escape-game-equipe-de-2',/^equipede2$/,'escape-game'],['escape-game-team-building',/^teambuilding/,'escape-game'],
+  ['institut-beaute-creme',/^soincreme/,'institut-de-beaute'],['institut-beaute-massage',/^massage/,'institut-de-beaute'],['institut-beaute-pose-vernis',/^posedevernis/,'institut-de-beaute'],['institut-beaute-sourcils',/^(epilationsourcils|teinturesourcils|sourcils|brow)/,'institut-de-beaute'],
+  ['karting-casque',/^casque/,'karting'],['karting-pack-3-sessions',/^(pack|pass|carte|carnet)\d+(sessions|courses)/,'karting'],['karting-photo',/^(photo|video)/,'karting'],
+  ['laser-game-anniversaire',/^anniversaire/,'laser-game'],['laser-game-boisson',/^(boisson|soda|coca|ice-?tea|limonade|jusde|eau)/,'laser-game'],['laser-game-carte-5-parties',/^(carte|pass|carnet)\d+parties/,'laser-game'],['laser-game-photo-equipe',/^photo/,'laser-game'],
+  ['parc-indoor-accompagnateur',/^(accompagnateur|entreeadulteaccompagnant)/,'parc-indoor'],['parc-indoor-boisson',/^(boisson|soda|coca|ice-?tea|limonade|jusde|eau|sirop|capri)/,'parc-indoor'],['parc-indoor-carte-10-entrees',/^(carte|pass|carnet)\d+entrees/,'parc-indoor'],['parc-indoor-gouter',/^gouter/,'parc-indoor'],
+  ['restaurant-cafe-cafe',/^cafe$/,'restaurant'],['restaurant-cafe-dessert',/^dessert/,'restaurant'],['restaurant-cafe-eau',/^eau/,'restaurant'],['restaurant-cafe-plat-du-jour',/^platdujour/,'restaurant']];
 /* 3e élément : métier pour lequel l'image convient ('parc' = modèle trampoline park, ou parc de démonstration sans modèle). Absent = partout. */
-const TILE_RULES=[['jump-1h',/^(session|jump)1h$/],['jump-1h30',/^(session|jump)1h30$/],['laser-20',/^(partielaser|sessionlaser|laser)20min$/],['barbe',/^(taillede)?barbe$/],['coupe-homme',/^coupehomme$/],['cafe-gourmand',/^cafegourmand$/],['menu-jour',/^menudujour/],
+const TILE_RULES=[...TILE_RULES_V120,['jump-1h',/^(session|jump)1h$/],['jump-1h30',/^(session|jump)1h30$/],['laser-20',/^(partielaser|sessionlaser|laser)20min$/],['laser-20',/^session20min$/,'laser-game'],['barbe',/^(taillede)?barbe$/],['coupe-homme',/^coupehomme$/],['cafe-gourmand',/^cafegourmand$/],['menu-jour',/^(menudujour|formule)/],
   ['t-shirt',/^t-?shirt(duparc)?$/,'parc'],['chaussettes',/^chaussettes(antiderapantes)?$/,'parc'],['gourde',/^gourde(duparc)?$/,'parc'],['mini-sauteur',/^minisauteur/,'parc'],['anniversaire',/^anniversaire(essentiel|premium)?$/,'parc'],['boisson',/^(eau(50cl)?|soda|jusdefruits|bouteilled.?eau)$/,'parc'],
-  ['accro-adulte',/^parcoursadulte$/,'accrobranche'],['accro-enfant',/^parcoursenfant/,'accrobranche'],['boutique-t-shirt',/^t-?shirt/,'boutique'],['boutique-pantalon',/^(jean|pantalon)/,'boutique'],['boutique-accessoire',/^(saccabas|echarpe|bracelet|boucles)/,'boutique'],['bowling-adulte',/^partie[12]h/,'bowling'],['bowling-enfant',/^partieenfant/,'bowling'],['coiffure-coupe',/^(coupefemme|brushing|shampoingetcoiffage|coupeetbarbe)/,'coiffeur'],['escalade-entree',/^entreeadulte/,'salle-d-escalade'],['escalade-chaussons',/^locationchaussons/,'salle-d-escalade'],['escape-4',/^salle«(lemanoir|labibliotheque)/,'escape-game'],['escape-6',/^(salle«lelaboratoire|packequipe)/,'escape-game'],['institut-manucure',/^(beautedesmains|vernis)/,'institut-de-beaute'],['institut-visage',/^soinvisage/,'institut-de-beaute'],['karting-gp',/^grandprix/,'karting'],['karting-10',/^coursedecouverte/,'karting'],['karting-junior',/^courseenfant/,'karting'],['laser-30',/^session30min$/,'laser-game'],['laser-pack4',/^pack4joueurs$/,'laser-game'],['laser-prive',/^partieprivee$/,'laser-game'],['laser-blaster',/^blastersupplementaire$/,'laser-game'],['laser-gilet',/^giletsupplementaire$/,'laser-game'],['parc-entree',/^entreejournee/,'parc-indoor'],['parc-anniv',/^anniversaire(essentiel|premium)/,'parc-indoor']];
+  ['accro-adulte',/^parcoursadulte$/,'accrobranche'],['accro-enfant',/^parcoursenfant/,'accrobranche'],['boutique-t-shirt',/^t-?shirt/,'boutique'],['boutique-pantalon',/^(jean|pantalon)/,'boutique'],['boutique-accessoire',/^(saccabas|accessoire|bracelet|boucles)/,'boutique'],['bowling-adulte',/^(partie[12]h|partieadulte)/,'bowling'],['bowling-enfant',/^partieenfant/,'bowling'],['coiffure-coupe',/^(coupefemme|coupeetcoiffage|shampoingetcoiffage|coupeetbarbe)/,'coiffeur'],['escalade-entree',/^entreeadulte/,'salle-d-escalade'],['escalade-chaussons',/^locationchaussons/,'salle-d-escalade'],['escape-4',/^(salle«(lemanoir|labibliotheque)|equipede4)/,'escape-game'],['escape-6',/^(salle«lelaboratoire|packequipe|equipede6)/,'escape-game'],['institut-manucure',/^(beautedesmains|manucure|vernis)/,'institut-de-beaute'],['institut-visage',/^soin(du)?visage/,'institut-de-beaute'],['karting-gp',/^grandprix/,'karting'],['karting-10',/^(coursedecouverte|session10min)/,'karting'],['karting-junior',/^(courseenfant|sessionjunior)/,'karting'],['laser-30',/^session30min$/,'laser-game'],['laser-pack4',/^pack4joueurs$/,'laser-game'],['laser-prive',/^partieprivee$/,'laser-game'],['laser-blaster',/^blastersupplementaire$/,'laser-game'],['laser-gilet',/^giletsupplementaire$/,'laser-game'],['parc-entree',/^entreejournee/,'parc-indoor'],['parc-anniv',/^(anniversaire(essentiel|premium)|packanniversaire)/,'parc-indoor']];
 const tileKey=(name,tid)=>{const n=String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\s.]/g,'');
   const tp=tid===undefined?((S&&S.settings&&S.settings.tpl&&S.settings.tpl.id)||''):String(tid||'');
   for(const [k,r,v] of TILE_RULES)if(r.test(n)&&(!v||(v==='parc'?(!tp||tp==='parc-trampoline'):tp===v)))return k;return ''};
@@ -2642,7 +2655,7 @@ document.addEventListener('click',e=>{
 /* ---------- profils opérateurs ---------- */
 const PKEY='lago-prof';
 let PROF='';try{PROF=localStorage.getItem(PKEY)||''}catch(e){}
-const PMODS=[['caisse','Caisse'],['resa','Planning clients',[['apercu','Planning'],['resas','Réservations'],['events','Événements'],['bracelets','Bracelets'],['horaires','Ouverture'],['devis','Devis']]],['staff','Planning staff (consultation)',[['all','Voir le planning de toute l’équipe (sinon : le sien seulement)']]],['clients','Clients'],
+const PMODS=[['caisse','Caisse',[['devis','Devis']]],['resa','Planning clients',[['apercu','Planning'],['resas','Réservations'],['events','Événements'],['bracelets','Bracelets'],['horaires','Ouverture']]],['staff','Planning staff (consultation)',[['all','Voir le planning de toute l’équipe (sinon : le sien seulement)']]],['clients','Clients'],
   ['controle','Contrôle',[['visuel','Contrôle quotidien'],['mensuel','Contrôle mensuel'],['maint','Maintenance'],['incident','Rapport d’incident']]],
   ['gestion','Gestion',[['produits','Produits'],['rapports','Rapports et chiffre d’affaires'],['caisse','Tiroir-caisse'],['inventaire','Inventaire'],['edit','Modifier produits et prix']]],['stats','Statistiques']];
 function defaultProfiles(){const h=(S.settings&&S.settings.opHide)||{},p={};
@@ -2650,8 +2663,8 @@ function defaultProfiles(){const h=(S.settings&&S.settings.opHide)||{},p={};
   return[{id:'op1',name:'Opérateur',pin:'',perms:p}]}
 function curProf(){const L=S.profiles||[];return L.find(x=>x.id===PROF)||L[0]||{name:'Opérateur',perms:{}}}
 function perm(k){return !!curProf().perms[k]}
-function tabsFor(id){const off=S.settings.offT||{};let L=(TABS[id]||[]).filter(([t])=>!(id==='caisse'&&(t==='cx_salle'||t==='cx_cuis')&&!salleOn())&&!(noPos()&&POS_TABS.includes(id+':'+t))&&(id==='params'||!off[id+':'+t]));if(id==='staff'&&!canAll())L=L.filter(([t])=>t!=='equipe'&&t!=='sjour');if(id==='staff'&&ME&&ME.kind==='etab')L=L.filter(([t])=>t!=='monplan'&&t!=='conges'&&t!=='echanges');return isAdmin()||!['gestion','resa'].includes(id)?L:L.filter(([t])=>perm(id+':'+t))}
-function subOk(v,t){return isAdmin()||!['gestion','resa'].includes(v)||perm(v+':'+t)}
+function tabsFor(id){const off=S.settings.offT||{};let L=(TABS[id]||[]).filter(([t])=>!(id==='caisse'&&(t==='cx_salle'||t==='cx_cuis')&&!salleOn())&&!(noPos()&&POS_TABS.includes(id+':'+t))&&(id==='params'||!off[id+':'+t]));if(id==='staff'&&!canAll())L=L.filter(([t])=>t!=='equipe'&&t!=='sjour');if(id==='staff'&&ME&&ME.kind==='etab')L=L.filter(([t])=>t!=='monplan'&&t!=='conges'&&t!=='echanges');if(id==='caisse'&&!isAdmin())L=L.filter(([t])=>t!=='cx_devis'||perm('caisse:devis'));return isAdmin()||!['gestion','resa'].includes(id)?L:L.filter(([t])=>perm(id+':'+t))}
+function subOk(v,t){return isAdmin()||(v==='caisse'?t!=='cx_devis'||perm('caisse:devis'):!['gestion','resa'].includes(v)||perm(v+':'+t))}
 function setProf(id){PROF=id;try{localStorage.setItem(PKEY,id)}catch(e){}}
 function rolePill(){const a=isAdmin();return `<button class="rolepill ${a?'adm':''}" data-act="rolesw" aria-label="Changer de profil">${ic(a?'shield':'users')}${a?'Administrateur':esc(curProf().name)}</button>`}
 TABS.params.splice(3,0,['pprof','Profils']);SUBS.pprof=vSetProf;
@@ -3416,10 +3429,10 @@ function vDevis(m){
 let qcat='all',qq='',qSnapId=null,qSnap='';
 function qForm(){
   if(qSnapId!==qd.id){qSnapId=qd.id;qSnap=JSON.stringify(qd)}
-  if(!(view==='resa'&&tab.resa==='devis'&&$('#sub'))){try{closeModal()}catch(e){}view='resa';tab.resa='devis';location.hash='resa';route();return}
+  if(!(view==='caisse'&&tab.caisse==='cx_devis'&&$('#sub'))){try{closeModal()}catch(e){}view='caisse';tab.caisse='cx_devis';cxGoto=true;location.hash='caisse';route();return}
   qEdit($('#sub'));
 }
-function qLeave(){const cb=$('#cartbar');if(cb&&view!=='caisse'){cb.hidden=true;cb.innerHTML=''}document.body.classList.remove('cart-open')}
+function qLeave(){const cb=$('#cartbar');if(cb&&!(view==='caisse'&&tab.caisse==='cx_vente')){cb.hidden=true;cb.innerHTML=''}document.body.classList.remove('cart-open')}
 function qEdit(m){
   const q=qd;
   m.innerHTML=`<form id="qform" class="pos qpos" autocomplete="off"><section>
@@ -3505,7 +3518,7 @@ document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset)return;
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.tagName==='INPUT'&&e.target.closest&&e.target.closest('#qform'))e.preventDefault()});
 document.addEventListener('submit',e=>{if(e.target.id!=='qform'||!qd)return;e.preventDefault();qSyncForm();if(!qd.name.trim()){toast('Indiquez le client');const ni=document.querySelector('[data-q="name"]');if(ni){if(window.innerWidth<=900)document.body.classList.add('cart-open');ni.focus()}return}
   const q={...qd};delete q.fresh;const i=quotes().findIndex(x=>x.id===q.id);i<0?quotes().push(q):quotes()[i]=q;save();qd=null;qSnapId=null;qLeave();vDevis($('#sub'));toast('Devis enregistré')});
-TABS.resa.push(['devis','Devis']);SUBS.devis=vDevis;
+SUBS.devis=vDevis;
 
 /* ---- recherche IA texte et voix ---- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -3596,11 +3609,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="chkdo
 
 /* ---- migration ---- */
 function migrateQ(){
-  (S.profiles||[]).forEach(p=>{const P=p.perms;PMODS.forEach(([k,l,subs])=>{(subs||[]).forEach(([t])=>{const key=k+':'+t;if(P[key]===undefined)P[key]=(key==='resa:devis'||key==='gestion:edit')?false:key==='staff:all'?true:!!P[k]})});if(P.stats===undefined)P.stats=false});
+  (S.profiles||[]).forEach(p=>{const P=p.perms;PMODS.forEach(([k,l,subs])=>{(subs||[]).forEach(([t])=>{const key=k+':'+t;if(P[key]===undefined)P[key]=key==='caisse:devis'?!!P['resa:devis']:key==='gestion:edit'?false:key==='staff:all'?true:!!P[k]})});if(P.stats===undefined)P.stats=false});
+  {const o=S.settings.offT;if(o&&o['resa:devis']!==undefined){if(o['caisse:cx_devis']===undefined)o['caisse:cx_devis']=o['resa:devis'];delete o['resa:devis']}} /* Devis a changé de rubrique (Planning clients → Caisse) : on garde le choix de l'utilisateur */
   if(!S.stock){S.stock={};S.products.forEach(p=>{if(p.cat==='bar')S.stock[p.id]={q:30+Math.round(Math.abs(Math.sin(p.id.length*7+p.price))*40),min:10};else if(['b1','b2','b3'].includes(p.id))S.stock[p.id]={q:25,min:8}});S.stock.s5&&(S.stock.s5.q=6);save()}
 }
-SIC['resa:devis']='ticket';SIC['gestion:inventaire']='box';
-MTL[0][4].push(['Devis','resa','devis']);
+SIC['caisse:cx_devis']='ticket';SIC['gestion:inventaire']='box';
+MTL[1][4].push(['Devis','caisse','cx_devis']);
 {const g=MTL.find(t=>t[2]==='gestion');if(g)g[4].splice(1,0,['Inventaire','gestion','inventaire'])}
 
 function applyLook(){applyLookBase();applyStudio()}
@@ -4189,7 +4203,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act="vis_all"]');if(!b||!isAdmin())return;
   const p=(S.profiles||[]).find(x=>x.id===b.dataset.id);if(!p)return;const v=b.dataset.v==='1';
-  PMODS.forEach(([k,l,subs])=>{if(k==='caisse'&&!v)return;p.perms[k]=v;(subs||[]).forEach(([t])=>{p.perms[k+':'+t]=(k+':'+t==='resa:devis'||k+':'+t==='gestion:edit')?false:v})});
+  PMODS.forEach(([k,l,subs])=>{if(k==='caisse'&&!v)return;p.perms[k]=v;(subs||[]).forEach(([t])=>{p.perms[k+':'+t]=(k+':'+t==='caisse:devis'||k+':'+t==='gestion:edit')?false:v})});
   VEXTRA.forEach(([k])=>p.perms[k]=v);save();vSetVis($('#sub'));toast('Profil « '+p.name+' » mis à jour');
 });
 
@@ -5256,7 +5270,13 @@ function tileSync(tid){
   S.products.forEach(p=>{if(p.tile||p.tileOff)return;if(p.img&&!dflt.has(p.img))return;const k=tileKey(p.name,tid);if(!k)return;p.tile=k;if(p.img)delete p.img;ch=true});
   return ch;
 }
-function migrateTiles(){try{if(tileSync())save()}catch(e){}}
+/* v120 : une seule fois, les dalles posées automatiquement sont recalculées (photos alignées sur le site) ; une image personnelle ou retirée à la main n'est jamais touchée */
+function retile(){
+  if(!S||!Array.isArray(S.products)||S.tileV>=2)return false;
+  S.products.forEach(p=>{if(!p.tile||p.tileOff||p.img)return;const k=tileKey(p.name);if(k&&k!==p.tile&&TILES[k])p.tile=k});
+  S.tileV=2;return true;
+}
+function migrateTiles(){try{const a=retile(),b=tileSync();if(a||b)save()}catch(e){}}
 /* ---- comptes : création directe par l'administrateur, écran de connexion à jour ---- */
 function vSetAcc(m){
   vSetAccBase(m);
@@ -5308,7 +5328,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v119';
+const LAGO_V='v120';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -9043,7 +9063,7 @@ function vSetWeb(m){
 }
 TABS.params.splice(Math.max(1,TABS.params.findIndex(x=>x[0]==='pcf')+1),0,['pweb','Réservation en ligne']);SUBS.pweb=vSetWeb;
 TABS.resa.splice(Math.max(1,TABS.resa.findIndex(x=>x[0]==='resas')+1),0,['web','En ligne']);SUBS.web=vWeb;
-TABS.resa.splice(Math.max(1,TABS.resa.findIndex(x=>x[0]==='web')+1),0,['horaires','Horaires']);if(!TABS.resa.some(x=>x[0]==='devis'))TABS.resa.splice(Math.max(1,TABS.resa.findIndex(x=>x[0]==='events')+1),0,['devis','Devis']);
+TABS.resa.splice(Math.max(1,TABS.resa.findIndex(x=>x[0]==='web')+1),0,['horaires','Horaires']);
 {const r=PMODS.find(x=>x[0]==='resa');if(r&&r[2])r[2].push(['web','Réservations en ligne'])}
 SIC['resa:web']='globe';
 function webInit(){
@@ -10853,8 +10873,8 @@ document.addEventListener('click',e=>{
     case 'tcol':{const ptc=$('#ptc');if(ptc){ptc.value=d.c;tcolPrev()}break}
     case 'tilemode':{const cur=tileMode(),nx=d.m==='toggle'?(cur==='col'?'img':'col'):(d.m==='col'?'col':'img');if(nx===cur)break;
       S.settings.tileMode=nx;save();
-      if(view==='caisse'){drawGrid();const tg=$('.tmtog');if(tg)tg.outerHTML=tmtogHtml()}
-      else if(view==='resa'&&qd&&$('#qcart')){qGrid();const tg=$('.tmtog');if(tg)tg.outerHTML=tmtogHtml()}
+      if(qd&&$('#qcart')){qGrid();const tg=$('.tmtog');if(tg)tg.outerHTML=tmtogHtml()}
+      else if(view==='caisse'){drawGrid();const tg=$('.tmtog');if(tg)tg.outerHTML=tmtogHtml()}
       else if(view==='params'&&SUBS[tab.params])SUBS[tab.params]($('#sub'));
       toast(nx==='col'?'Dalles en couleurs':'Dalles avec images');break}
     case 'editprod':prodForm(d.id);break;
@@ -10908,7 +10928,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 window.addEventListener('hashchange',route);
 
 /* ---- v73 : sous-menus de la caisse (encaisser, ventes en attente, ventes validées, avoirs, clôture) ---- */
-const CX_TABS=[['cx_vente','Encaisser'],['cx_salle','Plan de salle'],['cx_cuis','Cuisine'],['cx_att','Ventes en attente'],['cx_val','Ventes validées'],['cx_av','Avoirs et remboursements'],['cx_clo','Clôture de caisse']];
+const CX_TABS=[['cx_vente','Encaisser'],['cx_salle','Plan de salle'],['cx_cuis','Cuisine'],['cx_att','Ventes en attente'],['cx_val','Ventes validées'],['cx_av','Avoirs et remboursements'],['cx_devis','Devis'],['cx_clo','Clôture de caisse']];
 TABS.caisse=CX_TABS;tab.caisse='cx_vente';
 let cxDay=today(),cxQ='',cxPm='all',cxLast='',cxGoto=false;
 const cxHeld=()=>S.held||(S.held=[]);
@@ -10931,10 +10951,10 @@ function vCaisseHub(m){
 }
 function cxTabScroll(m){try{const t=m.querySelector('.cxtabs'),o=t&&t.querySelector('.on');if(o&&t.scrollWidth>t.clientWidth)t.scrollLeft=Math.max(0,o.offsetLeft-t.offsetLeft-16)}catch(e){}}
 VIEWS.caisse=vCaisseHub;
-function cxSub(){const el=$('#sub'),f={cx_salle:cxSalle,cx_cuis:cxCuis,cx_att:cxAtt,cx_val:cxVal,cx_av:cxAv,cx_clo:cxClo}[tab.caisse];if(el&&view==='caisse'&&f)f(el)}
+function cxSub(){const el=$('#sub'),f={cx_salle:cxSalle,cx_cuis:cxCuis,cx_att:cxAtt,cx_val:cxVal,cx_av:cxAv,cx_devis:vDevis,cx_clo:cxClo}[tab.caisse];if(el&&view==='caisse'&&f)f(el)}
 function cxRefresh(){if(view!=='caisse')return;VIEWS.caisse($('#main'));renderNav()}
 /* les écrans de vente ne se redessinent que s'ils sont affichés */
-drawGrid=(o=>function(){if(!$('#grid'))return;return o.apply(this,arguments)})(drawGrid);
+drawGrid=(o=>function(){if(!$('#grid')||$('#qform'))return;return o.apply(this,arguments)})(drawGrid); /* la grille d'un devis en cours n'est jamais redessinée par la caisse */
 drawCart=(o=>function(){if(!$('#cart'))return;return o.apply(this,arguments)})(drawCart);
 /* en arrivant sur la caisse depuis un autre écran, on ouvre l'encaissement (sauf lien direct vers un sous-menu) */
 document.addEventListener('click',e=>{if(e.target.closest('[data-act="goto"][data-v="caisse"]'))cxGoto=true},true);

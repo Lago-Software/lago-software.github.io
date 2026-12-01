@@ -1,0 +1,29 @@
+# Photos des dalles de vente
+
+Les photos affichées sur les dalles de la caisse sont dans ce dossier (`*.webp`, carrées).
+Chaque fichier est déclaré dans `TILES` (app.js), et les règles `TILE_RULES` (app.js) choisissent la photo
+d'après le **nom du produit** et le **métier** du modèle (voir `modeles/`).
+
+## Le site et le logiciel montrent les mêmes images
+
+La mini-caisse du site vitrine (dossier `img/pos` du dépôt `site`) affiche 87 produits avec une photo chacun.
+Ces photos sont les mêmes que celles de ce dossier : le nom du fichier est identique (`trampoline-park-gaufre.webp`).
+Un produit montré sur le site reçoit donc la même image dans le logiciel.
+
+Pour vérifier qu'aucun écart ne s'est glissé :
+
+    python3 tiles/verif-site.py ../site
+
+Le script échoue (code 1) si un produit du site n'a pas la même image dans le logiciel, si les quatre langues du site
+ne montrent pas les mêmes images, si un fichier de `tiles/` n'est pas déclaré dans `TILES`, ou si une image du site
+n'est jamais affichée. À lancer après toute modification de `TILES`, de `TILE_RULES`, des modèles ou de la mini-caisse du site.
+
+## Ajouter une photo
+
+1. Mettre le fichier `.webp` dans `tiles/` **et** dans `img/pos/` du site, avec le même nom.
+2. Le déclarer dans `TILES` (app.js) : `'nom-du-fichier':'tiles/nom-du-fichier.webp'`.
+3. Ajouter une règle dans `TILE_RULES_V120` (ou `TILE_RULES`) : `['nom-du-fichier',/^nomnormalise/,'metier']`.
+   Le nom du produit est mis en minuscules, sans accents, espaces ni points (« Hot-dog » → `hot-dog`).
+4. Lancer `verif-site.py`.
+
+Une image personnelle ajoutée dans la fiche produit (ou retirée à la main) n'est jamais remplacée.
