@@ -5328,7 +5328,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v123';
+const LAGO_V='v124';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -13038,6 +13038,13 @@ function walRedraw(id){const c=clientById(id),b=document.getElementById('walbox'
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="wal_"]');if(!b)return;const a=b.dataset.act,c=b.dataset.id?clientById(b.dataset.id):null;
   if(a==='wal_cpcode'){try{await navigator.clipboard.writeText(WAL_WORKER);toast('Code du relais copié')}catch(x){toast('Sélectionnez le code puis copiez-le')}return}
+  if(a==='wal_paste'){
+    const msg=document.getElementById('wl_msg'),say=t=>{if(msg)msg.textContent=t};
+    let t='';try{t=String(await navigator.clipboard.readText()).trim()}catch(x){say('Le navigateur n’a pas autorisé la lecture du presse-papiers : collez la clé à la main dans le champ ci-dessus.');return}
+    if(!/^ww_[A-Za-z0-9_]{8,}$/.test(t)){say('Le presse-papiers ne contient pas de clé WalletWallet (elle commence par ww_). Copiez-la d’abord sur walletwallet.dev.');return}
+    const k=document.getElementById('wl_key'),o=document.getElementById('wl_on');if(k)k.value=t;if(o)o.checked=true;
+    walSave();await walTest();return;
+  }
   if(a==='wal_save'){walSave();return}
   if(a==='wal_test'){walTest();return}
   if(a==='wal_cp'&&c){try{await navigator.clipboard.writeText(c.wurl);toast('Lien copié')}catch(x){toast(c.wurl)}return}
@@ -13102,7 +13109,8 @@ function vSetWallet(m){
   m.innerHTML=`<div class="card"><h3>Carte de fidélité sur téléphone ${ok?'<span class="pill ok">Activée</span>':'<span class="pill warn">À configurer</span>'}</h3>
    <p class="muted" style="font-size:13.5px;margin:0 0 12px">Vos clients gardent leur carte de fidélité dans <b>Apple Wallet</b> ou <b>Google Wallet</b> : un code à scanner en caisse, leurs points et leur palier. Les points se mettent à jour tout seuls après chaque achat avec la formule Pro de WalletWallet ; sans elle, la carte garde les points du jour de sa création.</p>
    ${ck('wl_on',w.on,'Activer les cartes wallet')}
-   ${fld('Clé WalletWallet','<input id="wl_key" type="password" value="'+esc(w.key||'')+'" placeholder="ww_live_…" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">','Créez un compte gratuit sur <b>walletwallet.dev</b> (gratuit jusqu’à 1 000 cartes par mois) et collez ici votre clé.')}
+   ${fld('Clé WalletWallet','<input id="wl_key" type="password" value="'+esc(w.key||'')+'" placeholder="ww_live_…" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">','Gratuit jusqu’à 1 000 cartes par mois. Copiez votre clé sur walletwallet.dev, puis touchez « Coller la clé ».')}
+   <div class="acts" style="margin:0 0 4px"><a class="btn" href="https://www.walletwallet.dev/signup/" target="_blank" rel="noopener">1. Créer mon compte WalletWallet</a><button class="btn primary" type="button" data-act="wal_paste">2. Coller la clé</button></div>
    <p id="wl_msg" class="muted" style="min-height:20px;font-size:13.5px;margin:10px 0 0" role="status">${ok?nb+' carte'+(nb>1?'s':'')+' créée'+(nb>1?'s':''):''}</p>
    <div class="acts"><button class="btn primary" data-act="wal_save">Enregistrer</button><button class="btn" data-act="wal_test" ${ok?'':'disabled'}>Tester la connexion</button></div>
    <details style="margin-top:12px"><summary><b>Comment ça marche</b></summary>
@@ -13139,7 +13147,10 @@ function vSetWallet(m){
    <p class="muted" style="font-size:12.5px;margin:8px 0 0">Un changement d’apparence met à jour les cartes déjà créées.</p></div>`;
   walPrev();
 }
-document.addEventListener('input',e=>{if(e.target&&/^wl_/.test(e.target.id||''))walPrev()});
+document.addEventListener('input',e=>{
+  if(e.target&&e.target.id==='wl_key'&&/^ww_[A-Za-z0-9_]{8,}$/.test(String(e.target.value).trim())){const o=document.getElementById('wl_on');if(o)o.checked=true}
+  if(e.target&&/^wl_/.test(e.target.id||''))walPrev();
+});
 document.addEventListener('change',e=>{
   if(!e.target||!/^wl_/.test(e.target.id||''))return;
   if(e.target.id==='wl_pro'){const p=document.querySelector('.walpro'),q=document.querySelector('.walfree');if(p)p.hidden=!e.target.checked;if(q)q.hidden=e.target.checked}
