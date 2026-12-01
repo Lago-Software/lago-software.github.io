@@ -5328,7 +5328,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v120';
+const LAGO_V='v121';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -9051,7 +9051,8 @@ function vSetWeb(m){
     <div class="field"><label for="web_max">Participants maximum par réservation</label><select id="web_max">${[6,8,10,12,20,30].map(x=>`<option ${w.max===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
     <div class="field"><label for="web_pre">Début du code de réservation</label><input id="web_pre" value="${esc(w.pre)}" maxlength="4" style="text-transform:uppercase"><small class="muted">Exemple : ${esc(w.pre||'RES')}-7KQ4M2</small></div>
     <div class="field"><label for="web_info">Message affiché sur la première étape (facultatif)</label><input id="web_info" value="${esc(w.info)}" maxlength="200" placeholder="Chaussettes antidérapantes obligatoires (en vente sur place)."></div>
-    <div class="field"><label for="web_cgv">Conditions de réservation (facultatif)</label><textarea id="web_cgv" rows="4" maxlength="1500" placeholder="Annulation gratuite jusqu’à 24 h avant, retard, âge minimum, taille…">${esc(w.cgv)}</textarea></div></div>
+    <div class="field"><label for="web_cgv">Conditions de réservation (facultatif)</label><textarea id="web_cgv" rows="4" maxlength="1500" placeholder="Annulation gratuite jusqu’à 24 h avant, retard, âge minimum, taille…">${esc(w.cgv)}</textarea></div>
+    <div class="acts"><button class="btn" data-act="goto" data-v="params" data-t="pmail">${ic('mail')}Personnaliser le billet envoyé par e-mail</button></div></div>
    ${w.on&&cl?`<div class="card"><h3>Installer sur votre site</h3>
     <ol class="muted" style="margin:0 0 10px 18px;padding:0"><li>Dans Firebase › Realtime Database › Règles, remplacez tout par le texte ci-dessous, puis cliquez sur Publier (une seule fois : ce texte sert aussi au paiement et à l’écran TV).</li><li>Collez le code d’intégration dans la page de votre site où la réservation doit apparaître (bloc « HTML personnalisé »).</li></ol>
     <b>1. Règles Firebase</b><textarea readonly rows="12" onclick="this.select()" style="font:12px/1.4 ui-monospace,monospace;width:100%;margin:6px 0">${esc(webRules())}</textarea>
@@ -11257,8 +11258,9 @@ const mlCap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
 const mlFmtD=ts=>new Date(ts).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
 const mlHello=n=>{n=String(n||'').trim();return n?'Bonjour '+firstName(n)+',':'Bonjour,'};
 const mlRate=r=>String(r).replace('.',',');
+const ML_HEX=/^#[0-9a-fA-F]{6}$/,ML_URL=/^https:\/\/[^\s"'<>]{4,300}$/i;
 function mlRender(d){
-  const brand=/^#[0-9a-fA-F]{6}$/.test(String(S.settings.brand||''))?S.settings.brand:'#31ACF0';
+  const brand=ML_HEX.test(String(d.brand||''))?d.brand:(ML_HEX.test(String(S.settings.brand||''))?S.settings.brand:'#31ACF0'),ink=ML_HEX.test(String(d.brand||''))?inkOn(brand):'#ffffff';
   const nm=S.settings.name||'Lago',F='font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;';
   const nl=x=>esc(String(x).slice(0,2000)).replace(/\n/g,'<br>');
   let h='',t=[];
@@ -11273,6 +11275,15 @@ function mlRender(d){
       t.push((p.a?'['+p.a+'] ':'')+p.u);
     }
     else if(p.t==='small'){h+=`<p style="${F}margin:0 0 12px;font-size:12.5px;line-height:1.5;color:#6b7280">${nl(p.x)}</p>`;t.push(String(p.x))}
+    else if(p.t==='tk'){
+      h+=`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 16px;border:1px solid #d9dee8;border-radius:12px;border-collapse:separate;overflow:hidden"><tr><td style="background:${brand};padding:6px 16px;${F}font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${ink}">${esc(p.k||'Billet')}</td></tr>`+
+        `<tr><td style="padding:14px 16px 10px;${F}"><div style="font-size:22px;line-height:1.2;font-weight:800;color:#111">${esc(p.d)}</div><div style="font-size:30px;line-height:1.2;font-weight:800;color:#111;margin-top:2px">${esc(p.h)}</div><div style="font-size:14px;color:#374151;margin-top:4px">${esc(p.s||'')}</div></td></tr>`+
+        (p.c?`<tr><td style="padding:12px 16px 14px;border-top:2px dashed #c9d0dc;background:#f8f9fb;text-align:center"><div style="${F}font-size:12px;color:#6b7280">${esc(p.cl||'Code de réservation')}</div><div style="font-family:Menlo,Consolas,monospace;font-size:26px;letter-spacing:2px;font-weight:700;color:#111;word-break:break-all;margin-top:2px">${esc(p.c)}</div>${p.cs?`<div style="${F}font-size:12.5px;color:#6b7280;margin-top:2px">${esc(p.cs)}</div>`:''}</td></tr>`:'')+`</table>`;
+      t.push([p.d+' à '+p.h,p.s,p.c?(p.cl||'Code de réservation')+' : '+p.c:''].filter(Boolean).join('\n'));
+    }
+    else if(p.t==='btn'){
+      if(ML_URL.test(String(p.l||''))){h+=`<div style="margin:2px 0 14px"><a href="${esc(p.l)}" target="_blank" rel="noopener" style="${F}display:inline-block;padding:11px 18px;background:${brand};color:${ink};border-radius:8px;text-decoration:none;font-size:14px;font-weight:700">${esc(p.x)}</a></div>`;t.push(p.x+' : '+p.l)}
+    }
     else if(p.t==='big'){h+=`<div style="margin:6px 0 16px;padding:16px;border:2px dashed ${brand};border-radius:10px;text-align:center"><div style="font-family:Menlo,Consolas,monospace;font-size:26px;letter-spacing:2px;font-weight:700;color:#111;word-break:break-all">${esc(p.x)}</div>${p.s?`<div style="${F}font-size:13px;color:#6b7280;margin-top:4px">${esc(p.s)}</div>`:''}</div>`;t.push(String(p.x)+(p.s?' ('+p.s+')':''))}
     else if(p.t==='rows'){
       h+=`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;border-collapse:collapse">`+p.r.slice(0,80).map(r=>`<tr><td style="${F}padding:6px 0;border-bottom:1px solid #e6e9ef;font-size:14px;color:${r[2]?'#111':'#374151'};${r[2]?'font-weight:700;':''}">${esc(r[0])}</td><td align="right" style="${F}padding:6px 0 6px 12px;border-bottom:1px solid #e6e9ef;font-size:14px;white-space:nowrap;color:#111;${r[2]?'font-weight:700;':''}">${esc(r[1])}</td></tr>`).join('')+`</table>`;
@@ -11286,7 +11297,7 @@ function mlRender(d){
   const fx=String(mjCfg().foot||'').trim().slice(0,400);if(fx)foot.push(fx);
   (d.foot||[]).forEach(x=>foot.push(String(x).slice(0,300)));
   h=`<div style="background:#eef0f4;padding:20px 10px"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(d.pre||d.title||'')}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden">`+
-    `<tr><td style="background:${brand};padding:18px 22px"><div style="${F}font-size:20px;font-weight:700;color:#ffffff">${esc(nm)}</div></td></tr>`+
+    `<tr><td style="background:${brand};padding:18px 22px">${ML_URL.test(String(d.logo||''))?`<img src="${esc(d.logo)}" alt="${esc(nm)}" height="40" style="display:block;height:40px;width:auto;max-width:240px;border:0">`:`<div style="${F}font-size:20px;font-weight:700;color:${ink}">${esc(nm)}</div>`}</td></tr>`+
     `<tr><td style="padding:22px 22px 8px">${d.title?`<h1 style="${F}margin:0 0 14px;font-size:20px;line-height:1.25;color:#111">${esc(d.title)}</h1>`:''}${h}</td></tr>`+
     (foot.length?`<tr><td style="background:#f8f9fb;padding:14px 22px;border-top:1px solid #e6e9ef;${F}font-size:12px;line-height:1.55;color:#6b7280">${foot.map(x=>esc(x)).join('<br>')}</td></tr>`:'')+
     `</table></td></tr></table></div>`;
@@ -11332,20 +11343,50 @@ function mlGiftDoc(g){
   P.push({t:'p',x:'Présentez ce code en caisse pour régler tout ou partie de votre venue. Le solde restant reste utilisable jusqu’à la date de validité.'});
   return{kind:'gift',ref:g.code,to:'',toName:g.to||'',cid:'',title:'Votre carte cadeau',pre:'Carte cadeau '+eurP(g.amt),subject:nm+' : votre carte cadeau',parts:P};
 }
-function mlResaDoc(b){
-  const nm=S.settings.name||'Lago',P=[],w=S.settings.web||{},left=Math.max(0,(b.total||0)-(b.paid?b.paid.a:0));
-  P.push({t:'p',x:mlHello(b.name)});
-  P.push({t:'p',x:'Votre réservation est confirmée. À très vite !'});
-  P.push({t:'box',x:mlCap(dlong(b.date))+' à '+fm(b.start)+'\n'+b.people+' personne'+(b.people>1?'s':'')+' · référence '+b.ref});
-  P.push({t:'rows',r:(b.items||[]).map(x=>[x.q+' × '+x.n,eur(x.q*x.price)])});
-  const R=[[b.paid?'Total de la réservation':'Total à régler sur place',eur(b.total||0),true]];
-  if(b.paid){R.push(['Payé en ligne','− '+eur(b.paid.a)]);R.push(['Reste à régler sur place',eur(left),true])}
-  P.push({t:'rows',r:R});
-  if(b.note)P.push({t:'small',x:'Votre message : '+b.note});
-  if(w.info)P.push({t:'h',x:'Informations pratiques'},{t:'p',x:w.info});
-  if(S.settings.addr)P.push({t:'small',x:'Adresse : '+S.settings.addr});
-  return{kind:'resa',ref:b.ref,to:String(b.mail||''),toName:b.name||'',cid:b.clientId||'',title:'Réservation '+b.ref,pre:mlCap(dlong(b.date))+' à '+fm(b.start),subject:'Votre réservation '+b.ref+' – '+nm,parts:P};
+/* ---------- billet de réservation : textes et apparence réglables (Paramètres › E-mails) ---------- */
+const RM_DEF={sub:'Votre réservation {ref} – {parc}',title:'Votre réservation {ref}',intro:'Votre réservation est confirmée. À très vite !',info:'',after:'',color:'',logo:'',prices:true,route:true,btnT:'',btnL:''};
+const RM_MAX={sub:120,title:80,intro:300,info:500,after:300,btnT:40,btnL:300,logo:300};
+function rmCfg(o){
+  const r=o||(S.settings&&S.settings.resaMail)||{},c=Object.assign({},RM_DEF);
+  ['sub','title','intro','info','after','btnT'].forEach(k=>{if(typeof r[k]==='string')c[k]=r[k].slice(0,RM_MAX[k])});
+  if(typeof r.color==='string'&&ML_HEX.test(r.color))c.color=r.color;
+  ['logo','btnL'].forEach(k=>{if(typeof r[k]==='string'&&ML_URL.test(r[k]))c[k]=r[k]});
+  if(r.prices===false)c.prices=false;if(r.route===false)c.route=false;
+  return c;
 }
+/* {prenom} {nom} {parc} {date} {heure} {ref} {personnes} {adresse} {tel} : remplacés par les valeurs de la réservation */
+function mlFill(t,b){
+  const v={prenom:firstName(b.name||''),nom:String(b.name||''),parc:S.settings.name||'Lago',date:b.date?mlCap(dlong(b.date)):'',heure:b.start!=null?fm(b.start):'',ref:String(b.ref||''),personnes:String(b.people||''),adresse:S.settings.addr||'',tel:S.settings.phone||''};
+  return String(t||'').replace(/\{(prenom|nom|parc|date|heure|ref|personnes|adresse|tel)\}/g,(m,k)=>v[k]);
+}
+function mlResaDoc(b,o){
+  const nm=S.settings.name||'Lago',P=[],w=S.settings.web||{},C=rmCfg(o),F=x=>mlFill(x,b),left=Math.max(0,(b.total||0)-(b.paid?b.paid.a:0));
+  P.push({t:'p',x:mlHello(b.name)});
+  if(C.intro.trim())P.push({t:'p',x:F(C.intro)});
+  P.push({t:'tk',k:'Billet de réservation',d:mlCap(dlong(b.date)),h:fm(b.start),s:b.people+' personne'+(b.people>1?'s':''),c:b.ref,cs:'À présenter à l’accueil'});
+  if(C.prices){
+    P.push({t:'rows',r:(b.items||[]).map(x=>[x.q+' × '+x.n,eur(x.q*x.price)])});
+    const R=[[b.paid?'Total de la réservation':'Total à régler sur place',eur(b.total||0),true]];
+    if(b.paid){R.push(['Payé en ligne','− '+eur(b.paid.a)]);R.push(['Reste à régler sur place',eur(left),true])}
+    P.push({t:'rows',r:R});
+  }else{
+    P.push({t:'rows',r:(b.items||[]).map(x=>[x.q+' × '+x.n,''])});
+    if(b.paid)P.push({t:'rows',r:[['Payé en ligne','− '+eur(b.paid.a)],['Reste à régler sur place',eur(left),true]]});
+  }
+  if(b.note)P.push({t:'small',x:'Votre message : '+b.note});
+  const inf=(C.info.trim()||w.info||'').trim();
+  if(inf)P.push({t:'h',x:'Informations pratiques'},{t:'p',x:F(inf)});
+  if(S.settings.addr){
+    P.push({t:'small',x:'Adresse : '+S.settings.addr});
+    if(C.route)P.push({t:'btn',x:'Itinéraire',l:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(S.settings.addr)});
+  }
+  if(C.btnT.trim()&&C.btnL)P.push({t:'btn',x:C.btnT.trim(),l:C.btnL});
+  if(C.after.trim())P.push({t:'p',x:F(C.after)});
+  const title=F(C.title).trim()||'Réservation '+b.ref,subject=F(C.sub).replace(/[\r\n\t]+/g,' ').trim()||'Votre réservation '+b.ref+' – '+nm;
+  const brand=C.color||(ML_HEX.test(String(S.settings.brand||''))?S.settings.brand:'#31ACF0');
+  return{kind:'resa',ref:b.ref,to:String(b.mail||''),toName:b.name||'',cid:b.clientId||'',title,pre:mlCap(dlong(b.date))+' à '+fm(b.start),subject,brand,logo:C.logo,parts:P};
+}
+function rmSample(){return{id:'smp',ref:(S.settings.web&&S.settings.web.pre||'RES').slice(0,4)+'-7KQ4M2',date:today(),start:14*60+30,people:4,items:[{q:3,n:'Session 1 h',price:1400},{q:1,n:'Accompagnateur',price:200}],total:4400,paid:null,name:'Camille Martin',mail:'',note:''}}
 function mlResetMsg(a,to,code){
   const nm=S.settings.name||'Lago',d={title:'Votre code de connexion',pre:'Code : '+rstShow(code),subject:nm+' : votre code de connexion',parts:[
     {t:'p',x:mlHello(a.name)},{t:'p',x:'Voici le code pour choisir un nouveau mot de passe :'},
@@ -11452,6 +11493,68 @@ document.addEventListener('click',e=>{
   else if(a==='ml_copy')mlCopy();
   else if(a==='ml_mt'&&MLD){const to=(($('#mld_to')||{}).value||'').trim();if(!MAILRE.test(to)){mlMsg('Indiquez d’abord l’adresse du destinataire.');return}location.href=mlMailtoHref()}
 });
+/* ---------- Paramètres › E-mails : personnaliser le billet de réservation ---------- */
+function rmCard(){
+  const c=rmCfg(),ok=!!mailCfg(),brand=ML_HEX.test(String(S.settings.brand||''))?S.settings.brand:'#31ACF0';
+  const ip=(k,ph,ty)=>`<input id="rm_${k}" ${ty?'type="'+ty+'" ':''}value="${esc(c[k])}" maxlength="${RM_MAX[k]}" placeholder="${esc(ph||'')}" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">`;
+  const ta=(k,n,ph)=>`<textarea id="rm_${k}" rows="${n}" maxlength="${RM_MAX[k]}" placeholder="${esc(ph||'')}">${esc(c[k])}</textarea>`;
+  return `<div class="card" id="rmcard"><h3>Billet de réservation</h3>
+   <p class="muted" style="font-size:13.5px;margin:0 0 12px">Personnalisez le message de confirmation envoyé avec le bouton « Confirmation par e-mail » d’une réservation. L’aperçu se met à jour pendant que vous écrivez.</p>
+   ${fld('Objet du message',ip('sub','Votre réservation {ref} – {parc}'))}
+   ${fld('Titre du billet',ip('title','Votre réservation {ref}'))}
+   ${fld('Message d’accueil',ta('intro',2,'Votre réservation est confirmée. À très vite !'))}
+   ${fld('Informations pratiques',ta('info',3,'Arrivez 15 minutes avant. Chaussettes antidérapantes obligatoires.'),'Laissez vide pour reprendre le message de votre page de réservation (' + (S.settings.web&&S.settings.web.info?'« '+esc(S.settings.web.info)+' »':'aucun pour le moment')+').')}
+   ${fld('Message de fin (facultatif)',ta('after',2,'En cas d’empêchement, prévenez-nous au plus vite. {parc}'))}
+   <p class="muted" style="font-size:13px;margin:-4px 0 12px">Variables utilisables dans les textes : <code>{prenom}</code> <code>{nom}</code> <code>{date}</code> <code>{heure}</code> <code>{ref}</code> <code>{personnes}</code> <code>{parc}</code> <code>{adresse}</code> <code>{tel}</code>. Elles sont remplacées par les données de la réservation.</p>
+   <div class="field"><label for="rm_color">Couleur du bandeau et des boutons</label>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input type="color" id="rm_color" value="${esc(c.color||brand)}" ${c.color?'':'disabled'} aria-label="Couleur du billet" style="width:56px;height:40px;padding:2px"><label class="check" style="margin:0"><input type="checkbox" id="rm_colauto" ${c.color?'':'checked'}><span>Couleur de mon établissement</span></label></div></div>
+   ${fld('Logo (adresse web, facultatif)',ip('logo','https://votre-site.fr/logo.png','url'),'Adresse d’une image publique en https, par exemple celle de votre site. Une image enregistrée dans Lago ne peut pas être jointe à un e-mail. Sans logo, le nom de votre établissement est affiché.')}
+   <label class="check" style="margin:6px 0"><input type="checkbox" id="rm_prices" ${c.prices?'checked':''}><span>Afficher le détail et les prix</span></label>
+   <label class="check" style="margin:0 0 10px"><input type="checkbox" id="rm_route" ${c.route?'checked':''}><span>Bouton « Itinéraire » vers l’adresse de l’établissement</span></label>
+   <div class="g2">${fld('Bouton personnalisé : texte (facultatif)',ip('btnT','Voir nos conditions'))}${fld('Bouton personnalisé : lien',ip('btnL','https://votre-site.fr/conditions','url'))}</div>
+   <div class="mlprev" id="rm_prev" role="img" aria-label="Aperçu du billet de réservation"></div>
+   <p class="muted" style="font-size:12.5px;margin:-4px 0 10px">Aperçu avec une réservation d’exemple.</p>
+   <p id="rm_msg" class="muted" role="status" style="min-height:20px;margin:0 0 8px;font-size:13.5px"></p>
+   <div class="acts"><button class="btn primary" data-act="rm_save">Enregistrer le billet</button><button class="btn" data-act="rm_test" ${ok?'':'disabled'}>Envoyer un billet de test</button><button class="btn" data-act="rm_reset">Rétablir les textes d’origine</button></div>
+   <p class="muted" style="font-size:12.5px;margin:8px 0 0">Le billet de test part à l’adresse indiquée dans « E-mail de test » plus haut.</p></div>`;
+}
+function rmRead(){
+  const v=id=>String((($('#'+id)||{}).value)||'').trim(),ck=id=>!!($('#'+id)||{}).checked,o={};
+  ['sub','title','intro','info','after','btnT'].forEach(k=>{o[k]=v('rm_'+k)});
+  o.color=ck('rm_colauto')?'':v('rm_color');o.logo=v('rm_logo');o.btnL=v('rm_btnL');o.prices=ck('rm_prices');o.route=ck('rm_route');
+  return o;
+}
+function rmPrev(){
+  const host=$('#rm_prev');if(!host)return;
+  const r=mlRender(mlResaDoc(rmSample(),rmCfg(rmRead())));
+  try{const sr=host.shadowRoot||(host.attachShadow?host.attachShadow({mode:'open'}):null);if(sr)sr.innerHTML=r.html;else host.textContent=r.text}catch(e){host.textContent=r.text}
+}
+let rmT=0;
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{
+  const t=e.target;if(!t||!t.closest||!t.closest('#rmcard'))return;
+  if(t.id==='rm_colauto'){const c=$('#rm_color');if(c)c.disabled=t.checked}
+  clearTimeout(rmT);rmT=setTimeout(()=>{try{rmPrev()}catch(x){console.warn(x)}},120);
+}));
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act^="rm_"]');if(!b||b.disabled||!isAdmin())return;const a=b.dataset.act;
+  const msg=(t,g)=>{const x=$('#rm_msg');if(x){x.textContent=t;x.style.color=g?'var(--ok)':''}};
+  if(a==='rm_save'||a==='rm_test'){
+    const o=rmRead();
+    if(o.logo&&!ML_URL.test(o.logo)){msg('Le logo doit être une adresse web qui commence par https://');return}
+    if(o.btnL&&!ML_URL.test(o.btnL)){msg('Le lien du bouton doit commencer par https://');return}
+    if(!!o.btnT!==!!o.btnL){msg('Pour le bouton personnalisé, indiquez à la fois le texte et le lien (ou videz les deux).');return}
+    if(a==='rm_save'){S.settings.resaMail=o;save();msg('✓ Billet enregistré. Il sera utilisé pour les prochaines confirmations.',true);toast('Billet enregistré');return}
+    const to=String((($('#mm_to')||{}).value)||'').trim().toLowerCase();if(!MAILRE.test(to)){msg('Indiquez une adresse valide dans « E-mail de test » plus haut.');return}
+    b.disabled=true;msg('Envoi en cours…');
+    try{const d=mlResaDoc(rmSample(),rmCfg(o));d.subject='[Test] '+d.subject;const r=mlRender(d);
+      await mlSend({to,toName:ME?ME.name:'',subject:r.subject,html:r.html,kind:'test',ref:'TEST'});
+      msg('✓ Billet de test envoyé à '+to+'. Pensez à enregistrer si le résultat vous convient.',true);toast('Billet de test envoyé')}
+    catch(x){console.warn('mail',x);msg('Échec : '+mlErrTxt(x)+'.')}
+    if(b.isConnected)b.disabled=false;
+  }else if(a==='rm_reset'){
+    askYes('Rétablir les textes et l’apparence d’origine du billet de réservation ?',()=>{delete S.settings.resaMail;save();closeModal();vSetMail($('#sub'));toast('Billet rétabli')},'Rétablir');
+  }
+});
 /* ---------- Paramètres › E-mails ---------- */
 function mlSample(){
   const k=Object.keys(METHODS)[0],lines=[{qty:2,name:'Entrée 1 h',price:1500,rate:10},{qty:1,name:'Chaussettes',price:300,rate:20}],tot=3300;
@@ -11478,6 +11581,7 @@ function vSetMail(m){
    <div class="acts"><button class="btn primary" data-act="mm_save">Enregistrer</button></div>
    <div class="field" style="margin-top:14px"><label for="mm_to">E-mail de test</label>${inp('mm_to',mailOf(ME),'votre@adresse.fr','email')}<span class="muted" style="font-size:13px">Envoie un faux ticket à cette adresse pour vérifier le réglage et l’apparence.</span></div>
    <div class="acts"><button class="btn" data-act="mm_test" ${ok?'':'disabled'}>Envoyer un e-mail de test</button></div></div>
+  ${rmCard()}
   <div class="card"><h3>Mise en place (10 minutes, une seule fois)</h3>
    <ol class="mmsteps">
     <li><b>Créez un compte gratuit</b> sur <b>emailjs.com</b>.</li>
@@ -11493,6 +11597,7 @@ function vSetMail(m){
    ${lg.length?lg.map(x=>`<div class="row"><span class="grow"><b>${esc(MM_KINDS[x.k]||x.k)}${x.ref?' · '+esc(x.ref):''}</b><span class="muted">${new Date(x.ts).toLocaleDateString('fr-FR')} ${hm(x.ts)} · ${x.to?esc(x.to):'adresse effacée'}${x.by?' · par '+esc(x.by):''}${x.ok?'':' · <b style="color:var(--bad)">échec : '+esc(x.err||'')+'</b>'}</span></span><span class="pill ${x.ok?'ok':'bad'}">${x.ok?'Envoyé':'Échec'}</span></div>`).join(''):'<p class="muted">Aucun e-mail envoyé pour le moment.</p>'}
    ${(S.mlog||[]).length?'<div class="acts" style="margin-top:10px"><button class="btn" data-act="mm_purge">Vider le journal</button></div>':''}
    <p class="muted" style="font-size:13px;margin:8px 0 0">Le journal garde 12 mois (date, destinataire, type de document, auteur). Le contenu des messages n’est pas conservé.</p></div>`;
+  try{rmPrev()}catch(e){console.warn(e)}
 }
 TABS.params.splice(Math.max(1,TABS.params.findIndex(x=>x[0]==='pacc')+1),0,['pmail','E-mails']);SUBS.pmail=vSetMail;
 function mlAccPointer(m){
@@ -12808,6 +12913,14 @@ function walErr(e){
 /* contenu de la carte (les points, le palier et le prochain palier se recalculent à chaque fois) */
 function walT(s,n){return String(s==null?'':s).replace(/\s+/g,' ').trim().slice(0,n||60)}
 function walHex(s){return /^#[0-9a-fA-F]{6}$/.test(String(s||''))?String(s):''}
+/* formule gratuite : pas de couleur libre, on prend le préréglage le plus proche de la couleur de l’établissement */
+function walNear(hex){
+  const h=walHex(hex);if(!h)return 'orange';
+  const P=x=>[parseInt(x.slice(1,3),16),parseInt(x.slice(3,5),16),parseInt(x.slice(5,7),16)],a=P(h);let best='orange',bd=Infinity;
+  Object.keys(WAL_COL).forEach(k=>{const b=P(WAL_COL[k]),d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;if(d<bd){bd=d;best=k}});
+  return best;
+}
+const walPre=v=>WAL_PRE.some(x=>x[0]===v)?v:walNear((S.settings||{}).brand);
 function walBody(c){
   const st=S.settings||{},w=walCfg(),nm=String(st.name||'Lago'),pts=+c.pts||0,lv=level(pts),nx=nextPal(pts),rw=(c.rewards||[]).filter(r=>!r.used);
   const ppe=String(st.ppe||1).replace('.',','),contact=[st.addr,st.phone,(typeof mlContact==='function'?mlContact():'')].filter(Boolean).join('\n');
@@ -12825,7 +12938,7 @@ function walBody(c){
       {label:'Comment ça marche',value:'1 € dépensé = '+ppe+' point'+(+st.ppe>1?'s':'')+'. '+PAL.map(p=>p.name+' dès '+p.pts+' points : '+eur(p.amt)+' offerts').join(' ; ')+'.'},
       {label:'En caisse',value:'Présentez le code de cette carte avant de payer pour cumuler vos points et utiliser vos offres.'}
     ].concat(info?[{label:'Infos',value:info}]:[]).concat(contact?[{label:'Contact',value:contact}]:[]),
-    colorPreset:WAL_PRE.some(x=>x[0]===w.preset)?w.preset:'orange'
+    colorPreset:walPre(w.preset)
   };
   if(sec.length)b.secondaryFields=sec;
   return b;
@@ -12963,7 +13076,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-act="wal_scan"]
 const WAL_COL={orange:'#F76300',blue:'#31ACF0',green:'#2E9E5B',red:'#D64545',purple:'#7A4FD6',dark:'#1D1F27'};
 function walForm(){
   const g=id=>document.getElementById(id),v=id=>{const e=g(id);return e?e.value:''},ck=id=>{const e=g(id);return !!(e&&e.checked)};
-  return {on:ck('wl_on'),key:String(v('wl_key')).trim(),api:String(v('wl_api')).trim().replace(/\/+$/,''),tok:String(v('wl_tok')).trim(),preset:v('wl_pre')||'orange',pro:ck('wl_pro'),color:ck('wl_pro')?walHex(v('wl_col')):'',logoOn:ck('wl_logo'),
+  return {on:ck('wl_on'),key:String(v('wl_key')).trim(),api:String(v('wl_api')).trim().replace(/\/+$/,''),tok:String(v('wl_tok')).trim(),preset:v('wl_pre')||'auto',pro:ck('wl_pro'),color:ck('wl_pro')?walHex(v('wl_col')):'',logoOn:ck('wl_logo'),
     title:walT(v('wl_title'),30),logoText:walT(v('wl_logot'),40),ptsLabel:walT(v('wl_pl'),16),back:walT(v('wl_back'),500),showLv:ck('wl_lv'),showNx:ck('wl_nx'),showRw:ck('wl_rw')};
 }
 function walPrev(){
@@ -12972,7 +13085,7 @@ function walPrev(){
   S.settings.wallet=Object.assign({},old,f);
   try{
     const c={id:'exemple',name:'Camille Martin',pts:120,rewards:[{pal:'p100',used:false}]},b=walBody(c);
-    const col=f.pro?(walHex(f.color)||walHex(S.settings.brand)||WAL_COL.orange):(WAL_COL[f.preset]||WAL_COL.orange);
+    const col=f.pro?(walHex(f.color)||walHex(S.settings.brand)||WAL_COL.orange):WAL_COL[walPre(f.preset)];
     const r=parseInt(col.slice(1,3),16),g2=parseInt(col.slice(3,5),16),bl=parseInt(col.slice(5,7),16),fg=(r*299+g2*587+bl*114)/1000>170?'#111':'#fff';
     const fl=x=>`<span><small>${esc(x.label)}</small><b>${esc(x.value)}</b></span>`;
     const lg=f.pro&&f.logoOn&&S.settings.logo?`<img src="${esc(S.settings.logo)}" alt="">`:'';
@@ -12987,11 +13100,17 @@ function vSetWallet(m){
   const inp=(id,v,ph,mx)=>`<input id="${id}" value="${esc(v||'')}" placeholder="${esc(ph)}" maxlength="${mx}" autocomplete="off">`;
   const ck=(id,on,t)=>`<label class="check" style="margin:2px 0"><input type="checkbox" id="${id}" ${on?'checked':''}><span>${t}</span></label>`;
   m.innerHTML=`<div class="card"><h3>Carte de fidélité sur téléphone ${ok?'<span class="pill ok">Activée</span>':'<span class="pill warn">À configurer</span>'}</h3>
-   <p class="muted" style="font-size:13.5px;margin:0 0 12px">Chaque client peut mettre sa carte de fidélité dans <b>Apple Wallet</b> ou <b>Google Wallet</b>. Elle affiche son code (à scanner en caisse), ses points et son palier, et se met à jour toute seule après chaque achat. Le service s’appelle <b>WalletWallet</b> : gratuit jusqu’à 1 000 cartes créées ou modifiées par mois, sans compte développeur Apple (celui d’Apple coûte 99 $ par an). La formule gratuite a un habillage limité : logo personnalisé et notifications sont dans leur formule payante.</p>
+   <p class="muted" style="font-size:13.5px;margin:0 0 12px">Vos clients gardent leur carte de fidélité dans <b>Apple Wallet</b> ou <b>Google Wallet</b> : un code à scanner en caisse, leurs points et leur palier, mis à jour après chaque achat.</p>
    ${ck('wl_on',w.on,'Activer les cartes wallet')}
-   ${fld('Clé WalletWallet','<input id="wl_key" type="password" value="'+esc(w.key||'')+'" placeholder="ww_live_…" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">','Gardez-la pour vous : elle permet de créer des cartes sur votre compte. Inutile si vous utilisez un relais (ci-dessous).')}
-   <details class="walrel" ${w.api?'open':''}><summary><b>Relais (avancé, facultatif)</b></summary>
-    <p class="muted" style="font-size:13.5px;margin:8px 0">À utiliser si le navigateur bloque l’appel direct à WalletWallet, ou pour que la clé ne soit enregistrée sur aucun appareil : elle reste dans un petit relais gratuit chez Cloudflare.</p>
+   ${fld('Clé WalletWallet','<input id="wl_key" type="password" value="'+esc(w.key||'')+'" placeholder="ww_live_…" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">','Créez un compte gratuit sur <b>walletwallet.dev</b> (gratuit jusqu’à 1 000 cartes par mois) et collez ici votre clé.')}
+   <p id="wl_msg" class="muted" style="min-height:20px;font-size:13.5px;margin:10px 0 0" role="status">${ok?nb+' carte'+(nb>1?'s':'')+' créée'+(nb>1?'s':''):''}</p>
+   <div class="acts"><button class="btn primary" data-act="wal_save">Enregistrer</button><button class="btn" data-act="wal_test" ${ok?'':'disabled'}>Tester la connexion</button></div>
+   <details style="margin-top:12px"><summary><b>Comment ça marche</b></summary>
+    <ol class="mmsteps" style="font-size:13.5px"><li>Collez la clé, enregistrez, puis cliquez sur <b>Tester la connexion</b>.</li>
+     <li>Ouvrez la fiche d’un client : bouton <b>Créer la carte wallet</b>. Le client scanne le code affiché, ou reçoit le lien par SMS ou e-mail.</li></ol>
+    <p class="muted" style="font-size:13px;margin:8px 0 0">WalletWallet reçoit le nom du client, ses points et son palier. Demandez l’accord du client avant de créer sa carte. La carte est retirée du téléphone quand la fiche est anonymisée.</p></details>
+   <details class="walrel" style="margin-top:8px" ${w.api?'open':''}><summary><b>Avancé : relais Cloudflare (facultatif)</b></summary>
+    <p class="muted" style="font-size:13.5px;margin:8px 0">Seulement si votre navigateur bloque WalletWallet, ou pour ne garder la clé sur aucun appareil.</p>
     ${fld('Adresse du relais','<input id="wl_api" value="'+esc(w.api||'')+'" placeholder="https://lago-wallet.votre-compte.workers.dev" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">')}
     ${fld('Code d’accès du relais','<input id="wl_tok" type="password" value="'+esc(w.tok||'')+'" placeholder="le code choisi dans Cloudflare" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">')}
     <ol class="mmsteps" style="font-size:13.5px"><li>Sur <b>dash.cloudflare.com</b> (compte gratuit) : <b>Workers et Pages › Créer › Créer un Worker</b>, nommez-le puis <b>Déployer</b>.</li>
@@ -12999,34 +13118,31 @@ function vSetWallet(m){
      <li><b>Paramètres › Variables et secrets</b> : ajoutez <code>WW_KEY</code> (votre clé WalletWallet) et <code>TOKEN</code> (un code de votre choix, long) en type <b>Secret</b>.</li>
      <li>Copiez l’adresse du Worker (elle finit par <code>.workers.dev</code>) et le code ci-dessus.</li></ol>
     <div class="acts" style="margin:0 0 6px"><button class="btn" type="button" data-act="wal_cpcode">Copier le code du relais</button></div>
-    <pre class="walcode" tabindex="0">${esc(WAL_WORKER)}</pre></details>
-   <p id="wl_msg" class="muted" style="min-height:20px;font-size:13.5px;margin:10px 0 0" role="status">${ok?nb+' carte'+(nb>1?'s':'')+' créée'+(nb>1?'s':''):''}</p>
-   <div class="acts"><button class="btn primary" data-act="wal_save">Enregistrer</button><button class="btn" data-act="wal_test" ${ok?'':'disabled'}>Tester la connexion</button></div></div>
+    <pre class="walcode" tabindex="0">${esc(WAL_WORKER)}</pre></details></div>
   <div class="card"><h3>Apparence de la carte</h3>
    <div class="walfx"><div class="walform">
     ${fld('Titre de la carte',inp('wl_title',w.title,'Carte de fidélité',30))}
-    ${fld('Nom affiché en haut',inp('wl_logot',w.logoText,S.settings.name||'Nom de l’établissement',40))}
-    ${fld('Nom des points',inp('wl_pl',w.ptsLabel,'Points',16),'Par exemple : Étoiles, Tampons, Crédits.')}
-    <div class="field"><label>Informations affichées</label>${ck('wl_lv',w.showLv!==false,'Le palier atteint')}${ck('wl_nx',w.showNx!==false,'Les points qu’il reste avant le prochain palier')}${ck('wl_rw',w.showRw!==false,'L’offre disponible à utiliser')}</div>
-    ${fld('Message au dos de la carte','<textarea id="wl_back" rows="3" maxlength="500" placeholder="Ex. : Ouvert tous les jours de 10 h à 20 h. Anniversaire : une session offerte.">'+esc(w.back||'')+'</textarea>','Visible quand le client retourne la carte.')}
-    ${fld('Couleur de la carte','<select id="wl_pre">'+WAL_PRE.map(x=>'<option value="'+x[0]+'"'+((w.preset||'orange')===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select>','Couleurs proposées par la formule gratuite.')}
-    ${ck('wl_pro',pro,'J’ai la formule Pro de WalletWallet (couleur libre et logo)')}
-    <div class="walpro" ${pro?'':'hidden'}>${fld('Couleur libre','<input id="wl_col" type="color" value="'+esc(walHex(w.color)||walHex(S.settings.brand)||'#F76300')+'" style="height:44px;padding:4px">','Remplace la couleur ci-dessus.')}
-     ${ck('wl_logo',w.logoOn!==false,'Afficher le logo de l’établissement (Paramètres › Établissement)')}</div>
+    ${ck('wl_pro',pro,'<b>Reprendre mon logo et ma couleur</b> (formule Pro de WalletWallet)')}
+    <p class="muted" style="font-size:13px;margin:2px 0 10px">${pro?'La carte reprend le logo et la couleur exacte de votre établissement.':'Sans la formule Pro, la carte prend la couleur proposée la plus proche de la vôtre, sans logo. La formule Pro de WalletWallet coûte 39 $ par mois, avec 7 jours d’essai gratuit.'}</p>
+    <div class="walfree" ${pro?'hidden':''}>${fld('Couleur de la carte','<select id="wl_pre">'+[['auto','Comme mon établissement (la plus proche)']].concat(WAL_PRE).map(x=>'<option value="'+x[0]+'"'+((WAL_PRE.some(y=>y[0]===w.preset)?w.preset:'auto')===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select>')}</div>
+    <div class="walpro" ${pro?'':'hidden'}>${fld('Couleur','<input id="wl_col" type="color" value="'+esc(walHex(w.color)||walHex(S.settings.brand)||'#F76300')+'" style="height:44px;padding:4px">','Par défaut, la couleur principale de votre établissement.')}
+     ${ck('wl_logo',w.logoOn!==false,'Afficher le logo de l’établissement')}${S.settings.logo?'':'<p class="muted" style="font-size:13px;margin:2px 0 0">Aucun logo enregistré : ajoutez-le dans Paramètres › Établissement.</p>'}</div>
+    <details style="margin:6px 0 0"><summary><b>Plus d’options</b></summary>
+     ${fld('Nom affiché en haut',inp('wl_logot',w.logoText,S.settings.name||'Nom de l’établissement',40))}
+     ${fld('Nom des points',inp('wl_pl',w.ptsLabel,'Points',16),'Par exemple : Étoiles, Tampons, Crédits.')}
+     <div class="field"><label>Informations affichées</label>${ck('wl_lv',w.showLv!==false,'Le palier atteint')}${ck('wl_nx',w.showNx!==false,'Les points qu’il reste avant le prochain palier')}${ck('wl_rw',w.showRw!==false,'L’offre disponible à utiliser')}</div>
+     ${fld('Message au dos de la carte','<textarea id="wl_back" rows="3" maxlength="500" placeholder="Ex. : Ouvert tous les jours de 10 h à 20 h.">'+esc(w.back||'')+'</textarea>','Visible quand le client retourne la carte.')}
+    </details>
    </div>
    <div class="walside"><div class="lab" style="margin-bottom:6px">Aperçu</div><div id="wl_prev"></div></div></div>
-   <p class="muted" style="font-size:13px;margin:10px 0 0">Quand vous enregistrez un changement d’apparence, toutes les cartes déjà créées se mettent à jour sur les téléphones (une mise à jour par carte, comptée dans la limite mensuelle du service).</p>
-   <div class="acts"><button class="btn primary" data-act="wal_save">Enregistrer</button></div></div>
-  <div class="card"><h3>Mise en place (5 minutes, une seule fois)</h3>
-   <ol class="mmsteps"><li><b>Créez un compte gratuit</b> sur <b>walletwallet.dev</b>.</li><li>Copiez votre <b>clé d’API</b> (elle commence par <code>ww_live_</code>) et collez-la ci-dessus.</li><li>Enregistrez, puis cliquez sur <b>Tester la connexion</b>.</li>
-   <li>Ouvrez la fiche d’un client : bouton <b>Créer la carte wallet</b>. Le client scanne le code affiché, ou reçoit le lien par SMS ou e-mail.</li></ol>
-   <p class="muted" style="font-size:13px;margin:8px 0 0">Données transmises à WalletWallet : nom du client, points et palier. Le code de la carte ne contient qu’un numéro. La carte est retirée du téléphone quand la fiche est anonymisée. Pensez à demander l’accord du client avant de créer sa carte.</p></div>`;
+   <div class="acts"><button class="btn primary" data-act="wal_save">Enregistrer</button></div>
+   <p class="muted" style="font-size:12.5px;margin:8px 0 0">Un changement d’apparence met à jour les cartes déjà créées.</p></div>`;
   walPrev();
 }
 document.addEventListener('input',e=>{if(e.target&&/^wl_/.test(e.target.id||''))walPrev()});
 document.addEventListener('change',e=>{
   if(!e.target||!/^wl_/.test(e.target.id||''))return;
-  if(e.target.id==='wl_pro'){const p=document.querySelector('.walpro');if(p)p.hidden=!e.target.checked}
+  if(e.target.id==='wl_pro'){const p=document.querySelector('.walpro'),q=document.querySelector('.walfree');if(p)p.hidden=!e.target.checked;if(q)q.hidden=e.target.checked}
   walPrev();
 });
 function walSave(){
