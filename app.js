@@ -5328,7 +5328,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v122';
+const LAGO_V='v123';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -13100,7 +13100,7 @@ function vSetWallet(m){
   const inp=(id,v,ph,mx)=>`<input id="${id}" value="${esc(v||'')}" placeholder="${esc(ph)}" maxlength="${mx}" autocomplete="off">`;
   const ck=(id,on,t)=>`<label class="check" style="margin:2px 0"><input type="checkbox" id="${id}" ${on?'checked':''}><span>${t}</span></label>`;
   m.innerHTML=`<div class="card"><h3>Carte de fidélité sur téléphone ${ok?'<span class="pill ok">Activée</span>':'<span class="pill warn">À configurer</span>'}</h3>
-   <p class="muted" style="font-size:13.5px;margin:0 0 12px">Vos clients gardent leur carte de fidélité dans <b>Apple Wallet</b> ou <b>Google Wallet</b> : un code à scanner en caisse, leurs points et leur palier, mis à jour après chaque achat.</p>
+   <p class="muted" style="font-size:13.5px;margin:0 0 12px">Vos clients gardent leur carte de fidélité dans <b>Apple Wallet</b> ou <b>Google Wallet</b> : un code à scanner en caisse, leurs points et leur palier. Les points se mettent à jour tout seuls après chaque achat avec la formule Pro de WalletWallet ; sans elle, la carte garde les points du jour de sa création.</p>
    ${ck('wl_on',w.on,'Activer les cartes wallet')}
    ${fld('Clé WalletWallet','<input id="wl_key" type="password" value="'+esc(w.key||'')+'" placeholder="ww_live_…" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">','Créez un compte gratuit sur <b>walletwallet.dev</b> (gratuit jusqu’à 1 000 cartes par mois) et collez ici votre clé.')}
    <p id="wl_msg" class="muted" style="min-height:20px;font-size:13.5px;margin:10px 0 0" role="status">${ok?nb+' carte'+(nb>1?'s':'')+' créée'+(nb>1?'s':''):''}</p>
