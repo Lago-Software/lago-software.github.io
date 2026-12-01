@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contrôle : les photos de dalles du site (img/pos) et du logiciel (tiles) doivent rester identiques.
+"""Contrôle : les photos de dalles du site (img/pos-d) et du logiciel (tiles) doivent rester identiques.
 
 Usage :  python3 tiles/verif-site.py [dossier-du-site]      (par défaut : ../site)
 
@@ -25,7 +25,7 @@ def panels(path):
     h=open(path,encoding='utf-8').read()
     out={}
     for m in re.finditer(r'<div class="pg" data-act="[^"]+" data-cat="([^"]+)"[^>]*>(.*?)(?=<div class="pg"|<div class="pcat|$)',h,re.S):
-        items=re.findall(r'data-n="([^"]*)"[^>]*>.*?<img src="/img/pos/([a-z0-9-]+)\.webp"',m.group(2),re.S)
+        items=re.findall(r'data-n="([^"]*)"[^>]*>.*?<img src="/img/pos-d/([a-z0-9-]+)\.webp"',m.group(2),re.S)
         out[m.group(1)]=items
     return out
 
@@ -52,7 +52,7 @@ def feat(p):return np.asarray(Image.open(p).convert('RGB').resize((16,16),Image.
 k=0
 for (c,tid,name),(key,file) in zip(probe,res['site']):
     site_img=[i for n,i in fr[c] if n==name][0]
-    sp=os.path.join(SITE,'img','pos',site_img+'.webp')
+    sp=os.path.join(SITE,'img','pos-d',site_img+'.webp')
     if not os.path.exists(sp):err.append('image du site absente : %s'%sp);continue
     if not file:err.append('%s › %s : le logiciel n\'a aucune photo (site : %s)'%(c,name,site_img));continue
     d=float(np.abs(feat(sp)-feat(os.path.join(ROOT,file))).mean())
@@ -77,8 +77,8 @@ print('3. %d images dans tiles/, %d déclarées'%(len(disk),len(decl)))
 
 # --- 4. images du site orphelines
 used={i for items in fr.values() for _,i in items}
-site_files={f[:-5] for f in os.listdir(os.path.join(SITE,'img','pos')) if f.endswith('.webp')}
-for f in sorted(site_files-used):err.append('image du site jamais affichée (orpheline) : img/pos/%s.webp'%f)
+site_files={f[:-5] for f in os.listdir(os.path.join(SITE,'img','pos-d')) if f.endswith('.webp')}
+for f in sorted(site_files-used):err.append('image du site jamais affichée (orpheline) : img/pos-d/%s.webp'%f)
 print('4. %d images du site, %d affichées'%(len(site_files),len(used)))
 
 print('\nProduits des modèles avec une photo :')
