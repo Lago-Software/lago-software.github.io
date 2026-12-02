@@ -1624,7 +1624,7 @@ function vSetPark(m){
 }
 function vSetTeam(m){
   const st=S.settings;
-  m.innerHTML=`<div class="cols"><div class="card"><h3>Équipe</h3>${S.staff.map(s=>`<div class="row"><span class="avatar" style="background:${scol(s)};color:${inkOn(scol(s))}">${esc(initials(s.name))}</span><span class="grow"><b>${esc(s.name)}</b></span><input type="color" data-scolor="${s.id}" value="${scol(s)}" aria-label="Couleur de ${esc(s.name)}" class="cpick">
+  m.innerHTML=`<div class="cols"><div class="card"><h3>Équipe</h3>${S.staff.map(s=>`<div class="row"><span class="avatar" style="background:${scol(s)};color:${inkOn(scol(s))}">${esc(initials(s.name))}</span><span class="grow"><input class="sname" data-sname="${s.id}" value="${esc(s.name)}" maxlength="40" autocomplete="off" autocapitalize="words" aria-label="Prénom de ${esc(s.name)} (modifiable)"></span><input type="color" data-scolor="${s.id}" value="${scol(s)}" aria-label="Couleur de ${esc(s.name)}" class="cpick">
     <select data-srole="${s.id}" style="width:170px">${Object.entries(ROLE).map(([k,v])=>`<option value="${k}" ${s.role===k?'selected':''}>${v}</option>`).join('')}</select>${stEndBtn(s)}
     <button class="ix" data-act="delstaff" data-id="${s.id}" aria-label="Retirer ${esc(s.name)}">${ic('trash')}</button></div>`).join('')}
     <form id="sform" style="margin-top:14px"><div class="two"><div class="field"><label for="sn">Nouveau membre</label><input id="sn" required placeholder="Prénom Nom" autocomplete="off"></div>
@@ -1648,6 +1648,9 @@ function vSetApp(m){
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.dataset.pdur){const p=prod(t.dataset.pdur);if(p){p.dur=+t.value;save();toast('Durée enregistrée')}return}
+  if(t.dataset.sname!==undefined){const s=S.staff.find(x=>x.id===t.dataset.sname);if(!s)return;const v=t.value.replace(/\s+/g,' ').trim().slice(0,40);
+    if(!v){t.value=s.name;toast('Le prénom ne peut pas être vide');return}
+    if(v!==s.name){s.name=v;save();toast('Prénom enregistré')}t.value=s.name;const av=t.closest('.row')&&t.closest('.row').querySelector('.avatar');if(av)av.textContent=initials(s.name);return}
   if(t.dataset.srole){const s=S.staff.find(x=>x.id===t.dataset.srole);if(s){s.role=t.value;save();toast('Poste enregistré')}return}
   if(!t.dataset.set)return;
   const path=t.dataset.set.split('.'),ty=t.dataset.ty||'text';let v=t.value;
@@ -5328,7 +5331,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v134';
+const LAGO_V='v135';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
