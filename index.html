@@ -920,6 +920,23 @@ body.tedit-on :is(h1,h2,h3,p,span,label,b,button,a,small,td,th,li,strong,em):hov
 .mpd.lv{background:var(--surface-2);border-style:dashed}
 .mpdate{display:flex;flex-direction:column;align-items:center;min-width:52px;line-height:1.1}
 .mpdate small{text-transform:uppercase;font-size:11px;color:var(--muted);font-weight:700}.mpdate b{font-size:26px;font-family:var(--f-display)}
+/* v125 : feuille d'heures */
+.fhnav{align-items:center;justify-content:center;gap:12px;margin-bottom:12px}
+.fhnav .fhmo{min-width:150px;text-align:center;font-family:var(--f-display);font-size:18px}
+.fhr{display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--hair,var(--line));border-radius:14px;padding:8px 14px;margin-bottom:6px}
+.fhr .mpb{flex:1;min-width:0;display:flex;flex-direction:column}
+.fhr .fht{font-family:var(--f-display);font-size:18px;white-space:nowrap}
+.fhr.off{background:transparent;border-style:dashed;padding:4px 14px}
+.fhr.off .mpdate b{font-size:18px}
+.fhr.lv{background:var(--surface-2);border-style:dashed}
+.fhr.fhnow{border-color:var(--pay);box-shadow:0 0 0 2px color-mix(in srgb,var(--pay) 25%,transparent)}
+.fhe{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:12px 4px;min-height:60px;color:inherit;font:inherit;cursor:pointer}
+.fhe:last-of-type{border-bottom:0}
+.fhe:hover{background:var(--surface-2)}
+.fhen{flex:1;min-width:0;display:flex;flex-direction:column}.fhen small,.fhes small{color:var(--muted);font-size:12.5px}
+.fhes{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}.fhes b{font-family:var(--f-display);font-size:17px}
+.fhgo{color:var(--muted);display:inline-flex;width:18px}
+@media (max-width:560px){.fhr{gap:10px;padding:8px 10px}.fhe{gap:8px}.fhes small{display:none}}
 .mpb{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.mpb b{font-size:18px}
 .podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:10px;align-items:end;margin:6px 0 4px}
 .pod{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
@@ -3477,7 +3494,7 @@ body.cart-open #modal .scrim{z-index:70}
  setTimeout(fail,45000);
 })();
 </script>
-<script src="app.js?v=v124" defer></script>
+<script src="app.js?v=v125" defer></script>
 
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{})}</script>
 </body></html>
