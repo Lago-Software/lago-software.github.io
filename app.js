@@ -5328,7 +5328,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v132';
+const LAGO_V='v133';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -13687,7 +13687,7 @@ function fhPay(mo,sid,x){
     ret=x.min/60+cred,base=fhBase(hw),due=base+av,hs=set?Math.max(0,fh2(ret-due)):0,
     /* heures retirées à la main : on retire ce que vous avez enlevé, au plus le manque par rapport à la base. Si le planning est simplement plus court que la base (mois avec moins de jours), rien n'est retiré : la paie reste lissée. */
     rt=fx||!set?0:Math.min(Math.max(0,fh2(due-ret)),fh2((x.cut||0)/60));
-  return{hw,set,ct:fhCt(sid),base,av,fix:fx,worked:fh2(x.min/60),cred:fh2(cred),hs:fx?0:hs,manque:fx||!set?0:Math.max(0,fh2(due-ret)),rt:rt,adj:fx?0:fh2(hs-rt),total:set?fh2(due-rt+(fx?0:hs)):0,mal:x.mal,cp:x.lv,cpm:!!x.cpm,nt:sh.nt||''};
+  return{hw,set,ct:fhCt(sid),base,av,fix:fx,worked:fh2(x.min/60),cred:fh2(cred),hs:fx?0:hs,manque:fx||!set?0:Math.max(0,fh2(due-ret)),rt:rt,total:set?fh2(due-rt+(fx?0:hs)):0,mal:x.mal,cp:x.lv,cpm:!!x.cpm,nt:sh.nt||''};
 }
 function fhPayRows(mo){
   return S.staff.map(s=>{const x=fhStats(mo,s.id),p=fhPay(mo,s.id,x),pt=String(s.name||'').trim().split(/\s+/),
@@ -13706,8 +13706,8 @@ function fhPayCard(mo){
      ${td('Contrat','fhc-c',`<input class="fhin" data-fhct="${s.id}" value="${esc(p.ct)}" placeholder="ex. CDI 35 h" aria-label="Contrat de ${esc(s.name)}" maxlength="30">`)}
      ${td('Heures mensuelles','num fhc-b',p.set?`<b>${fhN(p.base)}</b>`:'<span class="pill warn">À renseigner</span>')}
      ${td('Avenant','fhc-a',`<input class="fhin w" type="number" inputmode="decimal" step="0.25" min="0" data-fhav="${s.id}" value="${p.av||''}" placeholder="–" aria-label="Avenant de ${esc(s.name)} (heures)">`)}
-     ${td('H.supp','num fhc-h',p.adj>0?`<span class="pill warn">+ ${fhN(p.adj)}</span>`:p.adj<0?`<span class="pill bad" title="Heures retirées : vous avez raccourci un jour">− ${fhN(-p.adj)}</span>`:'')}
-     ${td('Total','num fhc-t',p.set?`<b class="fhtot">${fhN(p.total)}</b>`:'<span class="muted">–</span>')}
+     ${td('H.supp','num fhc-h',p.hs?`<span class="pill warn">+ ${fhN(p.hs)}</span>`:'')}
+     ${td('Total','num fhc-t',p.set?`<b class="fhtot"${p.rt?` title="${fhN(p.base+p.av)} − ${fhN(p.rt)} h retirée${p.rt>1?'s':''}"`:''}>${fhN(p.total)}</b>`:'<span class="muted">–</span>')}
      ${td('Mal.','fhc-m',p.mal?p.mal+' j':'')}
      ${td('CP','fhc-m',`<input class="fhin w" type="number" inputmode="decimal" step="0.5" min="0" max="31" data-fhcp="${s.id}" value="${p.cpm||p.cp?p.cp:''}" placeholder="–" title="Nombre de jours de congés payés. Rempli d’après les congés acceptés dans Lago : écrivez le nombre pour le noter, videz la case pour revenir au calcul. N’a aucun effet sur les heures." aria-label="Congés payés de ${esc(s.name)} (jours)">`)}
      ${td('Forfait','fhc-f',`<label class="fhfx"><input type="checkbox" class="fhck" data-fhfx="${s.id}" ${p.fix?'checked':''} aria-label="Forfait de ${esc(s.name)} : base payée quoi qu’il arrive"></label>`)}
@@ -13920,7 +13920,7 @@ function fhCsv(k){
   if(k==='r'){
     rows.push([fhTitre(mo)]);rows.push([]);
     rows.push(['Nom','Prénom','Contrat','Heures mensuelles','Avenant','H.supp','Total','Mal. (jours)','CP (jours)','Notes','Heures travaillées','Heures prévues au planning','Statut']);
-    fhPayRows(mo).forEach(r=>rows.push([r.nom,r.pre,r.p.ct,r.p.set?fhN(r.p.base):'',r.p.av?fhN(r.p.av):'',r.p.adj?fhN(r.p.adj):'',r.p.set?fhN(r.p.total):'',r.p.mal||'',r.p.cp?fhN(r.p.cp):'',r.notes,fhN(r.p.worked),fhN(r.x.plan/60),fhStLab(r.x.sh,r.x,1)]));
+    fhPayRows(mo).forEach(r=>rows.push([r.nom,r.pre,r.p.ct,r.p.set?fhN(r.p.base):'',r.p.av?fhN(r.p.av):'',r.p.hs?fhN(r.p.hs):'',r.p.set?fhN(r.p.total):'',r.p.mal||'',r.p.cp?fhN(r.p.cp):'',r.notes,fhN(r.p.worked),fhN(r.x.plan/60),fhStLab(r.x.sh,r.x,1)]));
   }else{
     rows.push(['Employé','Date','Jour','Début','Fin','Pause (min)','Heures (décimal)','Heures (h min)','Remarque','Statut']);
     S.staff.forEach(s=>{const x=fhStats(mo,s.id),sh=x.sh;fhDays(mo).forEach(ds=>{const d=fhEff(s.id,ds,sh);if(!d)return;
@@ -13956,8 +13956,8 @@ function fhXlsx(mo){
   R.forEach((r,i)=>{
     const n=9+i,p=r.p,f=i%2?4:3,acc=!p.set?4:p.hw>=35?2:3,
       nom=xi(1,f,acc,'left'),txt=xi(0,f,1,'left'),ctr=xi(0,f,1,'center'),bold=xi(1,f,1,'center'),mut=xi(7,f,1,'center'),nt=xi(0,f,1,'left',1),
-      hs=p.adj>0?xi(6,6,1,'center'):p.adj<0?bold:ctr,tt=p.set?xi(5,5,1,'center'):ctr;
-    rows.push(`<row r="${n}" ht="26" customHeight="1">${cS(n,2,r.nom,nom)}${cS(n,3,r.pre,txt)}${cS(n,4,p.ct,txt)}${p.set?cN(n,5,p.base,bold):cE(n,5,ctr)}${p.av?cN(n,6,p.av,ctr):cE(n,6,ctr)}${p.adj?cN(n,7,p.adj,hs):cE(n,7,ctr)}${p.set?cN(n,8,p.total,tt):cE(n,8,ctr)}${p.mal?cN(n,9,p.mal,mut):cE(n,9,mut)}${p.cp?cN(n,10,p.cp,mut):cE(n,10,mut)}${cS(n,11,r.notes,nt)}</row>`);
+      hs=p.hs?xi(6,6,1,'center'):ctr,tt=p.set?xi(5,5,1,'center'):ctr;
+    rows.push(`<row r="${n}" ht="26" customHeight="1">${cS(n,2,r.nom,nom)}${cS(n,3,r.pre,txt)}${cS(n,4,p.ct,txt)}${p.set?cN(n,5,p.base,bold):cE(n,5,ctr)}${p.av?cN(n,6,p.av,ctr):cE(n,6,ctr)}${p.hs?cN(n,7,p.hs,hs):cE(n,7,ctr)}${p.set?cN(n,8,p.total,tt):cE(n,8,ctr)}${p.mal?cN(n,9,p.mal,mut):cE(n,9,mut)}${p.cp?cN(n,10,p.cp,mut):cE(n,10,mut)}${cS(n,11,r.notes,nt)}</row>`);
   });
   const widths=[2.5,20,13,13,13,11,10,10,7,7,46];
   const logo=/^data:image\/jpe?g;base64,/.test(st.logoJ||'')&&st.logoW&&st.logoH?Uint8Array.from(atob(st.logoJ.split(',')[1]),c=>c.charCodeAt(0)):null;
@@ -14019,7 +14019,7 @@ function fhPdfTable(mo){
   const E=s=>String(s==null?'':s).replace(/[’‘“”–—…•→€œŒ]/g,c=>MP[c]).replace(/[^\x09\x20-\xff]/g,'?').replace(/\t/g,' ');
   const tw=(s,sz,b,cs)=>{const e=E(s),T=b===1?HWB:HW;let t=0;for(let i=0;i<e.length;i++){const v=T[e.charCodeAt(i)-32];t+=v===undefined?556:v}return t*sz/1000+(cs||0)*e.length};
   const f2=n=>(+n).toFixed(2);
-  const INK='0.039 0.122 0.302',NAVY='0.063 0.184 0.306',NAVY2='0.098 0.255 0.420',NAVYB='0.17 0.36 0.56',BLUE='0.192 0.675 0.941',BLUET='0.125 0.431 0.659',LBLUE='0.62 0.83 0.96',ORG='0.969 0.388 0',ORGT='0.722 0.290 0',ORGL='1 0.620 0.318',MUT='0.337 0.404 0.522',HAIR='0.87 0.90 0.945',SOFTB='0.839 0.933 0.984',SOFTO='1 0.922 0.867',BG='0.957 0.973 0.992',WHITE='1 1 1',GREY='0.74 0.78 0.86',SHAD='0.885 0.915 0.955',TRACK='0.90 0.93 0.965',CHIP='0.945 0.961 0.985',SOFTR='0.996 0.886 0.886',REDT='0.69 0.13 0.13';
+  const INK='0.039 0.122 0.302',NAVY='0.063 0.184 0.306',NAVY2='0.098 0.255 0.420',NAVYB='0.17 0.36 0.56',BLUE='0.192 0.675 0.941',BLUET='0.125 0.431 0.659',LBLUE='0.62 0.83 0.96',ORG='0.969 0.388 0',ORGT='0.722 0.290 0',ORGL='1 0.620 0.318',MUT='0.337 0.404 0.522',HAIR='0.87 0.90 0.945',SOFTB='0.839 0.933 0.984',SOFTO='1 0.922 0.867',BG='0.957 0.973 0.992',WHITE='1 1 1',GREY='0.74 0.78 0.86',SHAD='0.885 0.915 0.955',TRACK='0.90 0.93 0.965',CHIP='0.945 0.961 0.985';
   const tx=(x,yy,s,sz,b,col,cs)=>cur.push(`${col||INK} rg BT /F${b===2?3:b?2:1} ${sz} Tf ${cs||0} Tc ${f2(x)} ${f2(yy)} Td (${E(s).replace(/[\\()]/g,'\\$&')}) Tj ET`);
   const txR=(xr,yy,s,sz,b,col,cs)=>tx(xr-tw(s,sz,b,cs),yy,s,sz,b,col,cs);
   const txC=(xc,yy,s,sz,b,col,cs)=>tx(xc-tw(s,sz,b,cs)/2,yy,s,sz,b,col,cs);
@@ -14038,7 +14038,7 @@ function fhPdfTable(mo){
   const C=[['Nom',cw[0],'l'],['Prénom',cw[1],'l'],['Contrat',cw[2],'l'],['Heures\nmensuelles',cw[3],'r'],['Avenant',cw[4],'c'],['H.supp',cw[5],'c'],['Total',cw[6],'c'],['Mal.',cw[7],'c'],['CP',cw[8],'c'],['Base / H.supp',bw,'l']];
   if(hasN)C.push(['Notes',nw,'l']);
   const X=[M];C.forEach((c,i)=>X.push(X[i]+c[1]));
-  const tot=fh2(R.reduce((a,r)=>a+(r.p.set?r.p.total:0),0)),hsT=fh2(R.reduce((a,r)=>a+r.p.hs,0)),adjT=fh2(R.reduce((a,r)=>a+r.p.adj,0)),hmT=fh2(R.reduce((a,r)=>a+(r.p.set?r.p.base:0),0)),avT=fh2(R.reduce((a,r)=>a+r.p.av,0)),malT=R.reduce((a,r)=>a+r.p.mal,0),cpT=R.reduce((a,r)=>a+r.p.cp,0);
+  const tot=fh2(R.reduce((a,r)=>a+(r.p.set?r.p.total:0),0)),hsT=fh2(R.reduce((a,r)=>a+r.p.hs,0)),hmT=fh2(R.reduce((a,r)=>a+(r.p.set?r.p.base:0),0)),avT=fh2(R.reduce((a,r)=>a+r.p.av,0)),malT=R.reduce((a,r)=>a+r.p.mal,0),cpT=R.reduce((a,r)=>a+r.p.cp,0);
   const mxT=Math.max(1,...R.map(r=>r.p.set?r.p.total:0));
   const head=yb=>{C.forEach((c,i)=>{
     if(i===9){let x=X[9]+4;[['Base',BLUET],[' / ',MUT],['H.supp',ORGT]].forEach(a=>{tx(x,yb,a[0],8.5,1,a[1]);x+=tw(a[0],8.5,1)});return}
@@ -14076,7 +14076,7 @@ function fhPdfTable(mo){
     else{const s='À renseigner',pw=tw(s,8,1)+14;rr(X[2]+4,cy-7.5,pw,15,7.5,SOFTO);tx(X[2]+11,cy-2.8,s,8,1,ORGT)}
     if(p.set)txR(X[4]-10,t0,fhN(p.base),10,1,INK);else txR(X[4]-10,t0,'-',9,0,GREY);
     if(p.av)txC(X[4]+C[4][1]/2,t0,fhN(p.av),9.5,0,INK);
-    if(p.adj){const s=fhN(p.adj),pw=tw(s,9,1)+16;rr(X[5]+(C[5][1]-pw)/2,cy-8,pw,16,8,p.adj>0?SOFTO:SOFTR);txC(X[5]+C[5][1]/2,t0,s,9,1,p.adj>0?ORGT:REDT)}
+    if(p.hs){const s=fhN(p.hs),pw=tw(s,9,1)+16;rr(X[5]+(C[5][1]-pw)/2,cy-8,pw,16,8,SOFTO);txC(X[5]+C[5][1]/2,t0,s,9,1,ORGT)}
     if(p.set){const s=fhN(p.total),pw=tw(s,10.5,1)+20;rr(X[6]+(C[6][1]-pw)/2,cy-9,pw,18,9,SOFTB);txC(X[6]+C[6][1]/2,t0,s,10.5,1,BLUET)}else dash(X[6]+C[6][1]/2);
     if(p.mal)txC(X[7]+C[7][1]/2,t0,p.mal+' j',9,0,MUT);
     if(p.cp)txC(X[8]+C[8][1]/2,t0,fhN(p.cp)+' j',9,0,MUT);
@@ -14095,7 +14095,7 @@ function fhPdfTable(mo){
     tx(X[0]+14,t0,'Total',10.5,1,WHITE);
     txR(X[4]-10,t0,big(hmT),10,1,WHITE);
     if(avT)txC(X[4]+C[4][1]/2,t0,fhN(avT),9.5,1,WHITE);
-    if(adjT){const s=fhN(adjT),pw=tw(s,9,1)+16;rr(X[5]+(C[5][1]-pw)/2,cy-8,pw,16,8,NAVY2,NAVYB,.6);txC(X[5]+C[5][1]/2,t0+.3,s,9,1,adjT>0?ORGL:'1 0.62 0.62')}
+    if(hsT){const s=fhN(hsT),pw=tw(s,9,1)+16;rr(X[5]+(C[5][1]-pw)/2,cy-8,pw,16,8,NAVY2,NAVYB,.6);txC(X[5]+C[5][1]/2,t0+.3,s,9,1,ORGL)}
     {const s=big(tot),pw=tw(s,11,1)+22;rr(X[6]+(C[6][1]-pw)/2,cy-10,pw,20,10,WHITE);txC(X[6]+C[6][1]/2,t0,s,11,1,NAVY)}
     if(malT)txC(X[7]+C[7][1]/2,t0,malT+' j',9,0,LBLUE);if(cpT)txC(X[8]+C[8][1]/2,t0,fhN(cpT)+' j',9,0,LBLUE);
   }
