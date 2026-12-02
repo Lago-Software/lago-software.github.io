@@ -5328,7 +5328,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v133';
+const LAGO_V='v134';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -14033,15 +14033,13 @@ function fhPdfTable(mo){
   const big=n=>{const s=fhN(n),i=s.indexOf(','),a=i<0?s:s.slice(0,i);return a.replace(/\B(?=(\d{3})+$)/g,' ')+(i<0?'':s.slice(i))};
   const mi=+mo.slice(5),ml=MOIS[mi-1].toLowerCase(),title=(/^[aeiouéèh]/.test(ml)?'Heures d’':'Heures de ')+ml+' '+mo.slice(0,4),co=fhCo()||st.name||'';
   const hasN=R.some(r=>r.notes);
-  const cw=hasN?[150,64,76,64,48,56,68,32,32]:[150,76,84,72,56,64,76,36,36];
-  const rest=W-2*M-cw.reduce((a,b)=>a+b,0),bw=hasN?74:rest,nw=hasN?rest-bw:0;
-  const C=[['Nom',cw[0],'l'],['Prénom',cw[1],'l'],['Contrat',cw[2],'l'],['Heures\nmensuelles',cw[3],'r'],['Avenant',cw[4],'c'],['H.supp',cw[5],'c'],['Total',cw[6],'c'],['Mal.',cw[7],'c'],['CP',cw[8],'c'],['Base / H.supp',bw,'l']];
+  const cw=hasN?[150,70,80,66,52,58,70,36,36]:[170,90,100,86,66,74,86,50,52];
+  const nw=hasN?W-2*M-cw.reduce((a,b)=>a+b,0):0;
+  const C=[['Nom',cw[0],'l'],['Prénom',cw[1],'l'],['Contrat',cw[2],'l'],['Heures\nmensuelles',cw[3],'r'],['Avenant',cw[4],'c'],['H.supp',cw[5],'c'],['Total',cw[6],'c'],['Mal.',cw[7],'c'],['CP',cw[8],'c']];
   if(hasN)C.push(['Notes',nw,'l']);
   const X=[M];C.forEach((c,i)=>X.push(X[i]+c[1]));
   const tot=fh2(R.reduce((a,r)=>a+(r.p.set?r.p.total:0),0)),hsT=fh2(R.reduce((a,r)=>a+r.p.hs,0)),hmT=fh2(R.reduce((a,r)=>a+(r.p.set?r.p.base:0),0)),avT=fh2(R.reduce((a,r)=>a+r.p.av,0)),malT=R.reduce((a,r)=>a+r.p.mal,0),cpT=R.reduce((a,r)=>a+r.p.cp,0);
-  const mxT=Math.max(1,...R.map(r=>r.p.set?r.p.total:0));
   const head=yb=>{C.forEach((c,i)=>{
-    if(i===9){let x=X[9]+4;[['Base',BLUET],[' / ',MUT],['H.supp',ORGT]].forEach(a=>{tx(x,yb,a[0],8.5,1,a[1]);x+=tw(a[0],8.5,1)});return}
     const L=c[0].split('\n'),al=c[2];
     L.forEach((l,k)=>{const yy=yb+(L.length-1-k)*10,x=i===0?X[0]+41:al==='l'?X[i]+6:al==='r'?X[i+1]-10-tw(l,8.5,1):X[i]+(c[1]-tw(l,8.5,1))/2;tx(x,yy,l,8.5,1,MUT)})});return yb-10};
   const np=first=>{
@@ -14080,13 +14078,7 @@ function fhPdfTable(mo){
     if(p.set){const s=fhN(p.total),pw=tw(s,10.5,1)+20;rr(X[6]+(C[6][1]-pw)/2,cy-9,pw,18,9,SOFTB);txC(X[6]+C[6][1]/2,t0,s,10.5,1,BLUET)}else dash(X[6]+C[6][1]/2);
     if(p.mal)txC(X[7]+C[7][1]/2,t0,p.mal+' j',9,0,MUT);
     if(p.cp)txC(X[8]+C[8][1]/2,t0,fhN(p.cp)+' j',9,0,MUT);
-    if(p.set){
-      const bx=X[9]+4,bwi=bw-4-20,by=cy-3.5,wt=Math.max(7,p.total/mxT*bwi),wb=p.hs>0&&p.total>0?wt*(1-p.hs/p.total):wt;
-      rr(bx,by,bwi,7,3.5,TRACK);
-      if(p.hs>0){rr(bx,by,wt,7,3.5,ORG);cur.push(`q ${rrp(bx,by,wt,7,3.5)} W n ${BLUE} rg ${f2(bx)} ${f2(by)} ${f2(wb)} 7 re f Q`)}
-      else rr(bx,by,wt,7,3.5,BLUE);
-    }
-    if(hasN){const tn=y-h/2+(nl.length-1)*5.5-3;nl.forEach((l,k)=>tx(X[10]+8,tn-k*11,l,8.5,0,INK))}
+    if(hasN){const tn=y-h/2+(nl.length-1)*5.5-3;nl.forEach((l,k)=>tx(X[9]+8,tn-k*11,l,8.5,0,INK))}
     y-=h+5;
   });
   {
