@@ -5328,7 +5328,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v129';
+const LAGO_V='v130';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -13661,7 +13661,8 @@ function fhStats(m,sid){
     if(e&&e.z&&e.m)mal++;
   });
   const lv=new Set();S.leaves.filter(l=>l.staffId===sid&&l.status==='ok').forEach(l=>leaveDays(l.from,l.to).forEach(d=>{if(d.slice(0,7)===m)lv.add(d)}));
-  return{min,days,plan,mod,mal,lv:lv.size,wk,sh};
+  const cpm=!!sh&&sh.cp!=null&&sh.cp!=='';   /* congés notés à la main par l'administrateur : prioritaires sur le calcul automatique */
+  return{min,days,plan,mod,mal,lv:cpm?Math.max(0,+sh.cp||0):lv.size,lva:lv.size,cpm,wk,sh};
 }
 /* tableau pour la paie : heures mensuelles = heures par semaine du contrat × 4,33 (35 h : 151,67 ; autres contrats arrondis à 0,1 h, comme sur le tableau papier : 30 h = 129,9 ; 14 h = 60,6 ; 12 h = 52)
    H.supp = heures faites au-delà (base réduite des jours de congé et de maladie). Contrat pas renseigné = pas de base : on n'invente pas 35 h, le tableau demande le contrat. */
@@ -13677,8 +13678,9 @@ const fhN=v=>String(fh2(v)).replace('.',',');
 const fhCo=()=>((S.settings.legal||{}).raison||S.settings.name||'').trim();
 function fhPay(mo,sid,x){
   x=x||fhStats(mo,sid);const hw=fhHW(sid),set=hw>0,sh=x.sh||{},av=Math.max(0,+sh.av||0),fx=fhFix(sid),
-    cred=set?(x.lv+x.mal)*hw/5:0,ret=x.min/60+cred,base=fhBase(hw),due=base+av,hs=set?Math.max(0,fh2(ret-due)):0;
-  return{hw,set,ct:fhCt(sid),base,av,fix:fx,worked:fh2(x.min/60),cred:fh2(cred),hs:fx?0:hs,manque:fx||!set?0:Math.max(0,fh2(due-ret)),total:set?fh2(due+(fx?0:hs)):0,mal:x.mal,cp:x.lv,nt:sh.nt||''};
+    cred=set?((x.lva!=null?x.lva:x.lv)+x.mal)*hw/5:0,   /* le nombre de congés noté à la main s'affiche et s'exporte, mais ne change jamais le calcul des heures */
+    ret=x.min/60+cred,base=fhBase(hw),due=base+av,hs=set?Math.max(0,fh2(ret-due)):0;
+  return{hw,set,ct:fhCt(sid),base,av,fix:fx,worked:fh2(x.min/60),cred:fh2(cred),hs:fx?0:hs,manque:fx||!set?0:Math.max(0,fh2(due-ret)),total:set?fh2(due+(fx?0:hs)):0,mal:x.mal,cp:x.lv,cpm:!!x.cpm,nt:sh.nt||''};
 }
 function fhPayRows(mo){
   return S.staff.map(s=>{const x=fhStats(mo,s.id),p=fhPay(mo,s.id,x),pt=String(s.name||'').trim().split(/\s+/),
@@ -13700,7 +13702,7 @@ function fhPayCard(mo){
      ${td('H.supp','num fhc-h',p.hs?`<span class="pill warn">+ ${fhN(p.hs)}</span>`:'')}
      ${td('Total','num fhc-t',p.set?`<b class="fhtot">${fhN(p.total)}</b>`:'<span class="muted">–</span>')}
      ${td('Mal.','fhc-m',p.mal?p.mal+' j':'')}
-     ${td('CP','fhc-m',p.cp?p.cp+' j':'')}
+     ${td('CP','fhc-m',`<input class="fhin w" type="number" inputmode="decimal" step="0.5" min="0" max="31" data-fhcp="${s.id}" value="${p.cpm||p.cp?p.cp:''}" placeholder="–" title="Nombre de jours de congés payés. Rempli d’après les congés acceptés dans Lago : écrivez le nombre pour le noter, videz la case pour revenir au calcul. N’a aucun effet sur les heures." aria-label="Congés payés de ${esc(s.name)} (jours)">`)}
      ${td('Forfait','fhc-f',`<label class="fhfx"><input type="checkbox" class="fhck" data-fhfx="${s.id}" ${p.fix?'checked':''} aria-label="Forfait de ${esc(s.name)} : base payée quoi qu’il arrive"></label>`)}
      ${td('Notes','fhc-o',`<input class="fhin n" data-fhnt="${s.id}" value="${esc(p.nt)}" placeholder="Ajouter une note" maxlength="120" aria-label="Notes pour ${esc(s.name)}">`)}
     </tr>`};
@@ -13752,7 +13754,7 @@ function fhRecap(mo){
   const L=S.staff.map(s=>({s,x:fhStats(mo,s.id)})),tot=L.reduce((a,r)=>a+r.x.min,0),sent=L.filter(r=>r.x.sh&&r.x.sh.st==='sent').length,
     none=L.filter(r=>(!r.x.sh||!r.x.sh.st)&&r.x.days>0&&!fhFix(r.s.id)).length,ok=L.filter(r=>r.x.sh&&r.x.sh.st==='ok').length;
   const row=r=>{const x=r.x,p=fhPay(mo,r.s.id,x);
-    return `<button class="fhe" data-act="fh_open" data-id="${r.s.id}">${stAv(r.s)}<span class="fhen"><b>${esc(r.s.name)}</b><small>${esc(ROLE[r.s.role]||'')}${x.lv?' · '+x.lv+' jour'+(x.lv>1?'s':'')+' de congé':''}</small></span>
+    return `<button class="fhe" data-act="fh_open" data-id="${r.s.id}">${stAv(r.s)}<span class="fhen"><b>${esc(r.s.name)}</b><small>${esc(ROLE[r.s.role]||'')}${x.lv?' · '+fhN(x.lv)+' jour'+(x.lv>1?'s':'')+' de congé':''}</small></span>
       <span class="fhes"><b class="num">${x.min?fhFmt(x.min):'–'}</b><small>${p.fix?'forfait '+(p.set?fhN(p.total)+' h':'à renseigner'):p.set?'base '+fhN(p.base)+' h':'contrat à renseigner'}</small><small>${x.days} jour${x.days>1?'s':''}${x.mod?' · '+x.mod+' modifié'+(x.mod>1?'s':''):''}${x.plan&&x.plan!==x.min?' · prévu '+fhFmt(x.plan):''}</small></span>${fhFix(r.s.id)?'<span class="pill">Forfait</span>':fhStPill(x.sh,x)}<span class="fhgo">${ic('right')}</span></button>`};
   return `${fhNav(mo)}
    <div class="pst" style="margin-bottom:12px"><span><b class="num">${fhFmt(tot)}</b> au total</span><span><b class="num">${sent}</b> à valider</span><span><b class="num">${ok}</b> validée${ok>1?'s':''}</span><span><b class="num">${none}</b> pas envoyée${none>1?'s':''}</span></div>
@@ -13785,7 +13787,7 @@ function fhDetail(mo,sid){
   return `<div class="plan-h"><div style="display:flex;align-items:center;gap:12px">${s?stAv(s):''}<div><h2 class="plan-t">${own&&!adm?'Mes heures':'Heures de '+esc(s?s.name:'')}</h2><p class="muted">${fhMLab(mo)}</p></div></div>
     <div class="plact">${adm?'<button class="btn" data-act="fh_back">'+ic('left')+'Tous les employés</button>':''}<button class="btn" data-act="fh_pdf" data-k="e">PDF</button></div></div>
    ${fhNav(mo)}${ban}
-   <div class="pst" style="margin-bottom:12px"><span><b class="num">${fhFmt(x.min)}</b> au total</span><span><b class="num">${x.days}</b> jour${x.days>1?'s':''} travaillé${x.days>1?'s':''}</span>${x.mod?`<span><b class="num">${x.mod}</b> modifié${x.mod>1?'s':''}</span>`:''}${x.mal?`<span><b class="num">${x.mal}</b> jour${x.mal>1?'s':''} de maladie</span>`:''}${x.lv?`<span><b class="num">${x.lv}</b> jour${x.lv>1?'s':''} de congé</span>`:''}${py&&!py.set?'<span>Contrat à renseigner pour calculer la base</span>':''}${py&&py.set&&py.fix?`<span>Forfait : <b class="num">${fhN(py.total)} h</b> quoi qu’il arrive</span>`:''}${py&&py.set&&!py.fix?`<span>Base du mois : <b class="num">${fhN(py.base)} h</b> (${esc(py.ct)})</span>${py.hs?`<span><b class="num">${fhN(py.hs)} h</b> en plus (H.supp)</span>`:''}`:''}</div>
+   <div class="pst" style="margin-bottom:12px"><span><b class="num">${fhFmt(x.min)}</b> au total</span><span><b class="num">${x.days}</b> jour${x.days>1?'s':''} travaillé${x.days>1?'s':''}</span>${x.mod?`<span><b class="num">${x.mod}</b> modifié${x.mod>1?'s':''}</span>`:''}${x.mal?`<span><b class="num">${x.mal}</b> jour${x.mal>1?'s':''} de maladie</span>`:''}${x.lv?`<span><b class="num">${fhN(x.lv)}</b> jour${x.lv>1?'s':''} de congé</span>`:''}${py&&!py.set?'<span>Contrat à renseigner pour calculer la base</span>':''}${py&&py.set&&py.fix?`<span>Forfait : <b class="num">${fhN(py.total)} h</b> quoi qu’il arrive</span>`:''}${py&&py.set&&!py.fix?`<span>Base du mois : <b class="num">${fhN(py.base)} h</b> (${esc(py.ct)})</span>${py.hs?`<span><b class="num">${fhN(py.hs)} h</b> en plus (H.supp)</span>`:''}`:''}</div>
    ${fx&&!adm?'<div class="banner ok"><span>Votre paie est au forfait : vous n’avez rien à envoyer.</span></div>':''}${adminBar}${hint}
    ${weeks.map(wk).join('')}${foot}`;
 }
@@ -13897,6 +13899,7 @@ document.addEventListener('change',e=>{
   const mo=fhMo();
   if(t.dataset.fhct!==undefined){const s=S.staff.find(x=>x.id===t.dataset.fhct);if(!s)return;const v=t.value.trim().slice(0,30);if(v)s.ct=v;else delete s.ct;save();fhRedraw();toast('Contrat enregistré')}
   else if(t.dataset.fhav!==undefined){if(!S.staff.some(x=>x.id===t.dataset.fhav))return;const v=Math.max(0,Math.min(200,parseFloat(String(t.value).replace(',','.'))||0)),q=fhMake(mo,t.dataset.fhav);if(v)q.av=fh2(v);else delete q.av;save();fhRedraw();toast('Avenant enregistré')}
+  else if(t.dataset.fhcp!==undefined){if(!S.staff.some(x=>x.id===t.dataset.fhcp))return;const raw=String(t.value).trim().replace(',','.'),q=fhMake(mo,t.dataset.fhcp);if(raw===''||isNaN(parseFloat(raw))){delete q.cp;save();fhRedraw();toast('Congés : retour au calcul automatique')}else{q.cp=Math.round(Math.max(0,Math.min(31,parseFloat(raw)))*2)/2;save();fhRedraw();toast('Congés enregistrés')}}
   else if(t.dataset.fhln!==undefined){const s=S.staff.find(x=>x.id===t.dataset.fhln);if(!s)return;const v=t.value.trim().slice(0,40);if(v)s.ln=v;else delete s.ln;save();fhRedraw();toast('Nom enregistré')}
   else if(t.dataset.fhfx!==undefined){const s=S.staff.find(x=>x.id===t.dataset.fhfx);if(!s)return;if(t.checked)s.fix=true;else delete s.fix;save();fhRedraw();toast(t.checked?'Forfait activé : base payée quoi qu’il arrive':'Forfait désactivé')}
   else if(t.dataset.fhnt!==undefined){if(!S.staff.some(x=>x.id===t.dataset.fhnt))return;const v=t.value.trim().slice(0,120),q=fhMake(mo,t.dataset.fhnt);if(v)q.nt=v;else delete q.nt;save();fhRedraw();toast('Note enregistrée')}
@@ -13908,7 +13911,7 @@ function fhCsv(k){
   if(k==='r'){
     rows.push([fhTitre(mo)]);rows.push([]);
     rows.push(['Nom','Prénom','Contrat','Heures mensuelles','Avenant','H.supp','Total','Mal. (jours)','CP (jours)','Notes','Heures travaillées','Heures prévues au planning','Statut']);
-    fhPayRows(mo).forEach(r=>rows.push([r.nom,r.pre,r.p.ct,r.p.set?fhN(r.p.base):'',r.p.av?fhN(r.p.av):'',r.p.hs?fhN(r.p.hs):'',r.p.set?fhN(r.p.total):'',r.p.mal||'',r.p.cp||'',r.notes,fhN(r.p.worked),fhN(r.x.plan/60),fhStLab(r.x.sh,r.x,1)]));
+    fhPayRows(mo).forEach(r=>rows.push([r.nom,r.pre,r.p.ct,r.p.set?fhN(r.p.base):'',r.p.av?fhN(r.p.av):'',r.p.hs?fhN(r.p.hs):'',r.p.set?fhN(r.p.total):'',r.p.mal||'',r.p.cp?fhN(r.p.cp):'',r.notes,fhN(r.p.worked),fhN(r.x.plan/60),fhStLab(r.x.sh,r.x,1)]));
   }else{
     rows.push(['Employé','Date','Jour','Début','Fin','Pause (min)','Heures (décimal)','Heures (h min)','Remarque','Statut']);
     S.staff.forEach(s=>{const x=fhStats(mo,s.id),sh=x.sh;fhDays(mo).forEach(ds=>{const d=fhEff(s.id,ds,sh);if(!d)return;
@@ -14040,7 +14043,7 @@ function fhPdfTable(mo){
     if(p.hs){const s=fhN(p.hs),pw=tw(s,9,1)+16;rr(X[5]+(C[5][1]-pw)/2,cy-8,pw,16,8,SOFTO);txC(X[5]+C[5][1]/2,t0,s,9,1,ORGT)}
     if(p.set){const s=fhN(p.total),pw=tw(s,10.5,1)+20;rr(X[6]+(C[6][1]-pw)/2,cy-9,pw,18,9,SOFTB);txC(X[6]+C[6][1]/2,t0,s,10.5,1,BLUET)}else dash(X[6]+C[6][1]/2);
     if(p.mal)txC(X[7]+C[7][1]/2,t0,p.mal+' j',9,0,MUT);
-    if(p.cp)txC(X[8]+C[8][1]/2,t0,p.cp+' j',9,0,MUT);
+    if(p.cp)txC(X[8]+C[8][1]/2,t0,fhN(p.cp)+' j',9,0,MUT);
     if(p.set){
       const bx=X[9]+4,bwi=bw-4-20,by=cy-3.5,wt=Math.max(7,p.total/mxT*bwi),wb=wt*(p.base+p.av)/p.total;
       rr(bx,by,bwi,7,3.5,TRACK);
@@ -14058,7 +14061,7 @@ function fhPdfTable(mo){
     if(avT)txC(X[4]+C[4][1]/2,t0,fhN(avT),9.5,1,WHITE);
     if(hsT){const s=fhN(hsT),pw=tw(s,9,1)+16;rr(X[5]+(C[5][1]-pw)/2,cy-8,pw,16,8,NAVY2,NAVYB,.6);txC(X[5]+C[5][1]/2,t0+.3,s,9,1,ORGL)}
     {const s=big(tot),pw=tw(s,11,1)+22;rr(X[6]+(C[6][1]-pw)/2,cy-10,pw,20,10,WHITE);txC(X[6]+C[6][1]/2,t0,s,11,1,NAVY)}
-    if(malT)txC(X[7]+C[7][1]/2,t0,malT+' j',9,0,LBLUE);if(cpT)txC(X[8]+C[8][1]/2,t0,cpT+' j',9,0,LBLUE);
+    if(malT)txC(X[7]+C[7][1]/2,t0,malT+' j',9,0,LBLUE);if(cpT)txC(X[8]+C[8][1]/2,t0,fhN(cpT)+' j',9,0,LBLUE);
   }
   const N=pages.length,gen='Document généré par Lago le '+new Date().toLocaleDateString('fr-FR')+' à '+hm(Date.now());
   pages.forEach((p,i)=>{cur=p;const pg='Page '+(i+1)+' / '+N;tx(M,38,clip((co||'Lago')+'  ·  '+title,W-2*M-tw(pg,8,1)-24,8,0),8,0,MUT);txR(W-M,38,pg,8,1,MUT);tx(M,26,gen,7.5,0,GREY)});
@@ -14077,7 +14080,7 @@ function fhPdf(k){
     const sid=adm?FH.sid:fhMe(),s=S.staff.find(x=>x.id===sid);if(!s)return;if(!adm&&sid!==fhMe())return;
     const x=fhStats(mo,sid);
     const bytes=pdfBuild('Feuille d’heures de '+s.name,fhMLab(mo),'Feuille d’heures',w=>{
-      w.sec('Résumé');w.kv('Total des heures',fhFmt(x.min)+' ('+fhHM(x.min)+')');w.kv('Jours travaillés',String(x.days));if(x.plan)w.kv('Prévu au planning',fhFmt(x.plan));if(x.mod)w.kv('Jours modifiés',String(x.mod));if(x.lv)w.kv('Jours de congé',String(x.lv));
+      w.sec('Résumé');w.kv('Total des heures',fhFmt(x.min)+' ('+fhHM(x.min)+')');w.kv('Jours travaillés',String(x.days));if(x.plan)w.kv('Prévu au planning',fhFmt(x.plan));if(x.mod)w.kv('Jours modifiés',String(x.mod));if(x.lv)w.kv('Jours de congé',fhN(x.lv));
       w.kv('Statut',fhStLab(x.sh,x,1));
       const W={};fhDays(mo).forEach(ds=>{const k2=addDays(ds,-dowOf(ds));(W[k2]=W[k2]||[]).push(ds)});
       Object.keys(W).sort().forEach(f=>{const L=W[f].filter(ds=>{const e=fhEff(sid,ds,x.sh);return e&&(e.z||fhDur(e)>0)});if(!L.length)return;
