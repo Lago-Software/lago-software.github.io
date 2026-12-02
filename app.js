@@ -5328,7 +5328,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v130';
+const LAGO_V='v131';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -13614,6 +13614,10 @@ function fhMake(m,sid){
   const sh=S.fheures[m][sid];if(!isO(sh.d))sh.d={};return sh;
 }
 const fhT=t=>{const x=/^(\d{1,2}):(\d{2})$/.exec(String(t||''));return x?(+x[1])*60+(+x[2]):null};
+/* minuit et au-delà : le champ « heure » ne sait pas écrire 24:00, il affiche 00:00. Un départ à 00:00 jusqu'à 06:00 est donc le lendemain (20:00 → 00:00 = 4 h ; 20:00 → 00:30 = 4 h 30), enregistré 24:00, 24:30… comme le planning */
+const fhIn=t=>{const m=fhT(t);return m==null?'':pad(Math.floor(m/60)%24)+':'+pad(m%60)};
+const fhB=(a,b)=>a==null||b==null?b:(b<=a&&b<=360?b+1440:b);
+const fhStr=m=>pad(Math.floor(m/60))+':'+pad(m%60);
 const fhDur=d=>{if(!d||d.z)return 0;const a=fhT(d.s),b=fhT(d.e);if(a==null||b==null||b<=a)return 0;return Math.max(0,b-a-(+d.p||0))};
 /* durées : en décimal partout (7,5 h), comme pour la paie ; fhHM garde le format heures-minutes (7 h 30) pour les exports */
 const fhFmt=min=>String(Math.round(min/60*100)/100).replace('.',',')+' h';
@@ -13816,7 +13820,7 @@ function fhForm(ds){
   const pa=[0,15,30,45,60,90];if(!pa.includes(+v.p||0))pa.push(+v.p);pa.sort((a,b)=>a-b);
   showModal(`${mh('Heures du '+dlongC(ds))}<form id="fhform" data-d="${ds}" data-sid="${sid}">
     ${pl?`<p class="muted" style="margin:0 0 12px">Prévu au planning : ${esc(pl.s)} – ${esc(pl.e)}${pl.p?', '+pl.p+' min de pause':''}.</p>`:'<p class="muted" style="margin:0 0 12px">Rien n’est prévu ce jour-là au planning.</p>'}
-    <div class="cols"><div class="field"><label for="fh_s">Arrivée</label><input type="time" id="fh_s" value="${esc(v.s)}" required></div><div class="field"><label for="fh_e">Départ</label><input type="time" id="fh_e" value="${esc(v.e)}" required></div></div>
+    <div class="cols"><div class="field"><label for="fh_s">Arrivée</label><input type="time" id="fh_s" value="${esc(fhIn(v.s))}" required></div><div class="field"><label for="fh_e">Départ</label><input type="time" id="fh_e" value="${esc(fhIn(v.e))}" required></div></div>
     <div class="field"><label for="fh_p">Pause non payée</label><select id="fh_p">${pa.map(k=>`<option value="${k}" ${k===(+v.p||0)?'selected':''}>${k?k+' minutes':'Aucune'}</option>`).join('')}</select></div>
     <div class="field"><label for="fh_n">Remarque (facultatif)</label><input id="fh_n" maxlength="120" value="${esc((d&&d.n)||'')}" placeholder="ex. remplacement, fermeture tardive…"></div>
     <p id="fh_tot" class="muted" style="margin:0 0 12px" aria-live="polite"></p>
@@ -13825,7 +13829,8 @@ function fhForm(ds){
 }
 function fhLive(){
   const o=$('#fh_tot');if(!o)return;
-  const d={s:$('#fh_s').value,e:$('#fh_e').value,p:+$('#fh_p').value||0},a=fhT(d.s),b=fhT(d.e);
+  const d={s:$('#fh_s').value,e:$('#fh_e').value,p:+$('#fh_p').value||0},a=fhT(d.s),b=fhB(a,fhT(d.e));
+  if(b!=null)d.e=fhStr(b);
   o.textContent=a==null||b==null?'':b<=a?'Le départ doit être après l’arrivée.':'Total : '+fhHM(fhDur(d))+' ('+fhFmt(fhDur(d))+')'+(d.p?' (pause de '+d.p+' min retirée)':'');
 }
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#fhform'))fhLive()});
@@ -13834,8 +13839,9 @@ document.addEventListener('submit',e=>{
   if(e.target.id!=='fhform')return;e.preventDefault();
   const ds=e.target.dataset.d,sid=e.target.dataset.sid,mo=ds.slice(0,7),sh0=fhGet(mo,sid);
   if(!fhCanEdit(sid,sh0)){toast('Ces heures ne sont plus modifiables');return}
-  const d={s:$('#fh_s').value,e:$('#fh_e').value,p:+$('#fh_p').value||0,n:$('#fh_n').value.trim().slice(0,120)},a=fhT(d.s),b=fhT(d.e);
+  const d={s:$('#fh_s').value,e:$('#fh_e').value,p:+$('#fh_p').value||0,n:$('#fh_n').value.trim().slice(0,120)},a=fhT(d.s);let b=fhB(a,fhT(d.e));
   if(a==null||b==null){toast('Indiquez l’arrivée et le départ');return}
+  d.e=fhStr(b);
   if(b<=a){toast('Le départ doit être après l’arrivée');return}
   if(b-a-d.p<=0){toast('La pause est plus longue que la journée');return}
   if(b-a>16*60){toast('Plus de 16 heures : vérifiez les horaires');return}

@@ -165,6 +165,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .kpi .l{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .kpi .v{font-family:var(--f-display);font-weight:700;font-size:28px;letter-spacing:-.02em;margin-top:2px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px}
+/* v130 : feuille d'heures, champs arrivée / départ côte à côte, sans dépasser de la fenêtre (iPhone) */
+#fhform .cols{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#fhform .field{min-width:0}#fhform input[type=time]{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:46px;-webkit-appearance:none;appearance:none;text-align:center}#fhform input[type=time]::-webkit-date-and-time-value{text-align:center;min-width:0}
 .bar{height:10px;border-radius:99px;background:var(--surface-2);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--brand);border-radius:99px}
 .bar i.warn{background:var(--warn)}
@@ -3557,7 +3559,7 @@ body.cart-open #modal .scrim{z-index:70}
  setTimeout(fail,45000);
 })();
 </script>
-<script src="app.js?v=v130" defer></script>
+<script src="app.js?v=v131" defer></script>
 
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{})}</script>
 </body></html>
