@@ -983,9 +983,12 @@ function palierMail(cl,p){
 }
 function sendPalierMail(cl,p){
   if(!S.settings.autoMail||!cl.optin||!cl.email)return false;
-  const m=palierMail(cl,p);
-  S.mails.unshift({id:uid(),ts:Date.now(),kind:'auto',to:cl.name,email:cl.email,subject:m.subject,body:m.body,count:1});
-  return true;
+  const m=palierMail(cl,p),en={id:uid(),ts:Date.now(),kind:'auto',to:cl.name,email:cl.email,subject:m.subject,body:m.body,count:1,st:'pending'};
+  S.mails.unshift(en);
+  /* v138 : l’e-mail part vraiment (avant, il était seulement noté dans l’historique) */
+  if(typeof mailCfg!=='function'||!mailCfg()){en.st='nocfg';return 'nocfg'}
+  Promise.resolve().then(()=>palierSend(cl,p)).then(()=>{en.st='ok';save()}).catch(x=>{en.st='err';en.err=String(typeof mlErrTxt==='function'?mlErrTxt(x):x).slice(0,120);save();toast('E-mail de palier non envoyé à '+firstName(cl.name)+' : '+en.err)});
+  return 'send';
 }
 function afterSaleBase(sale,c){
   if(c.event&&c.lines.some(l=>prod(l.pid).event)){
@@ -998,7 +1001,7 @@ function afterSaleBase(sale,c){
   const before=cl.pts,earned=Math.floor(sale.total/100*S.settings.ppe);cl.pts+=earned;sale.pts=earned;
   PAL.forEach(p=>{if(before<p.pts&&cl.pts>=p.pts){cl.rewards.push({pal:p.id,used:false});
     const sent=sendPalierMail(cl,p);
-    setTimeout(()=>toast('Palier '+p.name+' atteint par '+firstName(cl.name)+(sent?' : e-mail automatique envoyé':'')),500)}});
+    setTimeout(()=>toast('Palier '+p.name+' atteint par '+firstName(cl.name)+(sent==='send'?' : e-mail en cours d’envoi':sent==='nocfg'?' : e-mail non envoyé (envoi d’e-mails à configurer dans Paramètres › E-mails)':'')),500)}});
 }
 
 /* ---------- actions : réservation et récompenses ---------- */
@@ -1099,12 +1102,13 @@ function clientDetail(id){
   showModal(`${mh(esc(c.name))}
     <div class="loy"><div><div class="lab">Points fidélité</div><div class="big num">${c.pts}</div></div><span class="pill ${lv?'ok':''}">${lv?'Palier '+esc(lv.name):'Nouveau'}</span></div>
     <div class="bar"><i style="width:${pct}%"></i></div>
-    <p class="muted">${nx?`Plus que ${nx.pts-c.pts} point${nx.pts-c.pts>1?'s':''} pour ${eur(nx.amt)} offerts (palier ${esc(nx.name)}).`:'Palier maximum atteint.'}</p>
+    ${c.src==='web'?`<p class="muted" style="margin:2px 0 8px">Fiche créée par le client sur la page d’inscription${c.rg?' le '+new Date(c.rg).toLocaleDateString('fr-FR'):''}.</p>`:''}<p class="muted">${nx?`Plus que ${nx.pts-c.pts} point${nx.pts-c.pts>1?'s':''} pour ${eur(nx.amt)} offerts (palier ${esc(nx.name)}).`:'Palier maximum atteint.'}</p>
     ${rw.length?`<div class="rwd">${rw.map(r=>`<span class="pill warn">${eur(palOf(r.pal).amt)} offerts disponibles</span>`).join('')}</div>`:''}
     <div class="two"><div class="kpi"><div class="l">Dépensé</div><div class="v num">${eur(s.t)}</div></div><div class="kpi"><div class="l">Achats</div><div class="v">${s.n}</div></div></div>
     <form id="cedit" data-id="${id}"><div class="field"><label for="en">Nom</label><input id="en" required value="${esc(c.name)}"></div>
       <div class="two"><div class="field"><label for="ep">Téléphone</label><input id="ep" inputmode="tel" value="${esc(c.phone)}"></div><div class="field"><label for="ee">E-mail</label><input id="ee" type="email" value="${esc(c.email)}"></div></div>
       <div class="field"><label for="ek">Enfants (prénoms et âges)</label><input id="ek" value="${esc(c.kid||'')}" placeholder="Léo 8 ans, Jade 6 ans"></div>
+      <div class="field"><label for="ebd">Date de naissance</label><input id="ebd" type="date" value="${esc(c.bd||'')}" min="1900-01-01" max="${today()}"></div>
       <div class="field"><label for="eno">Note</label><input id="eno" value="${esc(c.note||'')}" placeholder="Allergie, habitudes, préférences"></div>
       <label class="check"><input type="checkbox" id="eo" ${c.optin?'checked':''}>Accepte de recevoir des e-mails</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit" style="flex:1">Enregistrer la fiche</button><button class="btn primary" type="button" data-act="sellclient" data-id="${id}" style="flex:1">Encaisser</button></div></form>
@@ -1121,10 +1125,10 @@ function vLoyalty(m){
   <div class="cols"><div class="card"><h3>E-mail automatique aux paliers</h3>
     <label class="check"><input type="checkbox" id="automail" ${S.settings.autoMail?'checked':''}>Envoyer un e-mail quand un client atteint un palier</label>
     <div class="lab" style="margin-bottom:6px">Exemple pour Camille Martin</div><div class="mailprev"><b>${esc(sample.subject)}</b>\n\n${esc(sample.body)}</div>
-    <p class="muted" style="margin-top:10px;font-size:13px">Seuls les clients qui ont accepté les e-mails et dont l’adresse est connue le reçoivent. Dans ce prototype, l’envoi est simulé.</p></div>
+    <p class="muted" style="margin-top:10px;font-size:13px">Seuls les clients qui ont accepté les e-mails et dont l’adresse est connue le reçoivent. L’e-mail part vraiment une fois l’envoi d’e-mails configuré (Paramètres › E-mails).</p></div>
    <div class="card"><h3>Meilleurs clients</h3>${top.map(c=>{const nx=nextPal(c.pts),lv=level(c.pts),base=lv?lv.pts:0,pc=nx?Math.round((c.pts-base)/(nx.pts-base)*100):100;
      return `<button class="rowbtn" data-act="client" data-id="${c.id}" style="display:block;margin-bottom:12px"><div class="mrow" style="margin:0"><span><b>${esc(c.name)}</b> <span class="muted">${lv?esc(lv.name):'Nouveau'}</span></span><b class="num">${c.pts} pts</b><div class="bar"><i style="width:${pc}%"></i></div></div></button>`}).join('')}</div></div>
-  <div class="card"><h3>Derniers e-mails automatiques</h3>${autos.map(x=>`<button class="row rowbtn" data-act="mail" data-id="${x.id}"><span class="grow"><b>${esc(x.subject)}</b><span class="muted">${esc(x.to)} · ${new Date(x.ts).toLocaleDateString('fr-FR')} ${hm(x.ts)}</span></span><span class="pill ok">Envoyé</span></button>`).join('')||'<p class="muted">Aucun pour le moment. Ils apparaissent quand un client franchit un palier en caisse.</p>'}</div>`;
+  <div class="card"><h3>Derniers e-mails automatiques</h3>${autos.map(x=>`<button class="row rowbtn" data-act="mail" data-id="${x.id}"><span class="grow"><b>${esc(x.subject)}</b><span class="muted">${esc(x.to)} · ${new Date(x.ts).toLocaleDateString('fr-FR')} ${hm(x.ts)}</span></span><span class="pill ${x.st==='ok'?'ok':x.st==='pending'?'warn':'bad'}">${x.st==='ok'?'Envoyé':x.st==='pending'?'En cours':'Non envoyé'}</span></button>`).join('')||'<p class="muted">Aucun pour le moment. Ils apparaissent quand un client franchit un palier en caisse.</p>'}</div>`;
 }
 
 /* ---------- mailing ---------- */
@@ -1366,7 +1370,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id!=='cedit')return;
   const c=clientById(e.target.dataset.id);if(!c)return;
   const nm=$('#en').value.trim();if(!nm)return;
-  Object.assign(c,{name:nm,phone:$('#ep').value.trim(),email:$('#ee').value.trim(),kid:$('#ek').value.trim(),note:$('#eno').value.trim(),optin:$('#eo').checked});
+  Object.assign(c,{name:nm,phone:$('#ep').value.trim(),email:$('#ee').value.trim(),kid:$('#ek').value.trim(),bd:$('#ebd')?$('#ebd').value:(c.bd||''),note:$('#eno').value.trim(),optin:$('#eo').checked});
   save();closeModal();if(view==='clients'&&tab.clients==='fiches')vClients($('#sub'));toast('Fiche enregistrée');
 });
 
@@ -5331,7 +5335,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v137';
+const LAGO_V='v138';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -8785,7 +8789,7 @@ async function webOpen(r){
 const webDb=()=>{const c=cloudCfg();return c&&c.u?c.u.replace(/\/+$/,''):''};
 const webDbNow=()=>{const c=cloudCfg();return c&&c.u?cHostFor(c,c.alt):''};
 const webU=p=>webDbNow()+'/pub/'+webCfg().k+'/'+p+'.json';
-const webReady=()=>{const w=webCfg();return !!(w.on&&w.k&&w.pub&&w.priv&&cloudOn())};
+const webReady=()=>{const w=webCfg();return !!((w.on||(w.reg&&w.reg.on))&&w.k&&w.pub&&w.priv&&cloudOn())};
 function webEmbedParam(){const w=webCfg();return wb64(new TextEncoder().encode(JSON.stringify({u:webDb(),k:w.k,p:w.pub,...(payCfg().pub?{s:payCfg().pub}:{})})))}
 const webLink=()=>WEB_PAGE+'?c='+webEmbedParam();
 function webIframe(){
@@ -8863,13 +8867,13 @@ function webBase(w){
 }
 function webCfgOut(w){
   const P=(ids,adds)=>ids.map(webProd).filter(p=>p&&p.active!==false&&(adds||(p.jumper&&p.dur))).map(p=>{const o={id:p.id,n:p.name,d:(w.desc&&w.desc[p.id])||'',p:p.price};if(!adds)o.dur=p.dur;return o});
-  return{v:1,on:true,name:S.settings.name||'',tel:S.settings.phone||'',mail:mlMailStr(),addr:S.settings.addr||'',brand:S.settings.brand||'#31ACF0',accent:S.settings.accent||'#F76300',
+  return{v:1,on:!!w.on,reg:(typeof regOut==='function'?regOut():{on:false}),name:S.settings.name||'',tel:S.settings.phone||'',mail:mlMailStr(),addr:S.settings.addr||'',brand:S.settings.brand||'#31ACF0',accent:S.settings.accent||'#F76300',
     cap:S.settings.cap,wcap:Math.min(S.settings.cap,w.cap),lead:w.lead,days:w.days,max:w.max,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Paris'}catch(e){return 'Europe/Paris'}})(),
     info:w.info||'',cgv:w.cgv||'',...(()=>{const lg=S.settings.legal||{},c=cnf();return{lg:{r:lg.raison||'',f:lg.forme||'',a:lg.adr||'',s:lg.siret||'',t:lg.franchise?'':(lg.tva||''),fr:!!lg.franchise,m:lg.mail||mlMailStr()},med:{n:c.med.n||'',u:c.med.u||''},ret:c.ret.y,cv:'T1-'+cfSha(JSON.stringify([w.cgv||'',lg.raison,lg.siret,lg.adr,c.med.n,c.med.u])).slice(0,8)}})(),pre:(w.pre||'RES').slice(0,4),st:STEP,u:WU(),...brPub(),prods:P(w.prods||[],false),adds:P(w.adds||[],true),upd:Date.now()};
 }
 async function webPublish(force){
   const w=webCfg();if(!webReady())return false;
-  const cfgO=webCfgOut(w),baseO=webBase(w),h=JSON.stringify([{...cfgO,upd:0},baseO]);
+  const cfgO=webCfgOut(w),baseO=w.on?webBase(w):null,h=JSON.stringify([{...cfgO,upd:0},baseO]);
   if(!force&&h===WEBR.h&&Date.now()-WEBR.t<600000)return true;
   try{
     const r=await fetch(webU('').replace(/\.json$/,'')+'.json',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({cfg:cfgO,base:baseO})});
@@ -8878,7 +8882,7 @@ async function webPublish(force){
   }catch(e){WEBR.err=fbErr(e);return false}
 }
 let webTimer=0;
-function webSched(){if(!webCfg().on)return;clearTimeout(webTimer);webTimer=setTimeout(()=>{webPublish().catch(()=>{})},4000)}
+function webSched(){if(!(webCfg().on||(webCfg().reg||{}).on))return;clearTimeout(webTimer);webTimer=setTimeout(()=>{webPublish().catch(()=>{})},4000)}
 {const f0=save;save=function(){f0();webSched()}}
 /* ---------- compteurs de places réservées en ligne ---------- */
 function webLines(b){return (b.items||[]).filter(it=>it.dur)}
@@ -8893,7 +8897,7 @@ async function webCounters(b,sign){
   try{const r=await fetch(webU('web/'+b.date),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(body)});return r.ok}catch(e){return false}
 }
 async function webReconcile(){
-  if(!webReady())return;
+  if(!webReady()||!webCfg().on)return;
   const exp={},t0=addDays(today(),-1);
   webArr().filter(b=>(b.st==='ok'||b.st==='full')&&b.date>=t0).forEach(b=>webSlots(b).forEach(([i,n])=>{(exp[b.date]=exp[b.date]||{});exp[b.date][i]=(exp[b.date][i]||0)+n}));
   try{const r=await fetch(webU('web'),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(Object.keys(exp).length?exp:null)});if(r.ok)WEBR.rec=Date.now()}catch(e){}
@@ -8970,7 +8974,7 @@ async function webPoll(){
 }
 async function webTick(){
   if(typeof ME==='undefined'||!ME||document.visibilityState==='hidden')return;
-  const w=webCfg();if(!w.on||!cloudOn())return;
+  const w=webCfg();if(!(w.on||(w.reg&&w.reg.on))||!cloudOn())return;
   await webPublish().catch(()=>{});
   await webPoll().catch(()=>{});
 }
@@ -9864,7 +9868,7 @@ function hExtra(){
 function cnRegistre(){
   const lg=S.settings.legal||{},w=S.settings.web||{},ret=cnf().ret.y;
   const R=[
-   {t:'Gestion de la clientèle et de la fidélité',f:'Tenir les fiches clients, les points de fidélité, les carnets de séances et les cartes cadeaux.',b:'Exécution du contrat ; consentement pour les offres commerciales.',d:'Nom, téléphone, e-mail, historique d’achats, points, enfant (prénom).',p:'Clients et prospects.',r:'Équipe habilitée de l’établissement.',c:'Tant que la relation dure, puis '+cnAns(ret)+' sans activité : la fiche est ensuite anonymisée.'},
+   {t:'Gestion de la clientèle et de la fidélité',f:'Tenir les fiches clients, les points de fidélité, les carnets de séances et les cartes cadeaux.',b:'Exécution du contrat ; consentement pour les offres commerciales.',d:'Nom, téléphone, e-mail, date de naissance (facultative), historique d’achats, points, enfant (prénom).',p:'Clients et prospects.',r:'Équipe habilitée de l’établissement.',c:'Tant que la relation dure, puis '+cnAns(ret)+' sans activité : la fiche est ensuite anonymisée.'},
    {t:'Caisse, facturation et comptabilité',f:'Encaisser, éditer les tickets, tenir la comptabilité et respecter les obligations fiscales.',b:'Obligation légale (code général des impôts, code de commerce).',d:'Tickets (articles, montants, mode de règlement). Aucun numéro de carte bancaire. Le ticket ne porte pas l’identité du client.',p:'Clients.',r:'Expert-comptable, administration fiscale.',c:'6 ans (article L102 B du livre des procédures fiscales).'},
    {t:'Décharges et sécurité des participants',f:'Prouver l’information sur les risques et l’acceptation du règlement ; assurer la sécurité.',b:'Intérêt légitime (obligation de sécurité de l’exploitant).',d:'Identité, date de naissance, coordonnées, mineurs placés sous responsabilité (nom, date de naissance), signature.',p:'Clients adultes et mineurs.',r:'Équipe habilitée, assureur en cas de sinistre.',c:'Validité de la décharge, puis conservation probatoire à définir avec votre assureur (l’action en dommage corporel se prescrit par 10 ans, article 2226 du code civil).'},
    {t:'Incidents et accidents',f:'Consigner les incidents, informer l’assureur, prévenir les accidents.',b:'Intérêt légitime ; obligation de sécurité.',d:'Identité de la personne, circonstances, nature de la blessure (donnée de santé), témoins.',p:'Clients, salariés.',r:'Responsables habilités, assureur, autorités en cas d’accident grave.',c:'À définir avec votre assureur. Accès limité aux responsables.'},
@@ -9949,7 +9953,7 @@ function cnPersonData(c){
 function cnExportJson(c){
   const d=cnPersonData(c),lg=S.settings.legal||{};
   return{export_donnees_personnelles:1,genere:new Date().toISOString(),responsable_de_traitement:lg.raison||S.settings.name||'',
-   fiche_client:{nom:c.name,telephone:c.phone||'',email:c.email||'',points_fidelite:c.pts||0,offres_commerciales_acceptees:!!c.optin,note:c.note||'',enfant:c.kid||''},
+   fiche_client:{nom:c.name,telephone:c.phone||'',email:c.email||'',points_fidelite:c.pts||0,offres_commerciales_acceptees:!!c.optin,note:c.note||'',enfant:c.kid||'',date_naissance:c.bd||''},
    achats:d.sales.map(s=>({ticket:s.no,date:new Date(s.ts).toISOString(),total_ttc_centimes:s.total,articles:(s.lines||[]).map(l=>({article:l.name,quantite:l.qty,prix_ttc_centimes:l.price})),reglements:(s.pay||[]).map(p=>({mode:p.m,montant_centimes:p.amt}))})),
    reservations_en_ligne:d.bk.map(b=>({code:b.ref,date:b.date,heure_minutes:b.start,participants:b.people,nom:b.name,email:b.mail,telephone:b.phone,message:b.note,offres_commerciales_acceptees:!!b.optin})),
    decharges:d.wv.map(w=>({signee_le:new Date(w.ts).toISOString(),nom:w.name,date_naissance:w.birth||'',telephone:w.phone||'',email:w.mail||'',mineurs:(w.kids||[]).map(k=>({nom:k.name,date_naissance:k.birth})),valable_jusqu_au:w.exp})),
@@ -9960,7 +9964,7 @@ function cnExportJson(c){
 function cnAnon(c,withWaivers){
   const ws=cnWaivers(c),id=c.id;
   try{mlForget([c.email].concat((S.web||[]).filter(b=>b.clientId===id).map(b=>b.mail)))}catch(e){}
-  c.name='Client anonymisé';c.phone='';c.email='';c.note='';c.kid='';c.optin=false;c.anon=Date.now();
+  c.name='Client anonymisé';c.phone='';c.email='';c.note='';c.kid='';c.bd='';c.optin=false;c.anon=Date.now();
   (S.web||[]).forEach(b=>{if(b.clientId===id){b.name='Anonymisé';b.mail='';b.phone='';b.note='';b.optin=false}});
   let nw=0;
   if(withWaivers&&ws.length){const set=new Set(ws.map(w=>w.id));const n0=S.waivers.length;S.waivers=S.waivers.filter(w=>!set.has(w.id));nw=n0-S.waivers.length}
@@ -14149,6 +14153,165 @@ function fhHomeNote(){
 }
 VIEWS.accueil=(o=>function(m){o.apply(this,arguments);try{if(m.querySelector('.fhnote'))return;const h=fhHomeNote();if(!h)return;const d=document.createElement('div');d.className='fhnote';d.innerHTML=h;const a=m.querySelector('.hero');if(a)a.insertAdjacentElement('afterend',d);else m.insertAdjacentElement('afterbegin',d)}catch(e){}})(VIEWS.accueil);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="fh_gohome"]');if(!b)return;FH.m=b.dataset.m||'';FH.sid='';tab.staff='heures';if(location.hash==='#staff')route();else location.hash='staff'});
+/* ===== v138 : inscription des clients en ligne =====================================================
+   Le client scanne un QR code (ou ouvre un lien), remplit prénom, nom, e-mail… sur inscription.html.
+   Les informations sont chiffrées avec la clé publique du parc puis déposées dans la même file que les réservations en
+   ligne (pub/<clé>/req) : aucune règle Firebase de plus. Lago les déchiffre et crée (ou complète) la fiche client. */
+const REG_PAGE='https://lago-software.github.io/inscription.html';
+const REG_DEF=()=>({on:false,tel:'req',birth:false,kid:false,thanks:'',welcome:true});
+function regCfg(){const w=webCfg();w.reg=Object.assign(REG_DEF(),w.reg||{});return w.reg}
+function regParam(){const w=webCfg();return wb64(new TextEncoder().encode(JSON.stringify({u:webDb(),k:w.k,p:w.pub})))}
+const regLink=kiosk=>REG_PAGE+'?c='+regParam()+(kiosk?'&borne=1':'');
+const regReadyLink=()=>{const w=webCfg();return !!(regCfg().on&&w.k&&w.pub&&cloudOn())};
+function regIframe(){return `<iframe id="lago-inscription" src="${regLink(false)}" title="Créer mon compte client" style="width:100%;min-height:620px;border:0" loading="lazy"></iframe>\n<scr`+`ipt>addEventListener('message',function(e){if(e.origin==='https://lago-software.github.io'&&e.data&&e.data.lagoHeight){document.getElementById('lago-inscription').style.height=e.data.lagoHeight+'px'}})</scr`+`ipt>`}
+/* ce que la page publique a le droit de savoir (publié avec la configuration de la réservation) */
+function regOut(){
+  const r=regCfg();if(!r.on)return{on:false};
+  let fid=null;
+  try{if(Array.isArray(PAL)&&!noPos())fid={ppe:+S.settings.ppe||0,pal:PAL.slice(0,3).map(p=>({n:p.name,p:p.pts,a:p.amt}))}}catch(e){}
+  return{on:true,tel:['req','opt','off'].includes(r.tel)?r.tel:'req',birth:!!r.birth,kid:!!r.kid,thanks:String(r.thanks||'').slice(0,300),...(fid&&fid.ppe>0?{fid}:{})};
+}
+/* ---------- importer les inscriptions ---------- */
+ML_KIND.palier='Palier de fidélité';ML_KIND.bienvenue='Bienvenue';
+async function palierSend(cl,p){
+  const nm=S.settings.name||'';
+  const doc=mlRender({subject:palierMail(cl,p).subject,title:'Palier '+p.name+' atteint',pre:eur(p.amt)+' offerts',parts:[
+    {t:'p',x:mlHello(cl.name)},{t:'p',x:'Merci pour votre fidélité chez '+nm+'. Vous avez atteint '+p.pts+' points.'},
+    {t:'big',x:eur(p.amt)+' offerts',s:'à utiliser lors de votre prochain passage'},{t:'p',x:'Donnez simplement votre nom en caisse.'},{t:'small',x:'À très vite !'}]});
+  return mlSend({to:cl.email,toName:cl.name,subject:doc.subject,html:doc.html,kind:'palier',ref:cl.name});
+}
+async function regWelcome(c){
+  const nm=S.settings.name||'',P=[{t:'p',x:mlHello(c.name)},{t:'p',x:'Votre compte client'+(nm?' chez '+nm:'')+' est créé. À l’accueil, donnez simplement votre nom : on vous reconnaît.'}];
+  try{if(Array.isArray(PAL)&&!noPos()&&+S.settings.ppe>0){const ppe=+S.settings.ppe;P.push({t:'box',x:['1 € dépensé = '+String(ppe).replace('.',',')+' point'+(ppe>1?'s':'')].concat(PAL.map(p=>p.pts+' points = '+eur(p.amt)+' offerts')).join('\n')})}}catch(e){}
+  P.push({t:'small',x:'À très vite !'});
+  const doc=mlRender({subject:'Bienvenue'+(nm?' chez '+nm:''),title:'Bienvenue, '+firstName(c.name)+' !',pre:'Votre compte client est créé',parts:P});
+  return mlSend({to:c.email,toName:c.name,subject:doc.subject,html:doc.html,kind:'bienvenue',ref:c.name});
+}
+const regIds=()=>Array.isArray(S.regIds)?S.regIds:(S.regIds=[]);
+const regClean=(s,n)=>String(s==null?'':s).replace(/[\u0000-\u001f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,n);
+const regDigits=s=>String(s||'').replace(/\D/g,'');
+function regIngest(id,p){
+  const r=regCfg(),ids=regIds();
+  if(!r.on||ids.includes(id))return null;
+  const mark=()=>{ids.push(id);if(ids.length>400)ids.splice(0,ids.length-400)};
+  const first=regClean(p.first,40),last=regClean(p.last,40),mail=String(p.mail||'').trim().toLowerCase().slice(0,120),phone=regClean(p.phone,20);
+  if(!first||!last||!MAILRE.test(mail)||p.tos!==true){mark();return null}
+  const bd=/^\d{4}-\d{2}-\d{2}$/.test(String(p.bd||''))&&p.bd>='1900-01-01'&&p.bd<=today()?p.bd:'',kid=regClean(p.kid,200);
+  /* garde-fou : au-delà de 40 inscriptions en une heure, on arrête d’en créer (lien utilisé à mauvais escient) */
+  if(S.clients.filter(c=>c.src==='web'&&c.rg>Date.now()-3600000).length>=40){mark();return{flood:true}}
+  let c=S.clients.find(x=>!x.anon&&String(x.email||'').trim().toLowerCase()===mail)||(regDigits(phone).length>=8&&S.clients.find(x=>!x.anon&&regDigits(x.phone)===regDigits(phone)))||null,created=false;
+  if(!c){c={id:'cr'+id,name:first+' '+last,phone,email:mail,optin:!!p.optin,pts:0,note:'Inscription en ligne',kid,rewards:[],src:'web',rg:Date.now(),bd};S.clients.push(c);created=true}
+  else{if(p.optin&&!c.optin)c.optin=true;if(!c.phone&&phone)c.phone=phone;if(!c.email)c.email=mail;if(!c.bd&&bd)c.bd=bd;if(!c.kid&&kid)c.kid=kid}
+  mark();
+  return{c,created};
+}
+{const f0=webIngest;webIngest=async function(id,r){
+  if(regIds().includes(id))return null;
+  let p=null;
+  if(regCfg().on){try{p=await webOpen(r)}catch(e){p=null}}
+  if(p&&p.v===2&&p.t==='cli'){
+    const x=regIngest(id,p);
+    if(x&&x.c){
+      save();
+      const c=x.c;toast(x.created?'Nouveau client inscrit en ligne : '+c.name:'Fiche mise à jour par le client : '+c.name);
+      if(x.created&&regCfg().welcome!==false&&c.email&&typeof mailCfg==='function'&&mailCfg())regWelcome(c).catch(e=>toast('E-mail de bienvenue non envoyé : '+(typeof mlErrTxt==='function'?mlErrTxt(e):'erreur')));
+      if(view==='clients'&&tab.clients==='fiches'&&$('#sub'))vClients($('#sub'));
+      if(view==='params'&&tab.params==='pinsc'&&$('#sub'))vSetReg($('#sub'));
+    }else if(x&&x.flood){save();if(!REG_FLOOD.t||Date.now()-REG_FLOOD.t>600000){REG_FLOOD.t=Date.now();toast('Beaucoup d’inscriptions en peu de temps : vérifiez la liste dans Clients')}}
+    return null;
+  }
+  return f0(id,r);
+}}
+const REG_FLOOD={t:0};
+/* Les demandes chiffrées déjà importées sont effacées du serveur au bout de 8 jours (les règles Firebase l’autorisent après 7 jours).
+   Une vérification par heure au plus, et seulement pour les inscriptions que Lago a reconnues. */
+const REG_PURGE={t:0,busy:false};
+async function regPurge(){
+  if(REG_PURGE.busy||Date.now()-REG_PURGE.t<3600000||!webReady())return;
+  const ids=regIds();if(!ids.length)return;
+  REG_PURGE.busy=true;REG_PURGE.t=Date.now();
+  try{
+    const r=await fetch(webU('req')+'?orderBy="ts"&endAt='+(Date.now()-8*864e5),{cache:'no-store'});
+    if(!r.ok)return;
+    const J=await r.json()||{};
+    for(const id of Object.keys(J).filter(i=>ids.includes(i)).slice(0,30))await fetch(webU('req/'+id),{method:'DELETE'}).catch(()=>{});
+  }catch(e){}
+  finally{REG_PURGE.busy=false}
+}
+{const f0=webPoll;webPoll=async function(){await f0();await regPurge().catch(()=>{})}}
+/* ---------- Paramètres › En ligne › Inscription clients ---------- */
+function regPoster(){
+  const nm=S.settings.name||'',fid=(()=>{try{return Array.isArray(PAL)&&!noPos()&&+S.settings.ppe>0?'Cumulez des points à chaque visite : '+PAL[0].pts+' points = '+eur(PAL[0].amt)+' offerts.':''}catch(e){return ''}})();
+  printHtml('Affiche inscription clients',`<div class="qc"><div style="font-size:22px;font-weight:700;color:#5A6785">${esc(nm)}</div><h1 style="font-size:46px;line-height:1.1;margin:.3em 0">Créez votre compte client</h1><p style="font-size:22px;margin:0 0 6px">Scannez le code, répondez en 1 minute.</p>${fid?`<p style="font-size:20px;font-weight:700;margin:0">${esc(fid)}</p>`:''}<div style="margin:26px auto 14px;width:112mm">${qrX(regLink(false),520)}</div><p style="font-size:18px;color:#5A6785">Ouvrez l’appareil photo de votre téléphone et visez le code.</p></div>`,'.qc svg{width:112mm;height:112mm}');
+}
+function vSetReg(m){
+  if(!isAdmin()){m.innerHTML='<div class="card"><p class="muted">Réservé à l’administrateur.</p></div>';return}
+  const w=webCfg(),r=regCfg(),cl=cloudOn(),ok=regReadyLink();
+  const list=S.clients.filter(c=>c.src==='web').sort((a,b)=>(b.rg||0)-(a.rg||0)),n7=list.filter(c=>c.rg>Date.now()-7*864e5).length;
+  const sel=(id,v,o)=>`<select id="${id}">${o.map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${l}</option>`).join('')}</select>`;
+  m.innerHTML=`<div class="card"><h3>Inscription des clients</h3>
+    <p class="muted" style="margin:0 0 10px">Vos clients créent eux-mêmes leur fiche (prénom, nom, e-mail, téléphone) depuis leur téléphone en scannant un QR code à l’accueil. La fiche arrive toute seule dans Clients › Fiches : plus rien à saisir.</p>
+    ${cl?'':'<div class="banner"><span>Il faut d’abord connecter l’équipe (Paramètres › Personnaliser › Équipe connectée) : l’inscription passe par la même base en ligne.</span></div>'}
+    <label class="wchk"><input type="checkbox" id="reg_on" ${r.on?'checked':''} ${cl?'':'disabled'}> <b>Ouvrir l’inscription en ligne</b></label>
+    ${r.on&&cl?`<p class="muted" style="margin:8px 0 0">${WEBR.err?'<b style="color:var(--bad)">'+esc(WEBR.err)+'</b>':(n7?n7+' inscription'+(n7>1?'s':'')+' ces 7 derniers jours.':'Ouverte. Aucune inscription ces 7 derniers jours.')}</p>`:''}
+    ${r.on&&cl?'<div class="acts" style="margin-top:10px"><button class="btn" data-act="fb_diag">Tester la connexion</button></div><div class="fbd" aria-live="polite"></div>':''}</div>
+   ${ok?`<div class="card"><h3>Lien et QR code</h3>
+    <div style="display:flex;justify-content:center;margin:4px 0 10px"><div style="background:#fff;padding:8px;border-radius:12px;line-height:0;border:1px solid var(--line)">${qrSvg(regLink(false),190)}</div></div>
+    <div class="acts"><button class="btn primary" data-act="reg_poster">Imprimer l’affiche</button><button class="btn" data-act="reg_copy" data-what="link">Copier le lien</button><a class="btn" target="_blank" rel="noopener" href="${esc(regLink(false))}">Ouvrir la page</a><button class="btn" data-act="reg_qr">Télécharger le QR code</button></div>
+    <details style="margin-top:12px"><summary><b>Mode borne : une tablette à l’accueil</b></summary><p class="muted" style="margin:8px 0">Ouvrez ce lien sur une tablette posée à l’accueil. Après chaque inscription, la page se remet à zéro toute seule pour le client suivant.</p><div class="field"><input readonly onclick="this.select()" value="${esc(regLink(true))}"></div><div class="acts"><button class="btn" data-act="reg_copy" data-what="kiosk">Copier le lien borne</button><a class="btn" target="_blank" rel="noopener" href="${esc(regLink(true))}">Ouvrir en mode borne</a></div></details>
+    <details style="margin-top:8px"><summary><b>Sur votre site internet</b></summary><p class="muted" style="margin:8px 0">Collez ce code dans une page de votre site (bloc « HTML personnalisé »).</p><textarea readonly rows="5" onclick="this.select()" style="font:12px/1.4 ui-monospace,monospace;width:100%;margin:0 0 8px">${esc(regIframe())}</textarea><div class="acts"><button class="btn" data-act="reg_copy" data-what="iframe">Copier le code</button></div></details></div>`:''}
+   <div class="card"><h3>Ce que le client renseigne</h3>
+    <p class="muted" style="margin:0 0 8px">Prénom, nom et e-mail sont toujours demandés.</p>
+    <div class="field"><label for="reg_tel">Téléphone</label>${sel('reg_tel',r.tel,[['req','Obligatoire'],['opt','Facultatif'],['off','Non demandé']])}</div>
+    <label class="check"><input type="checkbox" id="reg_birth" ${r.birth?'checked':''}>Demander la date de naissance (facultatif pour le client)</label>
+    <label class="check"><input type="checkbox" id="reg_kid" ${r.kid?'checked':''}>Demander les enfants : prénoms et âges (facultatif pour le client)</label>
+    <div class="field" style="margin-top:8px"><label for="reg_thanks">Message de remerciement (facultatif)</label><textarea id="reg_thanks" rows="2" maxlength="300" placeholder="Votre compte client est créé. À l’accueil, donnez simplement votre nom pour cumuler vos points.">${esc(r.thanks||'')}</textarea></div>
+    <label class="check"><input type="checkbox" id="reg_welcome" ${r.welcome!==false?'checked':''}>Envoyer un e-mail de bienvenue au nouveau client</label>
+    ${mailCfg()?'':'<p class="muted" style="font-size:13px;margin:4px 0 0">L’envoi d’e-mails n’est pas encore configuré : l’e-mail de bienvenue ne partira pas (Paramètres › E-mails).</p>'}</div>
+   <div class="card"><h3>Dernières inscriptions</h3>${list.slice(0,8).map(c=>`<button class="row rowbtn" data-act="client" data-id="${c.id}"><span class="avatar">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b><span class="muted">${esc(c.email||c.phone||'')} · ${c.rg?new Date(c.rg).toLocaleDateString('fr-FR'):''}</span></span>${c.optin?'<span class="pill ok">Offres acceptées</span>':''}</button>`).join('')||'<p class="muted">Aucune inscription pour le moment.</p>'}</div>`;
+}
+TABS.params.push(['pinsc','Inscription clients']);SUBS.pinsc=vSetReg;
+document.addEventListener('change',async e=>{
+  const t=e.target;if(!t||view!=='params'||tab.params!=='pinsc'||!isAdmin())return;
+  const r=regCfg();let redo=false;
+  if(t.id==='reg_on'){
+    if(t.checked){
+      if(!cloudOn()){t.checked=false;toast('Connectez d’abord l’équipe (Paramètres › Personnaliser › Équipe connectée)');return}
+      /* webCfg() renvoie un nouvel objet à chaque appel : on garde les valeurs créées puis on les recopie dans la configuration courante */
+      const w0=webCfg();webSite(w0);try{await webKeys(w0)}catch(x){t.checked=false;toast('Ce navigateur ne permet pas de créer les clés de chiffrement');return}
+      Object.assign(webCfg(),{k:w0.k,pub:w0.pub,priv:w0.priv});
+      regCfg().on=true;toast('Inscription en ligne ouverte');
+    }else{r.on=false;fetch(webU('cfg')+'',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({reg:{on:false}})}).catch(()=>{});toast('Inscription en ligne fermée')}
+    redo=true;
+  }
+  else if(t.id==='reg_tel')r.tel=['req','opt','off'].includes(t.value)?t.value:'req';
+  else if(t.id==='reg_birth')r.birth=t.checked;
+  else if(t.id==='reg_kid')r.kid=t.checked;
+  else if(t.id==='reg_thanks')r.thanks=t.value.trim().slice(0,300);
+  else if(t.id==='reg_welcome')r.welcome=t.checked;
+  else return;
+  save();webPublish(true).catch(()=>{});
+  if(redo){const sub=$('#sub');if(sub)vSetReg(sub)}
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act^="reg_"]');if(!b)return;
+  const a=b.dataset.act;
+  if(a==='reg_poster'){if(regReadyLink())regPoster()}
+  else if(a==='reg_qr'){if(regReadyLink())qrDownload(regLink(false),'QR inscription '+(S.settings.name||''),'png')}
+  else if(a==='reg_copy'){const txt=b.dataset.what==='iframe'?regIframe():regLink(b.dataset.what==='kiosk');zCopy(txt,'Copié')}
+});
+/* ---------- Clients › Fiches : rappel et accès rapide ---------- */
+{const f0=vClients;vClients=function(m){
+  f0(m);
+  try{
+    const r=regCfg(),n=S.clients.filter(c=>c.src==='web'&&c.rg>Date.now()-7*864e5).length,adm=isAdmin(),sr=m.querySelector('.search');
+    let h='';
+    if(r.on)h=`<div class="banner ok"><span>Inscription en ligne ouverte : vos clients créent eux-mêmes leur fiche${n?' · <b>'+n+' nouvelle'+(n>1?'s':'')+' cette semaine</b>':''}.</span>${adm?'<button class="btn" data-act="goto" data-v="params" data-t="pinsc">Lien et QR code</button>':''}</div>`;
+    else if(adm)h='<div class="banner"><span>Gagnez du temps : laissez vos clients créer eux-mêmes leur fiche avec un QR code à l’accueil.</span><button class="btn primary" data-act="goto" data-v="params" data-t="pinsc">Activer</button></div>';
+    if(h&&sr)sr.insertAdjacentHTML('beforebegin',h);
+  }catch(e){}
+};SUBS.fiches=vClients}
+
 /* ---------- v137 : noms, ordre et rangement des menus (une seule source, appliquée après tous les ajouts) ---------- */
 (function menusV137(){
   const put=(arr,key,label)=>{const t=arr.find(x=>x[0]===key);if(t)t[1]=label};
@@ -14169,7 +14332,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   G('etab',null,['pgen','pmetier','ppark','ptv','pctl']);
   G('equipe',null,['pteam','pacc','pprof','pvis']);
   G('caisse',null,['pcat','ploy','pwal','pmail']);
-  G('resa','En ligne',['pweb','ppay']);
+  G('resa','En ligne',['pweb','ppay','pinsc']);
   G('conf',null,['pcf','pobl','prgpd','psante']);
   G('perso',null,['pstudio','phome']);
   /* tuiles de l’accueil : mêmes noms et même ordre que le menu de gauche */
