@@ -298,7 +298,7 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show'
 const mh=t=>`<div class="mh"><h2>${t}</h2><button class="ix" data-act="close" aria-label="Fermer">${ic('x')}</button></div>`;
 
 /* ---------- navigation ---------- */
-const NAV=[['accueil','Accueil','home','Accueil'],['caisse','Caisse','caisse','Caisse'],['resa','Planning clients','calendar','Résas'],['staff','Équipe','clock','Équipe'],['clients','Clients','users','Clients'],['controle','Contrôle','shield','Contrôle'],['gestion','Gestion','box','Gestion'],['params','Paramètres','gear','Réglages']];
+const NAV=[['accueil','Accueil','home','Accueil'],['caisse','Caisse','caisse','Caisse'],['resa','Réservations','calendar','Résas'],['staff','Mon équipe','clock','Mon équipe'],['clients','Clients','users','Clients'],['controle','Contrôle','shield','Contrôle'],['gestion','Gestion','box','Gestion'],['params','Paramètres','gear','Réglages']];
 const VIEWS={accueil:vHome,caisse:vCaisse,resa:vResa,staff:vStaff,clients:vClientsHub,controle:vControl,gestion:vGestion,params:vParams};
 const TABS={resa:[['apercu','Planning'],['resas','Réservations'],['events','Événements'],['bracelets','Bracelets']],staff:[['equipe','Planning'],['sjour','Jour'],['conges','Congés']],clients:[['fiches','Fiches'],['fidelite','Fidélité'],['mailing','Mailing']],gestion:[['produits','Produits'],['rapports','Rapports'],['caisse','Caisse']],params:[['pgen','Général'],['ppark','Park'],['pteam','Équipe'],['ploy','Fidélité'],['papp','Apparence']]};
 const tab={resa:'apercu',staff:'equipe',clients:'fiches',gestion:'produits',params:'pgen'};
@@ -704,9 +704,9 @@ function vHomeOld(m){
      <button class="btn" style="margin-top:12px" data-act="goto" data-v="gestion" data-t="rapports">Voir les rapports</button></div>
    <div class="card"><h3>Fréquentation</h3><div class="big num">${places} <span class="muted" style="font-size:18px">/ ${capT}</span></div>
      <div class="bar" style="margin:10px 0"><i style="width:${Math.round(places/capT*100)}%"></i></div><p class="muted">${nowM>=QSTART&&nowM<=1140?'Présents maintenant. ':''}Pic prévu à ${fm(peakQ[0])}, ${peakQ[1]} personnes</p>
-     <button class="btn" style="margin-top:12px" data-act="goto" data-v="resa">Planning clients</button></div>
+     <button class="btn" style="margin-top:12px" data-act="goto" data-v="resa">Réservations</button></div>
    <div class="card"><h3>Équipe en poste</h3>${duty.map(s=>{const c2=shiftOf(td,s.id);return `<div class="row"><span class="avatar">${initials(s.name)}</span><span class="grow"><b>${esc(s.name)}</b><span class="muted">${ROLE[s.role]}</span></span><span class="pill">${SHIFT[c2][1]}</span></div>`}).join('')||'<p class="muted">Personne n’est planifié aujourd’hui.</p>'}
-     <button class="btn" style="margin-top:12px" data-act="goto" data-v="staff" data-t="sjour">Équipe</button></div>
+     <button class="btn" style="margin-top:12px" data-act="goto" data-v="staff" data-t="sjour">Mon équipe</button></div>
    ${ctlOff()?'':`<div class="card"><h3>Contrôle quotidien <span class="pill ${c&&c.done?'ok':'warn'}">${c&&c.done?'Validé':'À faire'}</span></h3>
      <div class="bar" style="margin:6px 0 10px"><i style="width:${c&&c.done?100:Math.round(done/CHECK_IDS.length*100)}%"></i></div><p class="muted">${c&&c.done?'Signé par '+esc(staffOf(c.by).name)+' à '+hm(c.ts):done+' point'+(done>1?'s':'')+' sur '+CHECK_IDS.length+' contrôlés'}</p>
      <a class="btn" style="margin-top:12px" href="#controle">${c&&c.done||!canCtl()?'Voir le contrôle':'Faire le contrôle'}</a></div>`}
@@ -780,7 +780,7 @@ function vVisuelOld(m){
   CHECKS.map(g=>`<div class="card" style="margin-bottom:14px"><h3><span class="gic">${gIcon(g.g)}</span>${g.g}</h3>${g.items.map(([k,l,t])=>{const a=c.items[k];
     return `<div class="chk"><div class="q">${l}</div><div class="yn"><button class="ok ${a&&a.s==='ok'?'on':''}" data-act="chk" data-k="${k}" data-s="ok" ${done?'disabled':''}>Conforme</button>
     <button class="ko ${a&&a.s==='ko'?'on':''}" data-act="chk" data-k="${k}" data-s="ko" ${done?'disabled':''}>Anomalie</button></div>
-    ${t==='val'?`<div class="prs"><label class="prl"><span>Airbag 1 (hPa)</span><input id="press" inputmode="decimal" placeholder="Pression" value="${esc(c.press)}" ${done?'disabled':''} aria-label="Pression de l’airbag 1 en hPa"></label><label class="prl"><span>Airbag 2 (hPa)</span><input id="press2" inputmode="decimal" placeholder="Pression" value="${esc(c.press2||'')}" ${done?'disabled':''} aria-label="Pression de l’airbag 2 en hPa"></label></div>`:''}
+    ${t==='val'?`<div class="prs"><label class="prl"><span>Airbag tour de saut (hPa)</span><input id="press" inputmode="decimal" placeholder="Pression" value="${esc(c.press)}" ${done?'disabled':''} aria-label="Pression de l’airbag tour de saut en hPa"></label><label class="prl"><span>Airbag trampolines (hPa)</span><input id="press2" inputmode="decimal" placeholder="Pression" value="${esc(c.press2||'')}" ${done?'disabled':''} aria-label="Pression de l’airbag trampolines en hPa"></label></div>`:''}
     ${a&&a.s==='ko'?`<input data-note="${k}" placeholder="Décrivez l’anomalie" value="${esc(a.note)}" ${done?'disabled':''} aria-label="Anomalie">`:''}</div>`}).join('')}</div>`).join('')+
   (done?'':`<div class="card" style="margin-bottom:14px"><h3>Validation</h3><p class="muted" style="margin:-6px 0 10px">Contrôle du ${chkLong(CHKDAY||today())}</p><div class="field"><label for="chkby">Contrôle réalisé par</label><select id="chkby"><option value="">Choisir</option>${S.staff.map(s=>`<option value="${s.id}" ${c.by===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div>
     <button class="btn-pay" id="chkok" data-act="chkdone" ${ctrlReady(c)?'':'disabled'}>Valider le contrôle</button>
@@ -1051,7 +1051,7 @@ function vDayOld(m){
   const covBlocks=HOURS.map(h=>{const n=staffAt(ds,h).length,cls=n<MIN_STAFF?'bad':n===MIN_STAFF?'warn':'ok';
     return `<div class="blk park ${cls}" style="grid-column:${colAt(h)}/span 2"><b class="num">${n}</b><span>en poste</span></div>`}).join('');
   const alerts=[];
-  if(low.length)alerts.push(`<div class="banner"><span>Moins de ${MIN_STAFF} personnes en poste à ${low.map(h=>h+'h').join(', ')}. Ajustez l’équipe.</span><button class="btn" data-act="goto" data-v="staff" data-t="sjour">Équipe</button></div>`);
+  if(low.length)alerts.push(`<div class="banner"><span>Moins de ${MIN_STAFF} personnes en poste à ${low.map(h=>h+'h').join(', ')}. Ajustez l’équipe.</span><button class="btn" data-act="goto" data-v="staff" data-t="sjour">Mon équipe</button></div>`);
   if(full.length)alerts.push(`<div class="banner"><span>Créneaux complets : ${full.map(h=>h+'h').join(', ')}.</span></div>`);
   if(!alerts.length)alerts.push(`<div class="banner ok"><span>Journée équilibrée : équipe suffisante et places disponibles sur tous les créneaux.</span></div>`);
   m.innerHTML=`<div class="chips">${days.map((d,i)=>`<button class="chip ${d===ds?'on':''}" data-act="day" data-d="${d}">${i===0?'Aujourd’hui':dshort(d)}</button>`).join('')}</div>
@@ -1372,7 +1372,7 @@ document.addEventListener('submit',e=>{
 
 /* ---------- départs toutes les 15 minutes ---------- */
 let QSTART=600,QEND=1125;
-/* v92 : intervalle entre deux départs réglable (Paramètres › Park) : 15 min pour un trampoline park, 20 min pour un laser game,
+/* v92 : intervalle entre deux départs réglable (Paramètres › Sessions) : 15 min pour un trampoline park, 20 min pour un laser game,
    1 h ou plus pour un escape game… Les départs partent de l'heure d'ouverture, puis toutes les STEP minutes. */
 const STEPS=[10,15,20,30,45,60,90,120];
 let STEP=15;
@@ -1401,7 +1401,7 @@ const tlRow=(ds,lab,sub,inner,extra='')=>`<div class="tl-row"><div class="tl-lab
 const tlHead=ds=>`<div class="tl-row hd"><div class="tl-lab"></div><div class="tl-track hdt">${hdrCells()}${nowLine(ds)}</div></div>`;
 
 /* ---------- planning clients ---------- */
-function vResaOld(m){m.innerHTML=head('Planning clients')+'<div id="sub"></div>';vDay($('#sub'))}
+function vResaOld(m){m.innerHTML=head('Réservations')+'<div id="sub"></div>';vDay($('#sub'))}
 function vDayOld(m){
   if(slotDay<today())slotDay=today();
   const ds=slotDay,cap=S.settings.cap;
@@ -1437,7 +1437,7 @@ function slotDetail(m){
 }
 
 /* ---------- planning staff ---------- */
-function vStaff(m){tabbed(m,'Équipe')}
+function vStaff(m){tabbed(m,'Mon équipe')}
 function vStaffDay(m){
   if(slotDay<today())slotDay=today();
   const ds=slotDay,duty=onDuty(ds),low=HOURS.filter(h=>staffAt(ds,h).length<MIN_STAFF);
@@ -1545,7 +1545,7 @@ function slotOk(T){
   return leftFor(cart.slotDate,cart.slotM,T.dur)>=T.jumpers;
 }
 function braceletCard(){
-  if(brTxt())return `<div class="card" style="margin-bottom:14px"><h3>Repérage des sessions</h3><p class="muted" style="font-size:13px;margin:0">Pas de bracelet : chaque départ est désigné par son heure (« ${esc(brCfg().word)} de 14:20 ») et se termine à son heure de fin réelle. Réglage dans Paramètres › Park.</p></div>`;
+  if(brTxt())return `<div class="card" style="margin-bottom:14px"><h3>Repérage des sessions</h3><p class="muted" style="font-size:13px;margin:0">Pas de bracelet : chaque départ est désigné par son heure (« ${esc(brCfg().word)} de 14:20 ») et se termine à son heure de fin réelle. Réglage dans Paramètres › Sessions.</p></div>`;
   const o=S.settings.open||10,c=S.settings.close||19,hs=[];for(let h=o+1;h<=Math.min(c+1,24);h++)hs.push(h);
   return `<div class="card" style="margin-bottom:14px"><h3>Couleur des bracelets</h3><div class="brs">${hs.map(h=>{const x=brOf(h);return `<span class="brc">${swatch(x[1])}<b>${esc(x[0])}</b> jusqu’à ${h}h</span>`}).join('')}</div>
     <p class="muted" style="font-size:13px">La couleur dépend de l’heure de fin de la session. À l’heure indiquée, retirez des pistes les bracelets de la couleur correspondante.</p></div>`;
@@ -1681,7 +1681,7 @@ document.addEventListener('submit',e=>{
 });
 
 /* ---------- planning clients : aperçu simplifié et sous-menus ---------- */
-function vResa(m){tabbed(m,'Planning clients')}
+function vResa(m){tabbed(m,'Réservations')}
 function vDay(m){
   if(slotDay<today())slotDay=today();
   const ds=slotDay,cap=S.settings.cap,isT=ds===today(),nm=nowMin(),nowQ=isT?qFloor(nm):null;
@@ -1816,7 +1816,7 @@ function vHomeBase(m){
   const duty=onDuty(td),c=checkToday(),pend=S.leaves.filter(l=>l.status==='pending'),done=c?CHECK_IDS.filter(k=>c.items[k]).length:0;
   const start=Math.max(QSTART,Math.min(QEND,qCeil(nm))),deps=QS.filter(q=>q>=start).slice(0,4);
   m.innerHTML=`<div class="top-actions" style="margin-bottom:10px;justify-content:flex-end">${rolePill()}</div><div class="hero"><div><p class="eyebrow">${dlongC(td)}</p><h2>${greet()}</h2>${welcomeOn()?`<p class="wel">${esc(S.settings.welcome)}</p>`:''}<p>${esc(S.settings.name)} · ${openNow?here+' personnes présentes sur '+cap:'fermé pour le moment'} · <span data-po="hero">${poHero(poNow(true))}</span></p></div>
-    <div class="hero-actions"><a class="btn ghost" href="#resa">Planning clients</a></div></div>${homeTiles()}${ctrlBanner()}
+    <div class="hero-actions"><a class="btn ghost" href="#resa">Réservations</a></div></div>${homeTiles()}${ctrlBanner()}
    <div class="kpis"><div class="kpi"><div class="l">Ventes du jour</div><div class="v num">${eur(ca)}</div></div><div class="kpi"><div class="l">Présents</div><div class="v num">${here}<small> / ${cap}</small></div></div>
      <div class="kpi"><div class="l">Réservations</div><div class="v num">${resaN}</div></div><div class="kpi"><div class="l">Équipe en poste</div><div class="v num" data-po="kpi">${poKpi(poNow(true))}</div></div></div>
    <div class="home"><div class="card"><h3>${tv('departs')}</h3>${deps.map(q=>{const l=leftFor(td,q,60);return `<div class="row"><span class="rt-time num"><b>${fm(q)}</b></span><span class="grow muted">${l<=0?'Complet':l+' places'}</span><button class="btn" data-act="sellslot" data-m="${q}" ${l<=0?'disabled':''}>Vendre</button></div>`}).join('')||'<p class="muted">'+tv('plus_de_depart')+'</p>'}</div>
@@ -2186,7 +2186,7 @@ function vVisuel(m){
   CHECKS.map(g=>`<div class="card" style="margin-bottom:14px"><h3><span class="gic">${gIcon(g.g)}</span>${g.g}</h3>${g.items.map(([k,l,t])=>{const a=c.items[k];
     return `<div class="chk"><div class="q">${l}</div><div class="yn"><button class="ok ${a&&a.s==='ok'?'on':''}" data-act="chk" data-k="${k}" data-s="ok" ${done?'disabled':''}>Conforme</button>
     <button class="ko ${a&&a.s==='ko'?'on':''}" data-act="chk" data-k="${k}" data-s="ko" ${done?'disabled':''}>Anomalie</button></div>
-    ${t==='val'?`<div class="prs"><label class="prl"><span>Airbag 1 (hPa)</span><input id="press" inputmode="decimal" placeholder="Pression" value="${esc(c.press)}" ${done?'disabled':''} aria-label="Pression de l’airbag 1 en hPa"></label><label class="prl"><span>Airbag 2 (hPa)</span><input id="press2" inputmode="decimal" placeholder="Pression" value="${esc(c.press2||'')}" ${done?'disabled':''} aria-label="Pression de l’airbag 2 en hPa"></label></div>`:''}
+    ${t==='val'?`<div class="prs"><label class="prl"><span>Airbag tour de saut (hPa)</span><input id="press" inputmode="decimal" placeholder="Pression" value="${esc(c.press)}" ${done?'disabled':''} aria-label="Pression de l’airbag tour de saut en hPa"></label><label class="prl"><span>Airbag trampolines (hPa)</span><input id="press2" inputmode="decimal" placeholder="Pression" value="${esc(c.press2||'')}" ${done?'disabled':''} aria-label="Pression de l’airbag trampolines en hPa"></label></div>`:''}
     ${a&&a.s==='ko'?`<input data-note="${k}" placeholder="Décrivez l’anomalie" value="${esc(a.note)}" ${done?'disabled':''} aria-label="Anomalie">`:''}</div>`}).join('')}</div>`).join('')+
   (done&&c.note&&String(c.note).trim()?`<div class="card chknote-done" style="margin-bottom:14px"><h3>Note</h3><p style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(c.note)}</p></div>`:'')+
   (done?'':`<div class="card" style="margin-bottom:14px"><h3>Validation</h3><p class="muted" style="margin:-6px 0 10px">Contrôle du ${chkLong(CHKDAY||today())}</p><div class="field"><label for="chkby">Contrôle réalisé par</label><select id="chkby"><option value="">Choisir</option>${S.staff.map(s=>`<option value="${s.id}" ${c.by===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div>
@@ -2208,7 +2208,7 @@ function vMensuel(m){
    <div class="g2">${fl('Date du contrôle',`<input type="date" data-f="mon.date" value="${r.date}">`)}${fl('Contrôle réalisé par',staffSel('mon.by',r.by))}</div></div>
   <div class="card" style="margin-bottom:14px"><h3>Points de contrôle</h3><p class="muted" style="font-size:13px;margin:0 0 6px">C = conforme · NC = non conforme · SO = sans objet</p>
    ${MPTS.map((l,i)=>`<div class="mrow"><span class="mq"><b class="num">${i+1}</b> ${l}</span><span class="cs">${['C','NC','SO'].map(v=>`<button type="button" class="${v} ${r.items[i]===v?'on':''}" data-act="m_c" data-i="${i}" data-v="${v}">${v}</button>`).join('')}</span></div>`).join('')}
-   ${hasPress()?`<div class="g2" style="margin-top:12px">${fl('Pression gonflable 1 (hPa)',`<input inputmode="decimal" data-f="mon.p1" value="${esc(r.p1)}">`)}${fl('Pression gonflable 2 (hPa)',`<input inputmode="decimal" data-f="mon.p2" value="${esc(r.p2)}">`)}</div>`:''}</div>
+   ${hasPress()?`<div class="g2" style="margin-top:12px">${fl('Pression airbag tour de saut (hPa)',`<input inputmode="decimal" data-f="mon.p1" value="${esc(r.p1)}">`)}${fl('Pression airbag trampolines (hPa)',`<input inputmode="decimal" data-f="mon.p2" value="${esc(r.p2)}">`)}</div>`:''}</div>
   <div class="card" style="margin-bottom:14px"><h3>Observations et suites</h3>
    ${fl('Observations',`<textarea data-f="mon.obs" rows="3">${esc(r.obs)}</textarea>`)}
    ${fl('Action corrective mise en œuvre',`<textarea data-f="mon.fix" rows="2">${esc(r.fix)}</textarea>`)}
@@ -2295,7 +2295,7 @@ async function aiAction(k){
     if(k==='mon'){const r=monRec();aiShow('Analyse en cours…');
       const rows=MPTS.map((l,i)=>`${l} : ${r.items[i]||'non renseigné'}`).join('\n');
       const prev=Object.entries(S.monthly).filter(([kk])=>kk<ctl.mon).sort().slice(-3).map(([kk,x])=>kk+' NC: '+(MPTS.filter((_,i)=>x.items[i]==='NC').join('; ')||'aucun')).join('\n');
-      await aiRun(AIRULES+'\nAnalyse ce contrôle mensuel : 1) résumé en une phrase, 2) points NC et priorité (urgent / à planifier), 3) récurrences avec les mois précédents, 4) l’ouverture au public est-elle raisonnable ? Maximum 120 mots.\n\n'+rows+'\nPressions : '+r.p1+' / '+r.p2+' hPa\nObservations : '+r.obs+'\nMois précédents :\n'+(prev||'aucun'),{onText:({text})=>aiShow(text)})}
+      await aiRun(AIRULES+'\nAnalyse ce contrôle mensuel : 1) résumé en une phrase, 2) points NC et priorité (urgent / à planifier), 3) récurrences avec les mois précédents, 4) l’ouverture au public est-elle raisonnable ? Maximum 120 mots.\n\n'+rows+'\nPression airbag tour de saut : '+r.p1+' hPa / airbag trampolines : '+r.p2+' hPa\nObservations : '+r.obs+'\nMois précédents :\n'+(prev||'aucun'),{onText:({text})=>aiShow(text)})}
     else if(k==='incs'){aiShow('Analyse en cours…');
       await aiRun(AIRULES+'\nVoici les incidents. Repère les tendances (zones, types, horaires, publics), les risques et propose 3 actions de prévention. Maximum 130 mots.\n\n'+S.incidents.map(x=>`${x.date} ${x.time} | ${x.who} | ${x.types.join('/')} | douleur ${x.pain==null?'?':x.pain} | ${x.desc}`).join('\n'),{onText:({text})=>aiShow(text)})}
     else if(k==='incdraft'){const n=($('#incnotes')||{}).value||'';if(n.trim().length<8){toast('Saisissez quelques notes');return}
@@ -2492,7 +2492,7 @@ function pdfFor(k,id){
     const its=CHECKS.flatMap(g=>g.items.map(i=>c.items[i[0]])),nOk=its.filter(a=>a&&a.s==='ok').length,nKo=its.filter(a=>a&&a.s==='ko').length,nNo=its.length-nOk-nKo;
     const badge=!c.done?['EN COURS','mute']:nKo?[nKo>1?nKo+' ANOMALIES':'1 ANOMALIE','bad']:['CONFORME','ok'];
     return['Contrôle visuel quotidien-'+day,pdfBuild('CONTRÔLE VISUEL QUOTIDIEN',pdfLong(day),'REGISTRE DES CONTRÔLES QUOTIDIENS',w=>{
-      w.meta([['Réalisé par',by||'-'],['Statut',c.done?'Validé à '+hm(c.ts):'En cours'],...(!hasPress()?[]:c.press2!==undefined?[['Pression airbag 1',c.press||'','hPa'],['Pression airbag 2',c.press2||'','hPa']]:[['Pression relevée',c.press||'','hPa']])]);
+      w.meta([['Réalisé par',by||'-'],['Statut',c.done?'Validé à '+hm(c.ts):'En cours'],...(!hasPress()?[]:c.press2!==undefined?[['Pression airbag tour de saut',c.press||'','hPa'],['Pression airbag trampolines',c.press2||'','hPa']]:[['Pression relevée',c.press||'','hPa']])]);
       w.sum([[nOk,nOk>1?'conformes':'conforme','ok'],[nKo,nKo>1?'non conformes':'non conforme',nKo?'bad':'mute'],[nNo,nNo>1?'non renseignés':'non renseigné','mute']]);
       CHECKS.forEach(g=>{w.sec(g.g,pdfN(g.items.length,'point'));g.items.forEach(([kk,l])=>{const a=c.items[kk];w.chk(l,a?(a.s==='ok'?'C':'NC'):'-',a&&a.s==='ko'?a.note:'')})});
       if(c.note&&String(c.note).trim()){w.sec('Note du contrôleur');w.box('',String(c.note).trim())}
@@ -2501,7 +2501,7 @@ function pdfFor(k,id){
     const nC=MPTS.filter((_,i)=>v(i)==='C').length,nNC=MPTS.filter((_,i)=>v(i)==='NC').length,nSO=MPTS.filter((_,i)=>v(i)==='SO').length,nNo=MPTS.length-nC-nNC-nSO;
     const badge=nNC?[nNC>1?nNC+' NON CONFORMES':'1 NON CONFORME','bad']:r.signed||nC?['CONFORME','ok']:['EN COURS','mute'];
     return['Controle mensuel-'+ctl.mon,pdfBuild('CONTRÔLE MENSUEL DES ÉQUIPEMENTS',ml.charAt(0).toUpperCase()+ml.slice(1)+'  ·  contrôle du '+dfr(r.date),'REGISTRE DES CONTRÔLES MENSUELS',w=>{
-      w.meta([['Date du contrôle',dfr(r.date)],['Contrôle réalisé par',sname(r.by)],...(hasPress()?[['Pression gonflable 1',r.p1||'','hPa'],['Pression gonflable 2',r.p2||'','hPa']]:[])]);
+      w.meta([['Date du contrôle',dfr(r.date)],['Contrôle réalisé par',sname(r.by)],...(hasPress()?[['Pression airbag tour de saut',r.p1||'','hPa'],['Pression airbag trampolines',r.p2||'','hPa']]:[])]);
       w.sum([[nC,nC>1?'conformes':'conforme','ok'],[nNC,nNC>1?'non conformes':'non conforme',nNC?'bad':'mute'],[nSO,'sans objet','mute'],...(nNo?[[nNo,nNo>1?'non renseignés':'non renseigné','mute']]:[])]);
       w.sec('Points de contrôle',MPTS.length+' points');
       MPTS.forEach((l,i)=>w.chk((i+1)+'. '+l,r.items[i]||'-'));
@@ -2583,7 +2583,7 @@ function fileToData(file,max,cb){
   fr.readAsDataURL(file);
 }
 const logoHtml=(cls='')=>{const l=S.settings.logo;return l?`<img class="brandlogo ${cls}" src="${l}" alt="${esc(S.settings.name)}">`:''};
-const OPM=[['resa','Planning clients'],['staff','Équipe'],['clients','Clients'],['controle','Contrôle'],['gestion','Gestion']];
+const OPM=[['resa','Réservations'],['staff','Mon équipe'],['clients','Clients'],['controle','Contrôle'],['gestion','Gestion']];
 /* vue (menu) réservée à une option non activée : clé « nav:<vue> » dans plans.json, ou toutes ses pages verrouillées */
 function gateNavOff(id){
   if(id==='accueil'||id==='params'||!PLAN||!PLAN.enforce)return false;
@@ -2658,7 +2658,7 @@ document.addEventListener('click',e=>{
 /* ---------- profils opérateurs ---------- */
 const PKEY='lago-prof';
 let PROF='';try{PROF=localStorage.getItem(PKEY)||''}catch(e){}
-const PMODS=[['caisse','Caisse',[['devis','Devis']]],['resa','Planning clients',[['apercu','Planning'],['resas','Réservations'],['events','Événements'],['bracelets','Bracelets'],['horaires','Ouverture']]],['staff','Équipe (consultation)',[['all','Voir le planning de toute l’équipe (sinon : le sien seulement)']]],['clients','Clients'],
+const PMODS=[['caisse','Caisse',[['devis','Devis']]],['resa','Réservations',[['apercu','Planning'],['resas','Liste des réservations'],['events','Événements'],['bracelets','Bracelets'],['horaires','Ouverture']]],['staff','Mon équipe (consultation)',[['all','Voir le planning de toute l’équipe (sinon : le sien seulement)']]],['clients','Clients'],
   ['controle','Contrôle',[['visuel','Contrôle quotidien'],['mensuel','Contrôle mensuel'],['maint','Maintenance'],['incident','Rapport d’incident']]],
   ['gestion','Gestion',[['produits','Produits'],['rapports','Rapports et chiffre d’affaires'],['caisse','Tiroir-caisse'],['inventaire','Inventaire'],['edit','Modifier produits et prix']]],['stats','Statistiques']];
 function defaultProfiles(){const h=(S.settings&&S.settings.opHide)||{},p={};
@@ -2680,7 +2680,7 @@ function whoModal(){
 }
 function pinAsk(id){
   const nm=id==='admin'?'Administrateur':(S.profiles.find(p=>p.id===id)||{}).name;
-  showModal(`${mh(esc(nm))}<form id="ppinform" data-id="${id}"><div class="field"><label for="ppin">Code</label><input id="ppin" type="password" inputmode="numeric" autocomplete="off" autofocus></div><p id="ppinerr" style="color:var(--bad);min-height:22px;font-weight:600"></p><button class="btn primary" type="submit" style="width:100%">Valider</button>${id==='admin'?'<p class="muted" style="margin-top:10px;font-size:13px">Code de démonstration : 1234. Modifiable dans Paramètres › Équipe.</p>':''}</form>`);
+  showModal(`${mh(esc(nm))}<form id="ppinform" data-id="${id}"><div class="field"><label for="ppin">Code</label><input id="ppin" type="password" inputmode="numeric" autocomplete="off" autofocus></div><p id="ppinerr" style="color:var(--bad);min-height:22px;font-weight:600"></p><button class="btn primary" type="submit" style="width:100%">Valider</button>${id==='admin'?'<p class="muted" style="margin-top:10px;font-size:13px">Code de démonstration : 1234. Modifiable dans Paramètres › Mon équipe.</p>':''}</form>`);
   setTimeout(()=>{const i=$('#ppin');if(i)i.focus()},50);
 }
 function applyWho(id){
@@ -3613,7 +3613,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="chkdo
 /* ---- migration ---- */
 function migrateQ(){
   (S.profiles||[]).forEach(p=>{const P=p.perms;PMODS.forEach(([k,l,subs])=>{(subs||[]).forEach(([t])=>{const key=k+':'+t;if(P[key]===undefined)P[key]=key==='caisse:devis'?!!P['resa:devis']:key==='gestion:edit'?false:key==='staff:all'?true:!!P[k]})});if(P.stats===undefined)P.stats=false});
-  {const o=S.settings.offT;if(o&&o['resa:devis']!==undefined){if(o['caisse:cx_devis']===undefined)o['caisse:cx_devis']=o['resa:devis'];delete o['resa:devis']}} /* Devis a changé de rubrique (Planning clients → Caisse) : on garde le choix de l'utilisateur */
+  {const o=S.settings.offT;if(o&&o['resa:devis']!==undefined){if(o['caisse:cx_devis']===undefined)o['caisse:cx_devis']=o['resa:devis'];delete o['resa:devis']}} /* Devis a changé de rubrique (Réservations → Caisse) : on garde le choix de l'utilisateur */
   if(!S.stock){S.stock={};S.products.forEach(p=>{if(p.cat==='bar')S.stock[p.id]={q:30+Math.round(Math.abs(Math.sin(p.id.length*7+p.price))*40),min:10};else if(['b1','b2','b3'].includes(p.id))S.stock[p.id]={q:25,min:8}});S.stock.s5&&(S.stock.s5.q=6);save()}
 }
 SIC['caisse:cx_devis']='ticket';SIC['gestion:inventaire']='box';
@@ -4149,7 +4149,7 @@ TABS.resa=[['apercu','Planning'],['resas','Réservations'],['qweekle','Qweekle']
 SUBS.qweekle=vQwRes;
 PMODS.find(x=>x[0]==='resa')[2].push(['qweekle','Réservations Qweekle']);
 /* l'ancien écran du Paramètres renvoie vers le nouvel endroit */
-function vQweekle(m){m.innerHTML=`<div class="card"><h3>Planning Qweekle</h3><p class="muted">L’import et la consultation des réservations Qweekle se font maintenant dans <b>Planning clients › Qweekle</b>.</p><button class="btn primary" data-act="qwgoto" style="margin-top:10px">Ouvrir</button></div>`}
+function vQweekle(m){m.innerHTML=`<div class="card"><h3>Planning Qweekle</h3><p class="muted">L’import et la consultation des réservations Qweekle se font maintenant dans <b>Réservations › Qweekle</b>.</p><button class="btn primary" data-act="qwgoto" style="margin-top:10px">Ouvrir</button></div>`}
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='qwf2'&&t.files[0]&&isAdmin()){const f=t.files[0];t.value='';qwFromFile(f)}
@@ -4586,7 +4586,7 @@ function psNewModal(){
    <button class="btn primary" type="submit" style="width:100%">Créer le carnet</button></form>`);
 }
 
-/* --- Planning clients › Entrées (check-in QR) --- */
+/* --- Réservations › Entrées (check-in QR) --- */
 const entries=()=>S.entries||(S.entries=[]);
 const entered=s=>entries().filter(e=>e.ref===s.no).reduce((a,e)=>a+e.n,0);
 function wvStatus(cl){
@@ -4760,7 +4760,7 @@ function sheetItem(kind,rec,key){
     const ko=Object.entries(rec.items||{}).filter(([k,v])=>v&&v.s==='ko'),nc=ko.length;
     return{id:'visuel-'+key,type:'Contrôle quotidien',date:key,time:rec.ts?hm(rec.ts):'',author:rec.by||'',
       summary:nc?nc+' point'+(nc>1?'s':'')+' non conforme'+(nc>1?'s':''):'Tout conforme',
-      details:(()=>{const d0=(ko.length?ko.map(([k,v])=>ckLabel(k)+' : '+(v.note||'')).join(' | ')+' | ':'')+(rec.press||rec.press2?(rec.press2!==undefined?'Pression airbag 1 : '+(rec.press||'-')+' hPa | Pression airbag 2 : '+(rec.press2||'-')+' hPa':'Pression airbags : '+rec.press):''),nt=String(rec.note||'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').trim();return nt?d0+(d0&&!/\| $/.test(d0)?' | ':'')+'Note : '+nt:d0})(),status:rec.done?'Validé':'En cours'};
+      details:(()=>{const d0=(ko.length?ko.map(([k,v])=>ckLabel(k)+' : '+(v.note||'')).join(' | ')+' | ':'')+(rec.press||rec.press2?(rec.press2!==undefined?'Pression airbag tour de saut : '+(rec.press||'-')+' hPa | Pression airbag trampolines : '+(rec.press2||'-')+' hPa':'Pression airbags : '+rec.press):''),nt=String(rec.note||'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').trim();return nt?d0+(d0&&!/\| $/.test(d0)?' | ':'')+'Note : '+nt:d0})(),status:rec.done?'Validé':'En cours'};
   }
   if(kind==='mensuel'){
     const nc=MPTS.map((p,i)=>rec.items&&rec.items[i]==='NC'?p:null).filter(Boolean);
@@ -5331,7 +5331,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v136';
+const LAGO_V='v137';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -6201,9 +6201,9 @@ function swCreate(f){
   const w={id:uid(),ts:Date.now(),kind:f.kind,a:f.a,b:f.b||'',dA:f.dA,sA:swSort(f.sA),dB:f.kind==='swap'?f.dB:'',sB:f.kind==='swap'?swSort(f.sB):[],st:'peer',note:(f.note||'').slice(0,300),by:ME?ME.id:'',log:[{ts:Date.now(),t:'Demande créée'}]};
   const c=swCheck(w);if(c.hard.length)return {err:c.hard[0]};
   swList().push(w);
-  if(w.kind==='swap')swNotify(w.b,swFn(w.a)+' vous propose un échange : son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+') contre votre shift du '+fShort(w.dB)+' ('+swLab(w.sB,w.dB,w.b)+'), '+swHA(w)+' h chacun. Répondez dans Équipe › Échanges.',w);
-  else if(w.b)swNotify(w.b,swFn(w.a)+' vous demande de reprendre son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+', '+swHA(w)+' h). Répondez dans Équipe › Échanges.',w);
-  else swTakers(w.a,w.dA,w.sA,w.id).forEach(x=>swNotify(x.b,swFn(w.a)+' cherche quelqu’un pour reprendre son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+', '+swHA(w)+' h). Équipe › Échanges.',w));
+  if(w.kind==='swap')swNotify(w.b,swFn(w.a)+' vous propose un échange : son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+') contre votre shift du '+fShort(w.dB)+' ('+swLab(w.sB,w.dB,w.b)+'), '+swHA(w)+' h chacun. Répondez dans Mon équipe › Échanges.',w);
+  else if(w.b)swNotify(w.b,swFn(w.a)+' vous demande de reprendre son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+', '+swHA(w)+' h). Répondez dans Mon équipe › Échanges.',w);
+  else swTakers(w.a,w.dA,w.sA,w.id).forEach(x=>swNotify(x.b,swFn(w.a)+' cherche quelqu’un pour reprendre son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+', '+swHA(w)+' h). Mon équipe › Échanges.',w));
   save();return {w};
 }
 function swAccept(id,by){
@@ -6892,7 +6892,7 @@ document.addEventListener('click',async e=>{
 })();
 let docF='all',docN=40;
 const docDay=(d,short)=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',short?{weekday:'short',day:'numeric',month:'short',year:'numeric'}:{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-const docPr=c=>c.press2!==undefined?[c.press,c.press2].map((x,i)=>'airbag '+(i+1)+' : '+(x||'-')).join(' · ')+' hPa':(c.press?'pression '+c.press+' hPa':'');
+const docPr=c=>c.press2!==undefined?[c.press,c.press2].map((x,i)=>'airbag '+['tour de saut','trampolines'][i]+' : '+(x||'-')).join(' · ')+' hPa':(c.press?'pression '+c.press+' hPa':'');
 function docList(){
   const L=[];
   Object.entries(S.checks||{}).forEach(([k,c])=>{
@@ -7574,7 +7574,7 @@ function cpInit(){
   if(ch)save();
 }
 const cpLabel=()=>cpOn()?'<b>+'+cpFmt(cpRate())+'</b> jour'+(cpRate()>1?'s':'')+' par mois et par personne':'<b>'+CP_TOTAL+'</b> jours par personne';
-/* carte des réglages (Paramètres › Équipe) */
+/* carte des réglages (Paramètres › Mon équipe) */
 function cpCard(){
   const st=S.settings,on=cpOn();
   const head=`<label class="check" style="margin:2px 0 12px"><input type="checkbox" data-set="cpAuto" data-ty="chk" ${on?'checked':''}>Ajouter automatiquement des jours chaque mois</label>`;
@@ -8331,7 +8331,7 @@ function cfLegalModal(){
     '<h4>Données personnelles</h4><p>Les données des clients (nom, téléphone, e-mail, historique d’achats) sont saisies par l’établissement, responsable du traitement. Elles servent à gérer les réservations, la fidélité et les obligations comptables et fiscales. Les données de caisse sont conservées 6 ans. Pour exercer vos droits d’accès, de rectification ou d’effacement, contactez '+(l.mail?esc(l.mail):'l’établissement')+'.</p></div><button class="btn primary" data-act="close">Fermer</button>');
 }
 
-/* --- réglages : Paramètres › Conformité --- */
+/* --- réglages : Paramètres › Conformité caisse --- */
 function vSetCFBase(m){
   if(!isAdmin()){m.innerHTML='<div class="card"><p class="muted">Réservé à l’administrateur.</p></div>';return}
   cfEns();
@@ -8483,7 +8483,7 @@ function plRuleCut(p,d,id){
 function plRuleNote(p,d,id){
   const c=p.cut&&p.cut[d]&&p.cut[d][id];
   if(c!==undefined||!plRuleCut(p,d,id))return '';
-  return `<div class="plrule">Fin habituelle : ${plF(plRule(id,d))} (réglage dans Paramètres › Équipe)</div>`;
+  return `<div class="plrule">Fin habituelle : ${plF(plRule(id,d))} (réglage dans Paramètres › Mon équipe)</div>`;
 }
 const stEndTxt=s=>{const e=s.end||{};return Object.keys(e).filter(d=>+e[d]>0).sort((a,b)=>a-b).map(d=>DAYN[d].slice(0,3).toLowerCase()+'. '+plF(+e[d])).join(' · ')};
 function stEndBtn(s){
@@ -8514,7 +8514,7 @@ document.addEventListener('submit',e=>{
   if(view==='params'&&$('#sub')&&typeof vSetTeam==='function')vSetTeam($('#sub'));
   toast('Horaires habituels enregistrés');
 });
-/* Johan finit à 17 h le dimanche : posé une seule fois, modifiable ensuite dans Paramètres › Équipe */
+/* Johan finit à 17 h le dimanche : posé une seule fois, modifiable ensuite dans Paramètres › Mon équipe */
 function plEndInit(){
   try{
     if(!S||!S.settings||S.settings.plEndInit||!Array.isArray(S.staff))return;
@@ -8602,7 +8602,7 @@ function v61Init(){
   }catch(e){}
 }
 
-/* -- 4. Mise en norme de la caisse : assistant pas à pas en tête de Paramètres › Conformité ----- */
+/* -- 4. Mise en norme de la caisse : assistant pas à pas en tête de Paramètres › Conformité caisse ----- */
 /* Chaque étape se coche toute seule d'après les données réelles ; un bouton mène à l'action. */
 function cfwSteps(){
   cfEns();
@@ -9542,7 +9542,7 @@ function render(){
   catch(e){
     noteErr('affichage',e&&e.message,String(e&&e.stack||'').split('\n')[1]||'');
     const m=document.getElementById('main');
-    if(m)m.innerHTML='<div class="card" style="margin:16px"><h3>Cet écran n’a pas pu s’afficher</h3><p class="muted">Vos données ne sont pas touchées. Revenez à l’accueil ou rechargez l’appli. Si cela se répète, l’incident est enregistré dans Paramètres › Santé.</p><div class="acts"><a class="btn primary" href="#accueil">Accueil</a><button type="button" class="btn" data-act="sf_reload">Recharger</button></div></div>';
+    if(m)m.innerHTML='<div class="card" style="margin:16px"><h3>Cet écran n’a pas pu s’afficher</h3><p class="muted">Vos données ne sont pas touchées. Revenez à l’accueil ou rechargez l’appli. Si cela se répète, l’incident est enregistré dans Paramètres › Santé du système.</p><div class="acts"><a class="btn primary" href="#accueil">Accueil</a><button type="button" class="btn" data-act="sf_reload">Recharger</button></div></div>';
   }
 }
 /* stockage durable : évite que le navigateur efface les données de l'appareil */
@@ -9594,12 +9594,12 @@ function hStorage(){
       +(months!==null&&months<24?` Au rythme actuel : environ ${months<1?'moins d’un mois':Math.round(months)+' mois'} avant saturation.`:'')
       +(bad?' L’écriture normale a échoué : une copie de secours est utilisée, rouvrez l’appli pour que tout rentre dans l’ordre.':'')
       +(MS.persist===false?' Le navigateur peut effacer ces données s’il manque de place : installez l’appli sur l’écran d’accueil et exportez régulièrement l’archive des tickets.':'')
-      +(pc>=60?' Exportez l’archive des tickets (Paramètres › Conformité).':'')};
+      +(pc>=60?' Exportez l’archive des tickets (Paramètres › Conformité caisse).':'')};
   }
   const used=lsChars(),pc=Math.round(used/LS_QUOTA*100);
   const room=Math.max(0,LS_QUOTA*0.9-used),months=perDay>0&&bytes>0?room/(perDay*bytes*30):null;
   const lv=pc>=85?'bad':pc>=60?'warn':'ok';
-  return{id:'stock',lv,t:'Mémoire de l’appareil',d:`${(used/1e6).toFixed(1)} Mo utilisés sur environ 5 Mo (${pc} %), ${real.length} ticket(s). Mode de secours : ce navigateur n’a pas ouvert la base de l’appareil.`+(months!==null?` Au rythme actuel : environ ${months>=24?'plus de 2 ans':months<1?'moins d’un mois':Math.round(months)+' mois'} avant saturation.`:'')+(lv!=='ok'?' Exportez l’archive des tickets (Paramètres › Conformité) et ouvrez Lago dans un navigateur récent (Chrome, Edge, Safari, Firefox).':'')}
+  return{id:'stock',lv,t:'Mémoire de l’appareil',d:`${(used/1e6).toFixed(1)} Mo utilisés sur environ 5 Mo (${pc} %), ${real.length} ticket(s). Mode de secours : ce navigateur n’a pas ouvert la base de l’appareil.`+(months!==null?` Au rythme actuel : environ ${months>=24?'plus de 2 ans':months<1?'moins d’un mois':Math.round(months)+' mois'} avant saturation.`:'')+(lv!=='ok'?' Exportez l’archive des tickets (Paramètres › Conformité caisse) et ouvrez Lago dans un navigateur récent (Chrome, Edge, Safari, Firefox).':'')}
 }
 function hSync(){
   if(!cloudOn())return{id:'sync',lv:'warn',t:'Équipe',d:'Cet appareil n’est pas relié à l’équipe : ses données ne sont pas partagées.'};
@@ -9641,7 +9641,7 @@ function hData(){
 function hLegal(){
   const lg=S.settings.legal||{},miss=[];
   if(!lg.raison)miss.push('nom de l’exploitant');if(!lg.siret)miss.push('SIRET');if(!(lg.franchise||lg.tva))miss.push('régime de TVA');
-  return{id:'legal',lv:miss.length?'warn':'ok',t:'Mentions légales des tickets',d:miss.length?'À compléter dans Paramètres › Conformité : '+miss.join(', ')+'.':'Exploitant, SIRET et TVA renseignés : ils s’impriment sur chaque ticket.'}
+  return{id:'legal',lv:miss.length?'warn':'ok',t:'Mentions légales des tickets',d:miss.length?'À compléter dans Paramètres › Conformité caisse : '+miss.join(', ')+'.':'Exploitant, SIRET et TVA renseignés : ils s’impriment sur chaque ticket.'}
 }
 function hErrors(){
   const l=errLog().filter(x=>x.t>Date.now()-864e5);
@@ -9667,7 +9667,7 @@ async function hClock(){
 }
 function hIntegrity(){
   const lv0=S.cf&&S.cf.lastVerify;if(typeof cfVerify!=='function')return null;
-  if(!lv0)return{id:'chain',lv:'warn',t:'Intégrité des tickets (chaîne scellée)',d:'Jamais vérifiée. Lancez « Vérifier l’intégrité » dans Paramètres › Conformité (une fois par mois).'};
+  if(!lv0)return{id:'chain',lv:'warn',t:'Intégrité des tickets (chaîne scellée)',d:'Jamais vérifiée. Lancez « Vérifier l’intégrité » dans Paramètres › Conformité caisse (une fois par mois).'};
   const age=Date.now()-lv0.ts;
   return{id:'chain',lv:!lv0.ok?'bad':age>32*864e5?'warn':'ok',t:'Intégrité des tickets (chaîne scellée)',d:(lv0.ok?'Aucune anomalie':'Anomalies détectées')+' à la dernière vérification, le '+new Date(lv0.ts).toLocaleDateString('fr-FR')+(age>32*864e5?'. À refaire une fois par mois':'')+'.'}
 }
@@ -9761,10 +9761,10 @@ const CN_PRE=[
  {k:'duerp',t:'Document unique d’évaluation des risques : mise à jour',m:12,s:'Code du travail R4121-2 (annuelle dès 11 salariés, recommandée avant)'},
  {k:'sst',t:'Secourisme : formation et recyclage de l’équipe',m:24,s:'Usage courant (INRS)'},
  {k:'registre',t:'Registre de sécurité : relecture et rapports de vérification classés',m:12,s:'Code de la construction R123-51'},
- {k:'a_zip',t:'Archive fiscale annuelle des tickets',m:12,auto:'zip',s:'Livre des procédures fiscales L102 B · Paramètres › Conformité'},
- {k:'a_chain',t:'Vérification de l’intégrité des tickets',m:1,auto:'chain',s:'Module de conformité de la caisse · Paramètres › Conformité'},
+ {k:'a_zip',t:'Archive fiscale annuelle des tickets',m:12,auto:'zip',s:'Livre des procédures fiscales L102 B · Paramètres › Conformité caisse'},
+ {k:'a_chain',t:'Vérification de l’intégrité des tickets',m:1,auto:'chain',s:'Module de conformité de la caisse · Paramètres › Conformité caisse'},
  {k:'a_rgpd',t:'Registre des traitements de données personnelles : révision',m:12,auto:'rgpd',s:'RGPD, article 30 · Paramètres › Données personnelles'},
- {k:'a_bk',t:'Copie de sauvegarde téléchargée hors de l’appareil',m:3,auto:'bk',s:'Bonne pratique · Paramètres › Santé'}
+ {k:'a_bk',t:'Copie de sauvegarde téléchargée hors de l’appareil',m:3,auto:'bk',s:'Bonne pratique · Paramètres › Santé du système'}
 ];
 /* actions à faire hors de Lago : cochées à la main */
 const CN_EXT=[
@@ -9822,11 +9822,11 @@ function cnChecks(){
   const add=(id,lv,t,d,go)=>out.push({id,lv,t,d,go});
   const miss=[];if(!lg.raison)miss.push('nom');if(!lg.siret)miss.push('SIRET');if(!(lg.franchise||lg.tva))miss.push('régime de TVA');if(!lg.adr)miss.push('adresse');if(!lg.mail)miss.push('e-mail de contact');
   add('id',miss.length?'warn':'ok','Identité de l’exploitant',miss.length?'À compléter : '+miss.join(', ')+'.':'Nom, SIRET, TVA, adresse et e-mail renseignés.','pcf');
-  add('att',c.att?'ok':'warn','Attestation de l’éditeur du logiciel de caisse',c.att?'PDF généré le '+cnTs(c.att)+'. Relisez-le, signez-le et conservez-le : c’est le justificatif en cas de contrôle (attestation individuelle de l’éditeur, de nouveau admise depuis le 21 février 2026).':'À générer, relire et signer (Paramètres › Conformité › Attestation de l’éditeur).','pcf');
+  add('att',c.att?'ok':'warn','Attestation de l’éditeur du logiciel de caisse',c.att?'PDF généré le '+cnTs(c.att)+'. Relisez-le, signez-le et conservez-le : c’est le justificatif en cas de contrôle (attestation individuelle de l’éditeur, de nouveau admise depuis le 21 février 2026).':'À générer, relire et signer (Paramètres › Conformité caisse › Attestation de l’éditeur).','pcf');
   const sealedY=new Set(S.sales.filter(s=>cfSealed(s)).map(s=>new Date(s.ts).getFullYear()));
   const lastY=S.cf&&S.cf.lastExport?+S.cf.lastExport.y:0,prevY=[...sealedY].filter(v=>v<y);
   const needZ=prevY.length&&lastY<Math.max(...prevY);
-  add('zip',needZ?'warn':'ok','Archive fiscale des années écoulées',needZ?'L’archive '+Math.max(...prevY)+' n’est pas encore faite (Paramètres › Conformité). À conserver 6 ans.':'À jour.','pcf');
+  add('zip',needZ?'warn':'ok','Archive fiscale des années écoulées',needZ?'L’archive '+Math.max(...prevY)+' n’est pas encore faite (Paramètres › Conformité caisse). À conserver 6 ans.':'À jour.','pcf');
   const lv0=S.cf&&S.cf.lastVerify;
   add('chain',!lv0?'warn':!lv0.ok?'bad':now-lv0.ts>32*CN_DAY?'warn':'ok','Intégrité des tickets',!lv0?'Jamais vérifiée.':(lv0.ok?'Aucune anomalie':'Anomalies détectées')+' le '+cnTs(lv0.ts)+'.','pcf');
   const bkAge=typeof BK!=='undefined'&&BK.last?now-BK.last:(typeof BK!=='undefined'&&!BK.ok?0:Infinity);
@@ -9853,7 +9853,7 @@ function cnChecks(){
 function hExtra(){
   const l=cnChecks(),ov=l.find(x=>x.id==='obl'),dm=l.find(x=>x.id==='dem'),vi=l.find(x=>x.id==='viol'),wl=l.find(x=>x.id==='webl');
   const out=[];
-  if(ov&&ov.lv!=='ok'&&!/sans date/.test(ov.d))out.push({id:'obl',lv:ov.lv,t:'Contrôles périodiques obligatoires',d:ov.d+' Voir Paramètres › Obligations.'});
+  if(ov&&ov.lv!=='ok'&&!/sans date/.test(ov.d))out.push({id:'obl',lv:ov.lv,t:'Contrôles périodiques obligatoires',d:ov.d+' Voir Paramètres › Obligations légales.'});
   if(dm&&dm.lv!=='ok')out.push({id:'dem',lv:dm.lv,t:'Demandes des personnes (RGPD)',d:dm.d});
   if(vi&&vi.lv!=='ok')out.push({id:'viol',lv:vi.lv,t:'Violations de données',d:vi.d});
   if(wl&&wl.lv!=='ok')out.push({id:'webl',lv:wl.lv,t:'Page de réservation : mentions légales',d:wl.d});
@@ -10008,7 +10008,7 @@ function vSetRgpd(m){
 }
 TABS.params.splice(Math.max(1,TABS.params.findIndex(x=>x[0]==='pcf')+1),0,['prgpd','Données personnelles']);SUBS.prgpd=vSetRgpd;
 
-/* ---------- Paramètres › Obligations ---------- */
+/* ---------- Paramètres › Obligations légales ---------- */
 function vSetObl(m){
   if(!isAdmin()){m.innerHTML='<div class="card"><p class="muted">Réservé à l’administrateur.</p></div>';return}
   const c=cnf(),ck=cnChecks(),its=cnItems(),pill=lv=>lv==='ok'?'ok':lv==='warn'?'warn':lv==='off'?'':'danger';
@@ -10815,7 +10815,7 @@ function tplModal(id){
     <label class="tpl-o"><input type="radio" name="tplm" value="replace" ${TPLUI.mode==='replace'?'checked':''}><span><b>Repartir du modèle</b>Remplace vos produits, catégories, horaires, menus affichés et textes par ceux du modèle${lost?` (${lost} produit${lost>1?'s':''} actuel${lost>1?'s':''} ne figure${lost>1?'nt':''} pas dans le modèle)`:''}. Vos ventes, clients, comptes et planning ne bougent pas.</span></label>
     <label class="tpl-o"><input type="radio" name="tplm" value="add" ${TPLUI.mode==='add'?'checked':''}><span><b>Ajouter les produits manquants</b>Ajoute les produits du modèle que vous n’avez pas encore. Vos réglages ne changent pas.</span></label>
    </div>
-   <p class="muted" style="font-size:13px;margin:8px 0 12px">Une copie de sécurité est enregistrée avant le changement (Paramètres › Santé).</p>
+   <p class="muted" style="font-size:13px;margin:8px 0 12px">Une copie de sécurité est enregistrée avant le changement (Paramètres › Santé du système).</p>
    <div class="acts"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="tpl_go">Appliquer le modèle</button></div>`);
 }
 document.addEventListener('click',async e=>{
@@ -10890,7 +10890,7 @@ document.addEventListener('click',e=>{
       const inp=$('#counted');const exp=+inp.dataset.exp;const cnt=inp.value.trim()?parseEur(inp.value):exp;
       cfDayClose(exp,cnt);vReports($('#sub'));toast('Journée clôturée');break}
     case 'reset':
-      if(cfLocked()){toast('Réinitialisation impossible : des tickets de caisse sont archivés. Exportez l’archive fiscale (Paramètres › Conformité).');break}
+      if(cfLocked()){toast('Réinitialisation impossible : des tickets de caisse sont archivés. Exportez l’archive fiscale (Paramètres › Conformité caisse).');break}
       if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Confirmer la réinitialisation';break}
       msClear();init();migrateTiles();cart=newCart();chrome();render();toast('Données de démonstration rechargées');break;
   }
@@ -11641,7 +11641,7 @@ function mlPersonLog(c){
 }
 /* ======== v75 : les plannings s’ouvrent sur le jour d’aujourd’hui et suivent le changement de jour ======== */
 let DAYSEEN=today(),DAYPEND=false;
-/* en entrant dans « Planning clients » ou « Planning staff » depuis une autre page : on repart d’aujourd’hui */
+/* en entrant dans « Réservations » ou « Planning staff » depuis une autre page : on repart d’aujourd’hui */
 function dayReset(v){
   if(v==='staff'||v==='resa'){plSel=null;plSelPlan=null;slotDay=today();weekOff=0}
 }
@@ -12305,7 +12305,7 @@ function vSetTv(m){
     ${rowsOf(tf)}
     ${k==='s'?`<div class="g2">${tvSel('warn','Mettre en avant la fin',t.warn,[2,3,5,10],'min avant')}${tvSel('win','Départs affichés',t.win,[15,30,45,60,90],'min à l’avance')}</div>
     <div class="g2">${tvSel('done','Sessions terminées affichées',t.done,[5,10,15,20],'min')}<div class="field"><label>&nbsp;</label><label class="wchk"><input type="checkbox" data-tvf="qty" ${t.qty?'checked':''}> ${qtyL}</label></div></div>`
-    :tvTplId()==='boutique'?'':`<label class="wchk"><input type="checkbox" data-tvf="qty" ${t.qty?'checked':''}> ${qtyL}</label>${(+S.settings.cap||0)>0?'':`<p class="muted" style="margin:6px 0 0">Indiquez votre capacité (Paramètres › Établissement › Park) pour afficher ${k==='r'?'les places':'les créneaux'} disponibles.</p>`}`}</div>
+    :tvTplId()==='boutique'?'':`<label class="wchk"><input type="checkbox" data-tvf="qty" ${t.qty?'checked':''}> ${qtyL}</label>${(+S.settings.cap||0)>0?'':`<p class="muted" style="margin:6px 0 0">Indiquez votre capacité (Paramètres › Établissement › Sessions) pour afficher ${k==='r'?'les places':'les créneaux'} disponibles.</p>`}`}</div>
    ${k==='s'?'':`<div class="card"><h3>${k==='r'?(tvTplId()==='boutique'?'Produits affichés':'Carte affichée'):'Prestations affichées'}</h3>
     <p class="muted" style="margin:0 0 8px">Les noms et les prix viennent de votre catalogue : modifiez-les dans le catalogue, la télé suit. Choisissez les rubriques à montrer :</p>
     ${G.length?`<div class="tvmg">${G.map(g=>`<label class="wchk"><input type="checkbox" data-tvmg="${esc(g.key)}" ${sel.has(g.key)?'checked':''}> ${esc(g.label)} <span class="muted">· ${g.ps.length}</span></label>`).join('')}</div>`:'<p class="muted">Aucun produit actif avec un prix dans le catalogue.</p>'}</div>`}
@@ -12409,7 +12409,7 @@ document.addEventListener('click',async e=>{
     toast('Nouveau code créé : associez vos écrans avec ce code');
   }
 });
-/* Planning clients › Bracelets : lien vers l'écran TV */
+/* Réservations › Bracelets : lien vers l'écran TV */
 {const f0=vBracelets;vBracelets=function(m){f0(m);if(!isAdmin())return;const t=tvCfg(),c=m.querySelector('.brlcard');
   const card=`<div class="card brlcard tvcard"><div><h3>Écran TV pour vos clients</h3><p class="muted">${t.on?'Activé : la télé de l’accueil affiche les bracelets en piste, les comptes à rebours et les fins de session.':'Affichez sur une télé de l’accueil les bracelets en piste avec leur compte à rebours, les prochains départs et les fins de session, avec carillon et annonce vocale.'}</p></div><button type="button" class="btn ${t.on?'':'primary'}" data-act="tv_goset">${t.on?'Réglages de l’écran TV':'Configurer l’écran TV'}</button></div>`;
   if(c)c.insertAdjacentHTML('afterend',card);else m.insertAdjacentHTML('afterbegin',card)};SUBS.bracelets=vBracelets}
@@ -12514,7 +12514,7 @@ function brPub(){const c=brCfg();return{br:Array.from({length:6},(_,k)=>{const x
   const soon=items.filter(x=>x.start>nm&&x.start<=nm+60).map(x=>({...x,b:bracelet(x.start,x.dur)}));
   return{ds,present,q,give,rows,nh:null,txt:true,next:nx?{name:nx.b.name,color:BR_TXT,n:nx.n,left:Math.max(0,Math.round(nx.end*60-sec)),at:fm(nx.end)}:{name:'Aucune session en cours',color:BR_TXT,n:0,left:0,at:'—'},soon,total:items.reduce((a,x)=>a+x.n,0)};
 }}
-/* ---------- Paramètres › Park : carte « Repérage des sessions » ---------- */
+/* ---------- Paramètres › Sessions : carte « Repérage des sessions » ---------- */
 function brSave(c){S.settings.brc={mode:c.mode,word:c.word,h0:c.h0,list:c.list.map(x=>[String(x[0]).slice(0,20),x[1]])}}
 const brEdit=()=>{const c=brCfg();return{mode:c.mode,word:c.word,h0:c.h0,list:c.list.map(x=>[x[0],x[1]])}};
 function brPrev(){
@@ -13286,7 +13286,7 @@ async function v108Boot(){
    Rien ne change pour les clients existants : tout ce bloc ne s'applique que si le lien d'activation portait « m » et l'adresse du serveur « w ». */
 const SSOPT=[
  {k:'cast',n:'Écran TV (Cast)',d:'Affichez le planning, les files et vos offres sur la télé de l’accueil.',p:1199},
- {k:'staff',n:'Équipe',d:'Planning de l’équipe, shifts du jour, congés, échanges de shifts et chat d’équipe.',p:799},
+ {k:'staff',n:'Mon équipe',d:'Planning de l’équipe, shifts du jour, congés, échanges de shifts et chat d’équipe.',p:799},
  {k:'fid',n:'Fidélité, mailing et carte wallet',d:'Points et récompenses pour vos clients, envoi de mailings, et la carte de fidélité dans Apple Wallet et Google Wallet.',p:899},
  {k:'web',n:'Réservation en ligne',d:'Vos clients réservent et paient eux-mêmes depuis une page à vos couleurs. Commission de 2 % sur les paiements en ligne.',p:999},
  {k:'qr',n:'Check-in par QR code',d:'Vos clients se présentent avec leur code : l’entrée est validée en une seconde.',p:399},
@@ -13563,7 +13563,7 @@ const GSTEPS=[
  {id:'prod',t:'Vos produits et vos prix',d:'Lago démarre avec seulement 3 produits d’exemple. Touchez un produit pour changer son nom, son prix TTC et sa TVA, ou « Nouveau produit » pour ajouter les vôtres.',v:'gestion',tab:'produits',b:'Ouvrir les produits'},
  {id:'ideas',t:'Besoin d’idées ? (facultatif)',d:'Ajoutez d’un coup les produits habituels de votre métier, puis supprimez ceux dont vous n’avez pas besoin. Choisissez « Ajouter les produits manquants » : vos produits ne sont pas touchés.',v:'params',tab:'pmetier',b:'Voir les exemples de mon métier'},
  {id:'team',t:'Votre équipe',d:'Ajoutez vos employés, puis créez leur compte ou envoyez-leur le lien d’équipe. Chacun ne voit que ce que vous autorisez.',v:'params',tab:'pteam',b:'Ajouter mon équipe'},
- {id:'sale',t:'Une première vente pour essayer',d:'Touchez un produit, encaissez, puis regardez le ticket. Les totaux se retrouvent ensuite dans Gestion › Rapports.',v:'caisse',tab:'',b:'Ouvrir la caisse'},
+ {id:'sale',t:'Une première vente pour essayer',d:'Touchez un produit, encaissez, puis regardez le ticket. Les totaux se retrouvent ensuite dans Gestion › Rapports de caisse.',v:'caisse',tab:'',b:'Ouvrir la caisse'},
  {id:'web',t:'Réservation en ligne (facultatif)',d:'Si vos clients réservent eux-mêmes, activez la page de réservation et copiez son lien sur votre site ou vos réseaux.',v:'params',tab:'pweb',b:'Régler la réservation en ligne'},
  {id:'save',t:'Sauvegarde et installation',d:'Téléchargez de temps en temps une copie de vos données. Ajoutez aussi Lago à l’écran d’accueil de chaque appareil pour l’ouvrir comme une application.',v:'params',tab:'psante',b:'Ouvrir Santé'}
 ];
@@ -13768,7 +13768,7 @@ function fhRecap(mo){
       <span class="fhes"><b class="num">${x.min?fhFmt(x.min):'–'}</b><small>${p.fix?'forfait '+(p.set?fhN(p.total)+' h':'à renseigner'):p.set?'base '+fhN(p.base)+' h':'contrat à renseigner'}</small><small>${x.days} jour${x.days>1?'s':''}${x.mod?' · '+x.mod+' modifié'+(x.mod>1?'s':''):''}${x.plan&&x.plan!==x.min?' · prévu '+fhFmt(x.plan):''}</small></span>${fhFix(r.s.id)?'<span class="pill">Forfait</span>':fhStPill(x.sh,x)}<span class="fhgo">${ic('right')}</span></button>`};
   return `${fhNav(mo)}
    <div class="pst" style="margin-bottom:12px"><span><b class="num">${fhFmt(tot)}</b> au total</span><span><b class="num">${sent}</b> à valider</span><span><b class="num">${ok}</b> validée${ok>1?'s':''}</span><span><b class="num">${none}</b> pas envoyée${none>1?'s':''}</span></div>
-   <div class="card"><h3>Feuilles d’heures · ${fhMLab(mo)}</h3>${S.staff.length?L.map(row).join(''):'<p class="muted">Aucun employé. Ajoutez-les dans Paramètres › Équipe.</p>'}
+   <div class="card"><h3>Feuilles d’heures · ${fhMLab(mo)}</h3>${S.staff.length?L.map(row).join(''):'<p class="muted">Aucun employé. Ajoutez-les dans Paramètres › Mon équipe.</p>'}
     <div class="acts" style="margin-top:14px">${sent?`<button class="btn primary" data-act="fh_okall">Valider les ${sent} envoyée${sent>1?'s':''}</button>`:''}</div>
     <p class="muted" style="margin-top:12px;font-size:13px">Les heures de chaque employé viennent du planning : il n’a rien à saisir. Il modifie seulement les jours différents (retard, heures en plus, jour non travaillé), puis envoie le mois. Touchez un employé pour voir le détail, corriger ou valider.</p></div>${fhPayCard(mo)}`;
 }
@@ -14149,5 +14149,42 @@ function fhHomeNote(){
 }
 VIEWS.accueil=(o=>function(m){o.apply(this,arguments);try{if(m.querySelector('.fhnote'))return;const h=fhHomeNote();if(!h)return;const d=document.createElement('div');d.className='fhnote';d.innerHTML=h;const a=m.querySelector('.hero');if(a)a.insertAdjacentElement('afterend',d);else m.insertAdjacentElement('afterbegin',d)}catch(e){}})(VIEWS.accueil);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="fh_gohome"]');if(!b)return;FH.m=b.dataset.m||'';FH.sid='';tab.staff='heures';if(location.hash==='#staff')route();else location.hash='staff'});
+/* ---------- v137 : noms, ordre et rangement des menus (une seule source, appliquée après tous les ajouts) ---------- */
+(function menusV137(){
+  const put=(arr,key,label)=>{const t=arr.find(x=>x[0]===key);if(t)t[1]=label};
+  const order=(arr,keys)=>{const w=x=>{const i=keys.indexOf(x[0]);return i<0?99:i};arr.map((x,i)=>[x,i]).sort((a,b)=>w(a[0])-w(b[0])||a[1]-b[1]).forEach((p,i)=>{arr[i]=p[0]})};
+  /* menu de gauche : ordre d’usage, noms identiques à ceux des tuiles de l’accueil */
+  put(NAV,'resa','Réservations');put(NAV,'staff','Mon équipe');
+  order(NAV,['accueil','caisse','resa','clients','staff','chat','controle','gestion','stats','appstore','params']);
+  /* onglets de chaque module */
+  const T=(m,list)=>{const a=TABS[m];if(!a)return;list.forEach(([k,l])=>put(a,k,l));order(a,list.map(x=>x[0]))};
+  T('resa',[['apercu','Planning'],['resas','Liste'],['web','En ligne'],['events','Événements'],['deroule','Déroulé'],['bracelets','Bracelets'],['entrees','Entrées'],['horaires','Ouverture'],['qweekle','Qweekle']]);
+  T('staff',[['equipe','Planning'],['sjour','Jour'],['monplan','Mon planning'],['echanges','Échanges'],['conges','Congés'],['heures','Heures']]);
+  T('clients',[['fiches','Fiches'],['fidelite','Fidélité'],['carnets','Carnets'],['mailing','Mailing']]);
+  T('controle',[['visuel','Quotidien'],['mensuel','Mensuel'],['maint','Maintenance'],['incident','Incidents'],['docs','Documents']]);
+  T('gestion',[['produits','Produits'],['inventaire','Inventaire'],['cadeaux','Cartes cadeaux'],['promos','Codes promo'],['cse','CSE'],['caisse','Tiroir-caisse'],['rapports','Rapports de caisse'],['qr','QR codes']]);
+  /* Paramètres : noms clairs et rubriques mieux rangées */
+  [['ppark','Sessions'],['pteam','Mon équipe'],['pcf','Conformité caisse'],['pobl','Obligations légales'],['pctl','Listes de contrôle'],['psante','Santé du système'],['pstudio','Apparence'],['phome','Accueil et menus']].forEach(([k,l])=>put(TABS.params,k,l));
+  const G=(id,label,tabs)=>{const g=PGRP.find(x=>x[0]===id);if(!g)return;if(label)g[1]=label;g[2]=tabs};
+  G('etab',null,['pgen','pmetier','ppark','ptv','pctl']);
+  G('equipe',null,['pteam','pacc','pprof','pvis']);
+  G('caisse',null,['pcat','ploy','pwal','pmail']);
+  G('resa','En ligne',['pweb','ppay']);
+  G('conf',null,['pcf','pobl','prgpd','psante']);
+  G('perso',null,['pstudio','phome']);
+  /* tuiles de l’accueil : mêmes noms et même ordre que le menu de gauche */
+  const tl=(v)=>MTL.find(x=>x[2]===v);
+  const sub=(v,list)=>{const t=tl(v);if(t)t[4]=list.map(([l,k])=>[l,v,k])};
+  const g=tl('gestion');if(g)g[0]='Gestion';
+  const st=tl('staff');if(st)st[0]='Mon équipe';
+  sub('resa',[['Planning','apercu'],['Liste','resas'],['Événements','events'],['Déroulé','deroule'],['Bracelets','bracelets']]);
+  sub('staff',[['Planning','equipe'],['Jour','sjour'],['Congés','conges'],['Heures','heures']]);
+  sub('controle',[['Quotidien','visuel'],['Mensuel','mensuel'],['Maintenance','maint']]);
+  sub('gestion',[['Produits','produits'],['Inventaire','inventaire'],['Cartes cadeaux','cadeaux'],['Codes promo','promos'],['Rapports de caisse','rapports'],['QR codes','qr'],['CSE','cse']]);
+  const pt=tl('params');if(pt)pt[4]=[['Général','params','pgen'],['Sessions','params','ppark'],['Mon équipe','params','pteam'],['Fidélité','params','ploy']];
+  sub('clients',[['Fiches','fiches'],['Fidélité','fidelite'],['Carnets','carnets'],['Mailing','mailing']]);
+  SIC['gestion:cadeaux']='card';SIC['gestion:promos']='ticket';SIC['clients:carnets']='card';SIC['params:ppark']='clock';
+  order(MTL,['caisse','resa','clients','staff','controle','gestion','stats','params']);
+})();
 init();migrateSubs();migrateQ();migrateR();migrateT();migrateV();try{if(migrateM())save()}catch(e){}migrateImgs();migrateTiles();v61Init();hoursInit();try{if(evDemoFill())save()}catch(e){}applySettings();cart=newCart();chrome();route();bootGate();v108Boot();instBar();
 })();
