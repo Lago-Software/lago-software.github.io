@@ -298,7 +298,7 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show'
 const mh=t=>`<div class="mh"><h2>${t}</h2><button class="ix" data-act="close" aria-label="Fermer">${ic('x')}</button></div>`;
 
 /* ---------- navigation ---------- */
-const NAV=[['accueil','Accueil','home','Accueil'],['caisse','Caisse','caisse','Caisse'],['resa','Planning clients','calendar','Résas'],['staff','Planning staff','clock','Staff'],['clients','Clients','users','Clients'],['controle','Contrôle','shield','Contrôle'],['gestion','Gestion','box','Gestion'],['params','Paramètres','gear','Réglages']];
+const NAV=[['accueil','Accueil','home','Accueil'],['caisse','Caisse','caisse','Caisse'],['resa','Planning clients','calendar','Résas'],['staff','Équipe','clock','Équipe'],['clients','Clients','users','Clients'],['controle','Contrôle','shield','Contrôle'],['gestion','Gestion','box','Gestion'],['params','Paramètres','gear','Réglages']];
 const VIEWS={accueil:vHome,caisse:vCaisse,resa:vResa,staff:vStaff,clients:vClientsHub,controle:vControl,gestion:vGestion,params:vParams};
 const TABS={resa:[['apercu','Planning'],['resas','Réservations'],['events','Événements'],['bracelets','Bracelets']],staff:[['equipe','Planning'],['sjour','Jour'],['conges','Congés']],clients:[['fiches','Fiches'],['fidelite','Fidélité'],['mailing','Mailing']],gestion:[['produits','Produits'],['rapports','Rapports'],['caisse','Caisse']],params:[['pgen','Général'],['ppark','Park'],['pteam','Équipe'],['ploy','Fidélité'],['papp','Apparence']]};
 const tab={resa:'apercu',staff:'equipe',clients:'fiches',gestion:'produits',params:'pgen'};
@@ -706,7 +706,7 @@ function vHomeOld(m){
      <div class="bar" style="margin:10px 0"><i style="width:${Math.round(places/capT*100)}%"></i></div><p class="muted">${nowM>=QSTART&&nowM<=1140?'Présents maintenant. ':''}Pic prévu à ${fm(peakQ[0])}, ${peakQ[1]} personnes</p>
      <button class="btn" style="margin-top:12px" data-act="goto" data-v="resa">Planning clients</button></div>
    <div class="card"><h3>Équipe en poste</h3>${duty.map(s=>{const c2=shiftOf(td,s.id);return `<div class="row"><span class="avatar">${initials(s.name)}</span><span class="grow"><b>${esc(s.name)}</b><span class="muted">${ROLE[s.role]}</span></span><span class="pill">${SHIFT[c2][1]}</span></div>`}).join('')||'<p class="muted">Personne n’est planifié aujourd’hui.</p>'}
-     <button class="btn" style="margin-top:12px" data-act="goto" data-v="staff" data-t="sjour">Planning staff</button></div>
+     <button class="btn" style="margin-top:12px" data-act="goto" data-v="staff" data-t="sjour">Équipe</button></div>
    ${ctlOff()?'':`<div class="card"><h3>Contrôle quotidien <span class="pill ${c&&c.done?'ok':'warn'}">${c&&c.done?'Validé':'À faire'}</span></h3>
      <div class="bar" style="margin:6px 0 10px"><i style="width:${c&&c.done?100:Math.round(done/CHECK_IDS.length*100)}%"></i></div><p class="muted">${c&&c.done?'Signé par '+esc(staffOf(c.by).name)+' à '+hm(c.ts):done+' point'+(done>1?'s':'')+' sur '+CHECK_IDS.length+' contrôlés'}</p>
      <a class="btn" style="margin-top:12px" href="#controle">${c&&c.done||!canCtl()?'Voir le contrôle':'Faire le contrôle'}</a></div>`}
@@ -1051,7 +1051,7 @@ function vDayOld(m){
   const covBlocks=HOURS.map(h=>{const n=staffAt(ds,h).length,cls=n<MIN_STAFF?'bad':n===MIN_STAFF?'warn':'ok';
     return `<div class="blk park ${cls}" style="grid-column:${colAt(h)}/span 2"><b class="num">${n}</b><span>en poste</span></div>`}).join('');
   const alerts=[];
-  if(low.length)alerts.push(`<div class="banner"><span>Moins de ${MIN_STAFF} personnes en poste à ${low.map(h=>h+'h').join(', ')}. Ajustez l’équipe.</span><button class="btn" data-act="goto" data-v="staff" data-t="sjour">Planning staff</button></div>`);
+  if(low.length)alerts.push(`<div class="banner"><span>Moins de ${MIN_STAFF} personnes en poste à ${low.map(h=>h+'h').join(', ')}. Ajustez l’équipe.</span><button class="btn" data-act="goto" data-v="staff" data-t="sjour">Équipe</button></div>`);
   if(full.length)alerts.push(`<div class="banner"><span>Créneaux complets : ${full.map(h=>h+'h').join(', ')}.</span></div>`);
   if(!alerts.length)alerts.push(`<div class="banner ok"><span>Journée équilibrée : équipe suffisante et places disponibles sur tous les créneaux.</span></div>`);
   m.innerHTML=`<div class="chips">${days.map((d,i)=>`<button class="chip ${d===ds?'on':''}" data-act="day" data-d="${d}">${i===0?'Aujourd’hui':dshort(d)}</button>`).join('')}</div>
@@ -1437,7 +1437,7 @@ function slotDetail(m){
 }
 
 /* ---------- planning staff ---------- */
-function vStaff(m){tabbed(m,'Planning staff')}
+function vStaff(m){tabbed(m,'Équipe')}
 function vStaffDay(m){
   if(slotDay<today())slotDay=today();
   const ds=slotDay,duty=onDuty(ds),low=HOURS.filter(h=>staffAt(ds,h).length<MIN_STAFF);
@@ -2583,7 +2583,7 @@ function fileToData(file,max,cb){
   fr.readAsDataURL(file);
 }
 const logoHtml=(cls='')=>{const l=S.settings.logo;return l?`<img class="brandlogo ${cls}" src="${l}" alt="${esc(S.settings.name)}">`:''};
-const OPM=[['resa','Planning clients'],['staff','Planning staff'],['clients','Clients'],['controle','Contrôle'],['gestion','Gestion']];
+const OPM=[['resa','Planning clients'],['staff','Équipe'],['clients','Clients'],['controle','Contrôle'],['gestion','Gestion']];
 /* vue (menu) réservée à une option non activée : clé « nav:<vue> » dans plans.json, ou toutes ses pages verrouillées */
 function gateNavOff(id){
   if(id==='accueil'||id==='params'||!PLAN||!PLAN.enforce)return false;
@@ -2658,7 +2658,7 @@ document.addEventListener('click',e=>{
 /* ---------- profils opérateurs ---------- */
 const PKEY='lago-prof';
 let PROF='';try{PROF=localStorage.getItem(PKEY)||''}catch(e){}
-const PMODS=[['caisse','Caisse',[['devis','Devis']]],['resa','Planning clients',[['apercu','Planning'],['resas','Réservations'],['events','Événements'],['bracelets','Bracelets'],['horaires','Ouverture']]],['staff','Planning staff (consultation)',[['all','Voir le planning de toute l’équipe (sinon : le sien seulement)']]],['clients','Clients'],
+const PMODS=[['caisse','Caisse',[['devis','Devis']]],['resa','Planning clients',[['apercu','Planning'],['resas','Réservations'],['events','Événements'],['bracelets','Bracelets'],['horaires','Ouverture']]],['staff','Équipe (consultation)',[['all','Voir le planning de toute l’équipe (sinon : le sien seulement)']]],['clients','Clients'],
   ['controle','Contrôle',[['visuel','Contrôle quotidien'],['mensuel','Contrôle mensuel'],['maint','Maintenance'],['incident','Rapport d’incident']]],
   ['gestion','Gestion',[['produits','Produits'],['rapports','Rapports et chiffre d’affaires'],['caisse','Tiroir-caisse'],['inventaire','Inventaire'],['edit','Modifier produits et prix']]],['stats','Statistiques']];
 function defaultProfiles(){const h=(S.settings&&S.settings.opHide)||{},p={};
@@ -5331,7 +5331,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v135';
+const LAGO_V='v136';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -6201,9 +6201,9 @@ function swCreate(f){
   const w={id:uid(),ts:Date.now(),kind:f.kind,a:f.a,b:f.b||'',dA:f.dA,sA:swSort(f.sA),dB:f.kind==='swap'?f.dB:'',sB:f.kind==='swap'?swSort(f.sB):[],st:'peer',note:(f.note||'').slice(0,300),by:ME?ME.id:'',log:[{ts:Date.now(),t:'Demande créée'}]};
   const c=swCheck(w);if(c.hard.length)return {err:c.hard[0]};
   swList().push(w);
-  if(w.kind==='swap')swNotify(w.b,swFn(w.a)+' vous propose un échange : son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+') contre votre shift du '+fShort(w.dB)+' ('+swLab(w.sB,w.dB,w.b)+'), '+swHA(w)+' h chacun. Répondez dans Staff › Échanges.',w);
-  else if(w.b)swNotify(w.b,swFn(w.a)+' vous demande de reprendre son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+', '+swHA(w)+' h). Répondez dans Staff › Échanges.',w);
-  else swTakers(w.a,w.dA,w.sA,w.id).forEach(x=>swNotify(x.b,swFn(w.a)+' cherche quelqu’un pour reprendre son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+', '+swHA(w)+' h). Staff › Échanges.',w));
+  if(w.kind==='swap')swNotify(w.b,swFn(w.a)+' vous propose un échange : son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+') contre votre shift du '+fShort(w.dB)+' ('+swLab(w.sB,w.dB,w.b)+'), '+swHA(w)+' h chacun. Répondez dans Équipe › Échanges.',w);
+  else if(w.b)swNotify(w.b,swFn(w.a)+' vous demande de reprendre son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+', '+swHA(w)+' h). Répondez dans Équipe › Échanges.',w);
+  else swTakers(w.a,w.dA,w.sA,w.id).forEach(x=>swNotify(x.b,swFn(w.a)+' cherche quelqu’un pour reprendre son shift du '+fShort(w.dA)+' ('+swLab(w.sA,w.dA,w.a)+', '+swHA(w)+' h). Équipe › Échanges.',w));
   save();return {w};
 }
 function swAccept(id,by){
@@ -13223,7 +13223,7 @@ function gateWatch(){try{new MutationObserver(()=>{if(gateWatch.t)return;gateWat
 /* ---------- version Simple / Complet ---------- */
 const MODES={
   simple:{l:'Simple',d:'Caisse, produits, clients et rapports. Le reste est masqué : vous le rajoutez quand vous en avez besoin.',off:{resa:true,staff:true,controle:true},offT:{'clients:fidelite':true,'clients:mailing':true,'clients:carnets':true,'gestion:cadeaux':true,'gestion:promos':true,'gestion:qr':true,'gestion:cse':true},par:['pgen','pmetier','pcat','pstudio']},
-  complet:{l:'Complet',d:'Tous les modules : planning clients, planning staff, contrôle, fidélité, mailing, réservation en ligne…',off:{},offT:{},par:null}
+  complet:{l:'Complet',d:'Tous les modules : planning clients, équipe, contrôle, fidélité, mailing, réservation en ligne…',off:{},offT:{},par:null}
 };
 const modeKey=()=>{const k=S&&S.settings&&S.settings.mode;return k==='simple'||k==='perso'?k:'complet'};
 function modeApply(k){const m=MODES[k];if(!m)return;const st=S.settings;st.mode=k;st.off=Object.assign({},m.off);st.offT=Object.assign({},m.offT)}
@@ -13286,7 +13286,7 @@ async function v108Boot(){
    Rien ne change pour les clients existants : tout ce bloc ne s'applique que si le lien d'activation portait « m » et l'adresse du serveur « w ». */
 const SSOPT=[
  {k:'cast',n:'Écran TV (Cast)',d:'Affichez le planning, les files et vos offres sur la télé de l’accueil.',p:1199},
- {k:'staff',n:'Planning staff',d:'Planning de l’équipe, shifts du jour, congés, échanges de shifts et chat d’équipe.',p:799},
+ {k:'staff',n:'Équipe',d:'Planning de l’équipe, shifts du jour, congés, échanges de shifts et chat d’équipe.',p:799},
  {k:'fid',n:'Fidélité, mailing et carte wallet',d:'Points et récompenses pour vos clients, envoi de mailings, et la carte de fidélité dans Apple Wallet et Google Wallet.',p:899},
  {k:'web',n:'Réservation en ligne',d:'Vos clients réservent et paient eux-mêmes depuis une page à vos couleurs. Commission de 2 % sur les paiements en ligne.',p:999},
  {k:'qr',n:'Check-in par QR code',d:'Vos clients se présentent avec leur code : l’entrée est validée en une seconde.',p:399},
