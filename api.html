@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API Lago : relier Lago à Odoo ou à un autre logiciel de gestion</title>
+<meta name="description" content="Documentation de l’API Lago : recevoir des réservations (créer, modifier, annuler), lire les places restantes, les ventes de la caisse et les clôtures.">
+<style>
+:root{--ink:#0A1F4D;--mut:#5A6785;--line:#DCE3F0;--bg:#F6F8FC;--acc:#1F8FD6;--code:#0E1B33}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--ink);color:#fff;padding:28px 20px}
+header div,main{max-width:900px;margin:0 auto}
+header h1{margin:0 0 6px;font-size:28px;line-height:1.2}
+header p{margin:0;color:#C8D4EE}
+main{padding:10px 20px 70px}
+nav{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:22px 0}
+nav a{display:inline-block;margin:2px 14px 2px 0;color:var(--acc);text-decoration:none}
+h2{margin:44px 0 10px;font-size:23px;padding-top:6px;border-top:1px solid var(--line)}
+h3{margin:26px 0 6px;font-size:18px}
+p,li{max-width:70ch}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px}
+code{background:var(--bg);padding:1px 5px;border-radius:5px}
+pre{background:var(--code);color:#E6EDFA;padding:14px 16px;border-radius:12px;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;color:inherit}
+table{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:15px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+.m{display:inline-block;font:600 12px ui-monospace,monospace;padding:2px 8px;border-radius:6px;background:var(--ink);color:#fff;margin-right:6px}
+.note{background:#FFF8E5;border:1px solid #F1DFA6;border-radius:10px;padding:10px 14px;margin:14px 0}
+.ok{background:#EAF7EE;border:1px solid #BFE3C9;border-radius:10px;padding:10px 14px;margin:14px 0}
+footer{color:var(--mut);font-size:14px;margin-top:50px}
+</style>
+</head>
+<body>
+<header><div>
+<h1>API Lago</h1>
+<p>Relier Lago à Odoo ou à tout logiciel de gestion : réservations, places restantes, ventes et clôtures.</p>
+</div></header>
+<main>
+<nav aria-label="Sommaire">
+<a href="#principe">Principe</a><a href="#cle">Clé d’accès</a><a href="#resa-in">Envoyer des réservations</a><a href="#places">Places restantes</a><a href="#ventes">Ventes</a><a href="#clotures">Clôtures</a><a href="#resa-out">Lire les réservations</a><a href="#paiements">Moyens de paiement</a><a href="#erreurs">Erreurs et limites</a><a href="#securite">Sécurité</a><a href="#odoo">Exemple pour Odoo</a><a href="#limites">À savoir</a>
+</nav>
+
+<h2 id="principe">Principe</h2>
+<p>L’API est une API web classique (HTTPS, JSON). Elle sert dans les deux sens :</p>
+<ul>
+<li><b>Vers Lago</b> : votre logiciel envoie ses réservations. Une réservation peut être créée, modifiée ou annulée. Elle apparaît dans le planning de Lago et occupe des places.</li>
+<li><b>Depuis Lago</b> : votre logiciel lit les places restantes par créneau (pour ne pas vendre ce qui est déjà pris à la caisse), les tickets de la caisse, et les clôtures (totaux par moyen de paiement et par taux de TVA, numéro de clôture).</li>
+</ul>
+<p>Adresse de base : celle affichée dans Lago, dans <i>Paramètres › En ligne › Connexion Odoo / API</i>. Elle ressemble à <code>https://…/v1/api</code>. Dans les exemples ci-dessous, elle est notée <code>$API</code>.</p>
+<div class="ok">Lago garde le contrôle de sa base : l’API ne donne jamais accès à la base complète. Les réservations transitent chiffrées de bout en bout jusqu’à l’appareil de l’établissement, et chacune est signée.</div>
+<p>La connexion fonctionne avec un espace Lago Cloud. Elle est activée et la clé créée par le propriétaire de l’espace, depuis Lago.</p>
+
+<h2 id="cle">Clé d’accès</h2>
+<p>Chaque établissement a une clé d’API de la forme <code>lago_</code> suivie de 32 caractères. Elle est affichée une seule fois à sa création. Lago n’en garde qu’une empreinte : en cas de perte, on en crée une nouvelle (l’ancienne cesse alors de fonctionner, au plus tard en une minute).</p>
+<p>Envoyez-la dans chaque requête, dans l’en-tête :</p>
+<pre><code>Authorization: Bearer lago_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></pre>
+<p>L’en-tête <code>X-Api-Key</code> est aussi accepté. Ne mettez jamais la clé dans l’adresse (paramètre d’URL).</p>
+<p>Test rapide :</p>
+<pre><code>curl -H "Authorization: Bearer $CLE" "$API/ping"
+{"ok":true,"etablissement":"Mon parc","maj":1796411069053}</code></pre>
+<p><code>maj</code> est l’instant (en millisecondes) de la dernière publication de données par la caisse.</p>
+
+<h2 id="resa-in">Envoyer des réservations</h2>
+<p><span class="m">POST</span><code>$API/reservations</code> : créer ou modifier. Le corps est un objet JSON, ou <code>{"reservations":[…]}</code> pour envoyer jusqu’à 50 réservations d’un coup.</p>
+<table>
+<tr><th>Champ</th><th>Obligatoire</th><th>Description</th></tr>
+<tr><td><code>ref</code></td><td>oui</td><td>Votre identifiant de réservation (1 à 60 caractères : lettres, chiffres, espace et <code>. _ : / # -</code>). Il sert à retrouver la réservation pour la modifier ou l’annuler.</td></tr>
+<tr><td><code>date</code></td><td>oui</td><td><code>AAAA-MM-JJ</code></td></tr>
+<tr><td><code>heure</code></td><td>oui</td><td><code>HH:MM</code>. Lago aligne l’heure sur le créneau de la caisse (avec des créneaux de 20 minutes, 14:25 devient 14:20).</td></tr>
+<tr><td><code>personnes</code></td><td>oui</td><td>Nombre de participants (1 à 1000). C’est ce nombre qui occupe des places.</td></tr>
+<tr><td><code>nom</code></td><td>oui</td><td>Nom du client ou du groupe.</td></tr>
+<tr><td><code>duree</code></td><td>non</td><td>Durée en minutes (5 à 720). Sans elle, Lago reprend la durée de l’article reconnu, sinon 60 minutes. Indiquez-la : c’est elle qui décide combien de créneaux sont occupés.</td></tr>
+<tr><td><code>telephone</code>, <code>email</code></td><td>non</td><td>Coordonnées (visibles seulement des personnes autorisées à voir les coordonnées).</td></tr>
+<tr><td><code>activite</code>, <code>note</code></td><td>non</td><td>Texte libre (80 et 300 caractères au plus).</td></tr>
+<tr><td><code>articles</code></td><td>non</td><td>Liste <code>[{"nom":"Session 1 h","quantite":6,"prix":14.0}]</code> (prix TTC en euros). Si les noms correspondent à des produits de Lago, le bouton « Encaisser » prépare le panier avec ces articles, aux prix de Lago.</td></tr>
+<tr><td><code>statut</code></td><td>non</td><td><code>confirmee</code> (par défaut) ou <code>annulee</code>.</td></tr>
+</table>
+<p>Les noms de champs en anglais sont aussi acceptés : <code>time, persons, duration, name, phone, mail, activity, items[{name, qty, price}], status</code>.</p>
+<pre><code>curl -X POST "$API/reservations" \
+  -H "Authorization: Bearer $CLE" -H "Content-Type: application/json" \
+  -d '{"ref":"S00042","date":"2027-08-14","heure":"14:20","personnes":12,"duree":180,
+       "nom":"Marie Dupont","telephone":"0612345678","email":"marie@exemple.fr",
+       "articles":[{"nom":"Parcours adulte","quantite":12,"prix":25}]}'
+
+{"ok":true,"acceptees":[{"ref":"S00042","operation":"creation_ou_modification","id":"…"}],"refusees":[]}</code></pre>
+
+<h3>Modifier</h3>
+<p>Renvoyez la réservation avec <b>la même <code>ref</code></b> : elle remplace la précédente (jamais de doublon). <span class="m">PUT</span><code>$API/reservations/{ref}</code> fait la même chose.</p>
+<h3>Annuler</h3>
+<p>Au choix : <span class="m">DELETE</span><code>$API/reservations/{ref}</code>, ou <span class="m">POST</span><code>$API/reservations/{ref}/annuler</code>, ou un envoi avec <code>"statut":"annulee"</code>. Les places sont libérées.</p>
+<h3>Ordre des envois, nouvelle tentative</h3>
+<p>Chaque envoi est daté par le serveur. Lago applique toujours l’événement le plus récent pour une référence : si une annulation arrive avant une modification plus ancienne, la modification est ignorée. Renvoyer deux fois le même message ne crée pas de doublon. Une réservation déjà encaissée à la caisse est considérée comme honorée.</p>
+<p>La réponse confirme que le serveur a bien reçu et mis en file la demande. Lago la range dans son planning dès qu’il est ouvert avec une connexion (en général en quelques secondes à une minute). Les réservations refusées sont listées avec la raison dans <code>refusees</code>.</p>
+
+<h2 id="places">Places restantes par créneau</h2>
+<p><span class="m">GET</span><code>$API/places?date=2027-08-14</code> (ajoutez <code>&amp;to=2027-08-20</code> pour une période, 31 jours au plus).</p>
+<pre><code>{"ok":true,"maj":1796411069053,"etablissement":"Mon parc","capacite":80,"pas_minutes":20,
+ "jours":[{"date":"2027-08-14","creneaux":[
+   {"debut":"14:00","caisse":3,"reservations":12,"occupes":15,"libres":65},
+   {"debut":"14:20","caisse":3,"reservations":12,"occupes":15,"libres":65}]}]}</code></pre>
+<ul>
+<li><code>caisse</code> : personnes vendues à la caisse sur ce créneau.</li>
+<li><code>reservations</code> : personnes réservées (Odoo, réservation en ligne, import).</li>
+<li><code>libres</code> : places restantes. La liste des créneaux suit les horaires d’ouverture de ce jour (vide si fermé).</li>
+</ul>
+<p>Une vente faite à la caisse est visible ici en quelques secondes, tant que la caisse est connectée à Internet.</p>
+
+<h2 id="ventes">Ventes de la caisse</h2>
+<p><span class="m">GET</span><code>$API/ventes?date=2027-08-14</code> (période avec <code>to</code>), ou <code>$API/ventes?depuis=1796411069053</code> pour tout ce qui est plus récent qu’un instant (millisecondes), au plus sur les 31 derniers jours : pratique pour lire régulièrement les nouveaux tickets.</p>
+<pre><code>{"ok":true,"maj":…,"unite_montants":"centimes","jours":[{"date":"2027-08-14","tickets":[
+ {"numero":"C1-0001","type":"ticket","horodatage":1796411023103,"total_ttc":8400,"remise":0,
+  "tva":[{"taux":10,"ttc":8400,"tva":764,"ht":7636}],
+  "reglements":[{"moyen":"ancv","montant":2000},{"moyen":"chq","montant":6400}],
+  "lignes":[{"libelle":"Session 1 h","quantite":6,"prix_unitaire_ttc":1400,"taux_tva":10,"total_ttc":8400}],
+  "creneau":{"date":"2027-08-14","debut":"14:20","duree":60,"personnes":6}}]}]}</code></pre>
+<p>Tous les montants sont en <b>centimes</b>. Un avoir (<code>"type":"avoir"</code>) a des montants négatifs et porte <code>avoir_de</code> (numéro du ticket d’origine) ; un ticket annulé porte <code>annule_par</code>. Les tickets ne contiennent aucune donnée sur le client.</p>
+
+<h2 id="clotures">Clôtures</h2>
+<p><span class="m">GET</span><code>$API/clotures?date=2027-08-14</code> (période avec <code>to</code>).</p>
+<pre><code>{"ok":true,"unite_montants":"centimes","jours":[{"date":"2027-08-14",
+ "cloture":{"numero":12,"type":"J","identifiant":"J2027-08-14#1","empreinte":"c449…","automatique":false,
+   "tickets":86,"avoirs":1,"total_ttc":231400,"total_ht":210364,"total_tva":21036,
+   "tva":[{"taux":10,"ttc":231400,"tva":21036,"ht":210364}],
+   "reglements":[{"moyen":"card","montant":150200},{"moyen":"cash","montant":41200},{"moyen":"ancv","montant":28000},{"moyen":"chq","montant":11000}]},
+ "provisoire":null}]}</code></pre>
+<p>Tant que la journée n’est pas clôturée, <code>cloture</code> est <code>null</code> et <code>provisoire</code> donne les totaux en cours, avec la même forme. Le <code>numero</code> est le numéro de séquence des clôtures de la caisse ; l’<code>empreinte</code> est celle de la chaîne d’inaltérabilité de Lago.</p>
+
+<h2 id="resa-out">Lire les réservations</h2>
+<p><span class="m">GET</span><code>$API/reservations?date=2027-08-14</code> (période avec <code>to</code>) : les réservations connues de Lago ce jour-là, quelle que soit leur origine (<code>source</code> : <code>odoo</code>, <code>web</code> pour la réservation en ligne de Lago, <code>qweekle</code> pour un import). Utile pour vérifier ce que Lago a bien reçu. Les coordonnées ne sont renvoyées qu’avec la clé.</p>
+
+<h2 id="paiements">Moyens de paiement</h2>
+<table>
+<tr><th>Code</th><th>Moyen</th></tr>
+<tr><td><code>cash</code></td><td>Espèces</td></tr>
+<tr><td><code>card</code></td><td>Carte bancaire</td></tr>
+<tr><td><code>ancv</code></td><td>Chèques-Vacances (papier)</td></tr>
+<tr><td><code>chq</code></td><td>Chèque</td></tr>
+<tr><td><code>credit</code></td><td>Avoir ou pass</td></tr>
+<tr><td><code>gift</code>, <code>tr</code>, <code>pass</code>, <code>stripe</code></td><td>Carte cadeau, titres-restaurant, carnet de séances, paiement en ligne</td></tr>
+</table>
+<p>Un ticket peut être réglé avec plusieurs moyens (par exemple 20 € en Chèques-Vacances et le reste par chèque ou carte) : chaque moyen apparaît dans <code>reglements</code>.</p>
+
+<h2 id="erreurs">Erreurs et limites</h2>
+<table>
+<tr><th>Code</th><th>Sens</th></tr>
+<tr><td>400</td><td>Données invalides. Le message dit quel champ corriger (par exemple « date : format AAAA-MM-JJ attendu »).</td></tr>
+<tr><td>401</td><td>Clé absente, fausse ou retirée.</td></tr>
+<tr><td>404 / 405</td><td>Adresse ou méthode inconnue.</td></tr>
+<tr><td>409</td><td>Lago n’a pas encore publié de données : ouvrez Lago et activez la connexion.</td></tr>
+<tr><td>429</td><td>Plus de 2 400 requêtes par heure avec cette clé.</td></tr>
+</table>
+<p>Limites : 50 réservations par envoi, 31 jours par lecture, 30 articles par réservation. La lecture couvre les 31 derniers jours pour les ventes et clôtures, et les 365 prochains jours pour les places et les réservations. Pour un jour hors de cette période, les places renvoient <code>"creneaux":null</code> et <code>"hors_periode":true</code> : Lago ne prétend pas qu’il est libre.</p>
+
+<h2 id="securite">Sécurité</h2>
+<ul>
+<li>La clé est propre à l’établissement ; Lago n’en conserve qu’une empreinte. Elle peut être remplacée ou retirée à tout moment dans Lago.</li>
+<li>Les réservations envoyées sont chiffrées sur le serveur avec la clé publique de l’établissement : seule la caisse peut les lire.</li>
+<li>Chaque réservation est signée (HMAC-SHA256) avec un secret que seuls Lago et le serveur connaissent : une réservation fabriquée de l’extérieur est ignorée par la caisse.</li>
+<li>Gardez la clé côté serveur (jamais dans une page web ou une application mobile).</li>
+</ul>
+
+<h2 id="odoo">Exemple pour Odoo</h2>
+<p>Dans Odoo, l’envoi se fait depuis un petit module (ou une action serveur) qui appelle l’API quand une réservation est créée, modifiée ou annulée. L’envoi de réservations vers Lago nécessite un appel HTTP avec l’en-tête <code>Authorization</code>. Les actions automatisées « webhook » d’Odoo ne permettent pas de choisir les en-têtes : passez alors par un module Python, ou par un outil d’intégration (n8n, Make…) qui sait envoyer un en-tête.</p>
+<pre><code>import requests
+
+API = "https://…/v1/api"          # adresse affichée dans Lago
+HEAD = {"Authorization": "Bearer lago_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+def envoyer_reservation(r):
+    """r : la réservation Odoo (référence, date, heure, personnes…)"""
+    corps = {
+        "ref": r.name, "date": r.date.isoformat(), "heure": r.heure,
+        "personnes": r.nombre_personnes, "duree": r.duree_minutes,
+        "nom": r.partner_id.name, "telephone": r.partner_id.phone or "",
+        "email": r.partner_id.email or "",
+        "articles": [{"nom": l.product_id.name, "quantite": int(l.product_uom_qty),
+                      "prix": l.price_unit} for l in r.order_line],
+    }
+    rep = requests.post(API + "/reservations", json=corps, headers=HEAD, timeout=15)
+    rep.raise_for_status()
+
+def annuler_reservation(r):
+    requests.delete(API + "/reservations/" + r.name, headers=HEAD, timeout=15).raise_for_status()
+
+def places_libres(date):
+    rep = requests.get(API + "/places", params={"date": date}, headers=HEAD, timeout=15)
+    return {c["debut"]: c["libres"] for c in rep.json()["jours"][0]["creneaux"]}
+
+def nouvelles_ventes(depuis_ms):
+    rep = requests.get(API + "/ventes", params={"depuis": depuis_ms}, headers=HEAD, timeout=30)
+    return [t for j in rep.json()["jours"] for t in j["tickets"]]</code></pre>
+<p>Pour les ventes, une tâche planifiée Odoo peut appeler <code>nouvelles_ventes</code> toutes les 5 à 15 minutes en gardant le dernier <code>horodatage</code> lu, puis créer ses écritures. Les clôtures donnent les totaux par moyen de paiement et par taux de TVA, avec le numéro de clôture, pour rapprocher la comptabilité.</p>
+
+<h2 id="limites">À savoir</h2>
+<ul>
+<li><b>Une seule capacité</b> : Lago compte les places d’un établissement en un seul total. Deux activités à capacités séparées (par exemple un parcours acrobatique et un laser game) ne sont pas encore gérées séparément par les créneaux.</li>
+<li><b>Heures alignées</b> : une réservation est placée sur le créneau de la caisse (par pas de 5 à 120 minutes selon le réglage de l’établissement).</li>
+<li><b>Pas de push vers Odoo</b> : c’est Odoo qui interroge l’API (lecture à la demande ou à intervalle régulier). Les données lues sont celles de la dernière synchronisation d’une caisse connectée.</li>
+<li><b>Prix à l’encaissement</b> : les prix envoyés dans <code>articles</code> sont informatifs ; la vente utilise les prix du catalogue de Lago.</li>
+</ul>
+<footer>Une question sur l’intégration ? Écrivez-nous depuis le site de Lago : <a href="https://lago-software.github.io/">lago-software.github.io</a>.</footer>
+</main>
+</body>
+</html>

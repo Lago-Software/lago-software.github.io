@@ -1,629 +1,725 @@
 {
-  "id": "accrobranche",
-  "version": 2,
-  "label": "Parc accrobranche",
-  "resume": "Parcours, groupes scolaires, buvette et anniversaires nature.",
-  "settings": {
-    "catNames": [
-      "Parcours",
-      "Buvette",
-      "Groupes",
-      "Gestion"
-    ],
-    "subs": {
-      "park": [
-        "Aventure",
-        "Équipement",
-        "Tarifs et pass",
-        "Options"
-      ],
-      "bar": [
-        "Boissons",
-        "Snack",
-        "Pique-nique"
-      ],
-      "gestion": [
-        "Cartes cadeaux",
-        "Divers"
-      ],
-      "event": [
-        "Groupes",
-        "Anniversaires"
-      ]
-    },
-    "capacite": 150,
-    "equipe_minimum": 3,
-    "horaires": {
-      "ouverture": "10:00",
-      "fermeture": "18:30",
-      "jours_fermes": []
-    },
-    "fond_de_caisse": 100,
-    "fidelite": {
-      "points_par_euro": 1,
-      "paliers": [
-        {
-          "nom": "Découverte",
-          "points": 100,
-          "remise": 5
-        },
-        {
-          "nom": "Habitué",
-          "points": 250,
-          "remise": 15
-        },
-        {
-          "nom": "VIP",
-          "points": 500,
-          "remise": 35
-        }
-      ]
-    },
-    "reservation_en_ligne": {
-      "places_par_creneau": 75,
-      "delai_minimum_minutes": 120,
-      "jours_a_l_avance": 60,
-      "personnes_max": 10,
-      "message": "Chaussures fermées obligatoires. Taille minimale selon le parcours."
-    },
-    "message_accueil": "Bonne journée à toute l’équipe !",
-    "pied_de_ticket": "Merci et à bientôt chez {nom} !",
-    "illustrations": {
-      "park": "arbre",
-      "bar": "s2",
-      "event": "groupe",
-      "gestion": "cadeau"
-    },
-    "vocabulaire": {
-      "session": "Parcours",
-      "lieu": "Parc",
-      "reserver": "Réserver un départ",
-      "departs": "Prochains départs",
-      "plus_de_depart": "Plus de départ aujourd’hui.",
-      "personne": "grimpeur",
-      "clients_de": "Clients du parc",
-      "nom_etab": "Nom du parc"
-    },
-    "intervalle_depart_minutes": 15,
-    "onglets_masques": [
-      "resa:qweekle"
-    ],
-    "echeances_desactivees": [],
-    "controle_quotidien": [
-      {
-        "g": "Zones de parcours",
-        "items": [
-          [
-            "ateliers",
-            "Ateliers et plateformes"
-          ],
-          [
-            "arbres",
-            "Arbres et protections d’écorce"
-          ],
-          [
-            "cables",
-            "Câbles, lignes de vie et poulies"
-          ],
-          [
-            "filets",
-            "Filets et passerelles"
-          ]
-        ]
-      },
-      {
-        "g": "Équipement",
-        "items": [
-          [
-            "baudriers",
-            "Baudriers et longes"
-          ],
-          [
-            "casques",
-            "Casques"
-          ],
-          [
-            "mousquetons",
-            "Mousquetons et connecteurs"
-          ],
-          [
-            "tyroliennes",
-            "Tyroliennes et freinage"
-          ]
-        ]
-      },
-      {
-        "g": "Accueil du public",
-        "items": [
-          [
-            "conformite",
-            "Conformité à l’accueil du public"
-          ],
-          [
-            "meteo",
-            "Conditions météo et vent"
-          ]
-        ]
-      }
-    ]
+ "id": "accrobranche",
+ "version": 3,
+ "label": "Parc accrobranche",
+ "resume": "Parcours par taille, départs toutes les 20 min, groupes scolaires, laser game, buvette et anniversaires nature.",
+ "settings": {
+  "catNames": [
+   "Parcours",
+   "Buvette",
+   "Groupes",
+   "Gestion"
+  ],
+  "subs": {
+   "park": [
+    "Aventure",
+    "Laser game",
+    "Équipement",
+    "Tarifs et pass",
+    "Options"
+   ],
+   "bar": [
+    "Boissons",
+    "Snack",
+    "Pique-nique"
+   ],
+   "gestion": [
+    "Cartes cadeaux",
+    "Divers"
+   ],
+   "event": [
+    "Groupes",
+    "Anniversaires"
+   ]
   },
-  "products": [
+  "capacite": 80,
+  "equipe_minimum": 3,
+  "horaires": {
+   "ouverture": "10:00",
+   "fermeture": "18:30",
+   "jours_fermes": []
+  },
+  "fond_de_caisse": 100,
+  "fidelite": {
+   "points_par_euro": 1,
+   "paliers": [
     {
-      "name": "Parcours adulte",
-      "cat": "park",
-      "price": 25,
-      "tva": 10,
-      "scat": "Aventure",
-      "jumper": true,
-      "dur": 180,
-      "art": "arbre"
+     "nom": "Découverte",
+     "points": 100,
+     "remise": 5
     },
     {
-      "name": "Parcours ado (12–15 ans)",
-      "cat": "park",
-      "price": 20,
-      "tva": 10,
-      "scat": "Aventure",
-      "jumper": true,
-      "dur": 150,
-      "art": "arbre"
+     "nom": "Habitué",
+     "points": 250,
+     "remise": 15
     },
     {
-      "name": "Parcours enfant (6–11 ans)",
-      "cat": "park",
-      "price": 15,
-      "tva": 10,
-      "scat": "Aventure",
-      "jumper": true,
-      "dur": 120,
-      "art": "arbre"
-    },
-    {
-      "name": "Parcours tyrolienne",
-      "cat": "park",
-      "price": 32,
-      "tva": 10,
-      "scat": "Aventure",
-      "jumper": true,
-      "dur": 180,
-      "art": "baudrier"
-    },
-    {
-      "name": "Parcours petit (3 à 5 ans)",
-      "cat": "park",
-      "price": 9,
-      "tva": 10,
-      "scat": "Aventure",
-      "jumper": true,
-      "dur": 60,
-      "art": "arbre"
-    },
-    {
-      "name": "Parcours découverte (1 h)",
-      "cat": "park",
-      "price": 15,
-      "tva": 10,
-      "scat": "Aventure",
-      "jumper": true,
-      "dur": 60,
-      "art": "arbre"
-    },
-    {
-      "name": "Parcours aventure (3 h)",
-      "cat": "park",
-      "price": 28,
-      "tva": 10,
-      "scat": "Aventure",
-      "jumper": true,
-      "dur": 180,
-      "art": "arbre"
-    },
-    {
-      "name": "Parcours nocturne",
-      "cat": "park",
-      "price": 22,
-      "tva": 10,
-      "scat": "Aventure",
-      "jumper": true,
-      "dur": 120,
-      "art": "arbre"
-    },
-    {
-      "name": "Journée complète (tous parcours)",
-      "cat": "park",
-      "price": 35,
-      "tva": 10,
-      "scat": "Aventure",
-      "jumper": true,
-      "dur": 480,
-      "art": "arbre"
-    },
-    {
-      "name": "Location de gants",
-      "cat": "park",
-      "price": 2,
-      "tva": 20,
-      "scat": "Équipement",
-      "art": "gants"
-    },
-    {
-      "name": "Poncho de pluie",
-      "cat": "park",
-      "price": 2,
-      "tva": 20,
-      "scat": "Équipement"
-    },
-    {
-      "name": "Crème solaire",
-      "cat": "park",
-      "price": 8,
-      "tva": 20,
-      "scat": "Équipement",
-      "art": "flacon"
-    },
-    {
-      "name": "Répulsif anti-moustiques",
-      "cat": "park",
-      "price": 6,
-      "tva": 20,
-      "scat": "Équipement"
-    },
-    {
-      "name": "Sac étanche",
-      "cat": "park",
-      "price": 9,
-      "tva": 20,
-      "scat": "Équipement",
-      "art": "sac"
-    },
-    {
-      "name": "Pass famille (4 pers.)",
-      "cat": "park",
-      "price": 75,
-      "tva": 10,
-      "scat": "Tarifs et pass",
-      "art": "p5"
-    },
-    {
-      "name": "Parcours étudiant",
-      "cat": "park",
-      "price": 17,
-      "tva": 10,
-      "scat": "Tarifs et pass",
-      "jumper": true,
-      "dur": 180,
-      "art": "arbre"
-    },
-    {
-      "name": "Tarif groupe (10 et plus), par personne",
-      "cat": "park",
-      "price": 17,
-      "tva": 10,
-      "scat": "Tarifs et pass",
-      "jumper": true,
-      "dur": 180,
-      "art": "groupe"
-    },
-    {
-      "name": "Pass 2 parcours",
-      "cat": "park",
-      "price": 38,
-      "tva": 10,
-      "scat": "Tarifs et pass",
-      "art": "p5"
-    },
-    {
-      "name": "Tyrolienne géante (supplément)",
-      "cat": "park",
-      "price": 6,
-      "tva": 10,
-      "scat": "Options",
-      "art": "tyrolienne"
-    },
-    {
-      "name": "Saut pendulaire",
-      "cat": "park",
-      "price": 5,
-      "tva": 10,
-      "scat": "Options",
-      "art": "p1"
-    },
-    {
-      "name": "Photo souvenir",
-      "cat": "park",
-      "price": 5,
-      "tva": 20,
-      "scat": "Options"
-    },
-    {
-      "name": "Eau 50 cl",
-      "cat": "bar",
-      "price": 1.5,
-      "tva": 10,
-      "art": "s1",
-      "scat": "Boissons"
-    },
-    {
-      "name": "Boisson fraîche",
-      "cat": "bar",
-      "price": 2.5,
-      "tva": 10,
-      "art": "s2",
-      "scat": "Boissons"
-    },
-    {
-      "name": "Café",
-      "cat": "bar",
-      "price": 1.8,
-      "tva": 10,
-      "art": "tasse",
-      "scat": "Boissons"
-    },
-    {
-      "name": "Coca-Cola, 33 cl",
-      "cat": "bar",
-      "price": 2.5,
-      "tva": 10,
-      "scat": "Boissons",
-      "art": "canette"
-    },
-    {
-      "name": "Ice tea",
-      "cat": "bar",
-      "price": 2.5,
-      "tva": 10,
-      "scat": "Boissons",
-      "art": "s2"
-    },
-    {
-      "name": "Limonade",
-      "cat": "bar",
-      "price": 2,
-      "tva": 10,
-      "scat": "Boissons",
-      "art": "canette"
-    },
-    {
-      "name": "Boisson énergisante",
-      "cat": "bar",
-      "price": 3.5,
-      "tva": 10,
-      "scat": "Boissons",
-      "art": "s2"
-    },
-    {
-      "name": "Bière 25 cl",
-      "cat": "bar",
-      "price": 3,
-      "tva": 20,
-      "scat": "Boissons",
-      "art": "biere"
-    },
-    {
-      "name": "Cidre 25 cl",
-      "cat": "bar",
-      "price": 3,
-      "tva": 20,
-      "scat": "Boissons",
-      "art": "biere"
-    },
-    {
-      "name": "Crêpe",
-      "cat": "bar",
-      "price": 3.5,
-      "tva": 10,
-      "art": "crepe",
-      "scat": "Snack"
-    },
-    {
-      "name": "Glace",
-      "cat": "bar",
-      "price": 2.5,
-      "tva": 10,
-      "art": "s6",
-      "scat": "Snack"
-    },
-    {
-      "name": "Sandwich",
-      "cat": "bar",
-      "price": 5,
-      "tva": 10,
-      "art": "sandwich",
-      "scat": "Snack"
-    },
-    {
-      "name": "Hot-dog",
-      "cat": "bar",
-      "price": 4.5,
-      "tva": 10,
-      "scat": "Snack",
-      "art": "s5"
-    },
-    {
-      "name": "Frites",
-      "cat": "bar",
-      "price": 3,
-      "tva": 10,
-      "scat": "Snack",
-      "art": "frites"
-    },
-    {
-      "name": "Gaufre sucre",
-      "cat": "bar",
-      "price": 3.5,
-      "tva": 10,
-      "scat": "Snack",
-      "art": "s4"
-    },
-    {
-      "name": "Salade composée",
-      "cat": "bar",
-      "price": 7,
-      "tva": 10,
-      "scat": "Snack",
-      "art": "salade"
-    },
-    {
-      "name": "Fruit de saison",
-      "cat": "bar",
-      "price": 1.5,
-      "tva": 5.5,
-      "scat": "Snack",
-      "art": "fruit"
-    },
-    {
-      "name": "Barre de céréales",
-      "cat": "bar",
-      "price": 2,
-      "tva": 10,
-      "scat": "Snack",
-      "art": "cookie"
-    },
-    {
-      "name": "Panier pique-nique (sandwich, fruit, boisson)",
-      "cat": "bar",
-      "price": 9,
-      "tva": 10,
-      "scat": "Pique-nique",
-      "art": "sandwich"
-    },
-    {
-      "name": "Planche à partager (6 pers.)",
-      "cat": "bar",
-      "price": 18,
-      "tva": 10,
-      "scat": "Pique-nique",
-      "art": "fromage"
-    },
-    {
-      "name": "Sortie scolaire (30 élèves)",
-      "cat": "event",
-      "price": 450,
-      "tva": 10,
-      "art": "groupe",
-      "event": true,
-      "guests": 30,
-      "scat": "Groupes"
-    },
-    {
-      "name": "Séminaire team building, par personne",
-      "cat": "event",
-      "price": 28,
-      "tva": 10,
-      "scat": "Groupes",
-      "art": "groupe"
-    },
-    {
-      "name": "Centre de loisirs, par enfant",
-      "cat": "event",
-      "price": 12,
-      "tva": 10,
-      "scat": "Groupes",
-      "art": "groupe"
-    },
-    {
-      "name": "EVG ou EVJF (12 pers.)",
-      "cat": "event",
-      "price": 300,
-      "tva": 10,
-      "scat": "Groupes",
-      "event": true,
-      "guests": 12,
-      "art": "groupe"
-    },
-    {
-      "name": "Privatisation d’un parcours, 2 h",
-      "cat": "event",
-      "price": 400,
-      "tva": 10,
-      "scat": "Groupes",
-      "event": true,
-      "guests": 25,
-      "art": "cle"
-    },
-    {
-      "name": "Anniversaire nature (10 enf.)",
-      "cat": "event",
-      "price": 230,
-      "tva": 10,
-      "art": "a1",
-      "event": true,
-      "guests": 10,
-      "scat": "Anniversaires"
-    },
-    {
-      "name": "Anniversaire aventure, 6 à 11 ans",
-      "cat": "event",
-      "price": 230,
-      "tva": 10,
-      "scat": "Anniversaires",
-      "event": true,
-      "guests": 10,
-      "art": "a1"
-    },
-    {
-      "name": "Gâteau d’anniversaire",
-      "cat": "event",
-      "price": 25,
-      "tva": 10,
-      "scat": "Anniversaires",
-      "art": "dessert"
-    },
-    {
-      "name": "Carte cadeau 20 €",
-      "cat": "gestion",
-      "price": 20,
-      "tva": 20,
-      "art": "cadeau",
-      "scat": "Cartes cadeaux"
-    },
-    {
-      "name": "Carte cadeau 50 €",
-      "cat": "gestion",
-      "price": 50,
-      "tva": 20,
-      "art": "cadeau",
-      "scat": "Cartes cadeaux"
-    },
-    {
-      "name": "Carte cadeau 30 €",
-      "cat": "gestion",
-      "price": 30,
-      "tva": 20,
-      "scat": "Cartes cadeaux",
-      "art": "cadeau"
-    },
-    {
-      "name": "Carte cadeau 100 €",
-      "cat": "gestion",
-      "price": 100,
-      "tva": 20,
-      "scat": "Cartes cadeaux",
-      "art": "cadeau"
-    },
-    {
-      "name": "Bon cadeau 1 parcours adulte",
-      "cat": "gestion",
-      "price": 25,
-      "tva": 20,
-      "scat": "Cartes cadeaux",
-      "art": "cadeau"
-    },
-    {
-      "name": "Acompte réservation",
-      "cat": "gestion",
-      "price": 30,
-      "tva": 20,
-      "art": "agenda",
-      "scat": "Divers"
-    },
-    {
-      "name": "Remplacement de bracelet",
-      "cat": "gestion",
-      "price": 2,
-      "tva": 20,
-      "scat": "Divers",
-      "art": "bijou"
+     "nom": "VIP",
+     "points": 500,
+     "remise": 35
     }
+   ]
+  },
+  "reservation_en_ligne": {
+   "places_par_creneau": 40,
+   "delai_minimum_minutes": 120,
+   "jours_a_l_avance": 60,
+   "personnes_max": 12,
+   "message": "Chaussures fermées obligatoires. Taille minimale selon le parcours. Arrivez 20 minutes avant votre départ pour le briefing de sécurité."
+  },
+  "message_accueil": "Bonne journée à toute l’équipe !",
+  "pied_de_ticket": "Merci et à bientôt chez {nom} !",
+  "illustrations": {
+   "park": "arbre",
+   "bar": "s2",
+   "event": "groupe",
+   "gestion": "cadeau"
+  },
+  "vocabulaire": {
+   "session": "Parcours",
+   "lieu": "Parc",
+   "reserver": "Réserver un départ",
+   "departs": "Prochains départs",
+   "plus_de_depart": "Plus de départ aujourd’hui.",
+   "personne": "grimpeur",
+   "clients_de": "Clients du parc",
+   "nom_etab": "Nom du parc"
+  },
+  "intervalle_depart_minutes": 20,
+  "onglets_masques": [],
+  "echeances_desactivees": [],
+  "controle_quotidien": [
+   {
+    "g": "Zones de parcours",
+    "items": [
+     [
+      "ateliers",
+      "Ateliers et plateformes"
+     ],
+     [
+      "arbres",
+      "Arbres et protections d’écorce"
+     ],
+     [
+      "cables",
+      "Câbles, lignes de vie et poulies"
+     ],
+     [
+      "filets",
+      "Filets et passerelles"
+     ]
+    ]
+   },
+   {
+    "g": "Équipement",
+    "items": [
+     [
+      "baudriers",
+      "Baudriers et longes"
+     ],
+     [
+      "casques",
+      "Casques"
+     ],
+     [
+      "mousquetons",
+      "Mousquetons et connecteurs"
+     ],
+     [
+      "tyroliennes",
+      "Tyroliennes et freinage"
+     ],
+     [
+      "longes_continue",
+      "Système de sécurité continue (longes, mousquetons à verrouillage)"
+     ]
+    ]
+   },
+   {
+    "g": "Laser game",
+    "items": [
+     [
+      "arene",
+      "Arène, obstacles et éclairages"
+     ],
+     [
+      "gilets",
+      "Gilets, pistolets et bornes de charge"
+     ]
+    ]
+   },
+   {
+    "g": "Accueil du public",
+    "items": [
+     [
+      "conformite",
+      "Conformité à l’accueil du public"
+     ],
+     [
+      "meteo",
+      "Conditions météo et vent"
+     ],
+     [
+      "briefing",
+      "Briefing de sécurité, taille minimale et décharges signées"
+     ]
+    ]
+   }
   ]
+ },
+ "products": [
+  {
+   "name": "Parcours adulte",
+   "cat": "park",
+   "price": 25,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 180,
+   "art": "arbre"
+  },
+  {
+   "name": "Parcours ado (12–15 ans)",
+   "cat": "park",
+   "price": 20,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 150,
+   "art": "arbre"
+  },
+  {
+   "name": "Parcours enfant (6–11 ans)",
+   "cat": "park",
+   "price": 15,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 120,
+   "art": "arbre"
+  },
+  {
+   "name": "Parcours tyrolienne",
+   "cat": "park",
+   "price": 32,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 180,
+   "art": "baudrier"
+  },
+  {
+   "name": "Parcours petit (3 à 5 ans)",
+   "cat": "park",
+   "price": 9,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 60,
+   "art": "arbre"
+  },
+  {
+   "name": "Parcours découverte (1 h)",
+   "cat": "park",
+   "price": 15,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 60,
+   "art": "arbre"
+  },
+  {
+   "name": "Parcours aventure (3 h)",
+   "cat": "park",
+   "price": 28,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 180,
+   "art": "arbre"
+  },
+  {
+   "name": "Parcours nocturne",
+   "cat": "park",
+   "price": 22,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 120,
+   "art": "arbre"
+  },
+  {
+   "name": "Journée complète (tous parcours)",
+   "cat": "park",
+   "price": 35,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 480,
+   "art": "arbre"
+  },
+  {
+   "name": "Location de gants",
+   "cat": "park",
+   "price": 2,
+   "tva": 20,
+   "scat": "Équipement",
+   "art": "gants"
+  },
+  {
+   "name": "Poncho de pluie",
+   "cat": "park",
+   "price": 2,
+   "tva": 20,
+   "scat": "Équipement"
+  },
+  {
+   "name": "Crème solaire",
+   "cat": "park",
+   "price": 8,
+   "tva": 20,
+   "scat": "Équipement",
+   "art": "flacon"
+  },
+  {
+   "name": "Répulsif anti-moustiques",
+   "cat": "park",
+   "price": 6,
+   "tva": 20,
+   "scat": "Équipement"
+  },
+  {
+   "name": "Sac étanche",
+   "cat": "park",
+   "price": 9,
+   "tva": 20,
+   "scat": "Équipement",
+   "art": "sac"
+  },
+  {
+   "name": "Pass famille (4 pers.)",
+   "cat": "park",
+   "price": 75,
+   "tva": 10,
+   "scat": "Tarifs et pass",
+   "art": "p5"
+  },
+  {
+   "name": "Parcours étudiant",
+   "cat": "park",
+   "price": 17,
+   "tva": 10,
+   "scat": "Tarifs et pass",
+   "jumper": true,
+   "dur": 180,
+   "art": "arbre"
+  },
+  {
+   "name": "Tarif groupe (10 et plus), par personne",
+   "cat": "park",
+   "price": 17,
+   "tva": 10,
+   "scat": "Tarifs et pass",
+   "jumper": true,
+   "dur": 180,
+   "art": "groupe"
+  },
+  {
+   "name": "Pass 2 parcours",
+   "cat": "park",
+   "price": 38,
+   "tva": 10,
+   "scat": "Tarifs et pass",
+   "art": "p5"
+  },
+  {
+   "name": "Tyrolienne géante (supplément)",
+   "cat": "park",
+   "price": 6,
+   "tva": 10,
+   "scat": "Options",
+   "art": "tyrolienne"
+  },
+  {
+   "name": "Saut pendulaire",
+   "cat": "park",
+   "price": 5,
+   "tva": 10,
+   "scat": "Options",
+   "art": "p1"
+  },
+  {
+   "name": "Photo souvenir",
+   "cat": "park",
+   "price": 5,
+   "tva": 20,
+   "scat": "Options"
+  },
+  {
+   "name": "Eau 50 cl",
+   "cat": "bar",
+   "price": 1.5,
+   "tva": 10,
+   "art": "s1",
+   "scat": "Boissons"
+  },
+  {
+   "name": "Boisson fraîche",
+   "cat": "bar",
+   "price": 2.5,
+   "tva": 10,
+   "art": "s2",
+   "scat": "Boissons"
+  },
+  {
+   "name": "Café",
+   "cat": "bar",
+   "price": 1.8,
+   "tva": 10,
+   "art": "tasse",
+   "scat": "Boissons"
+  },
+  {
+   "name": "Coca-Cola, 33 cl",
+   "cat": "bar",
+   "price": 2.5,
+   "tva": 10,
+   "scat": "Boissons",
+   "art": "canette"
+  },
+  {
+   "name": "Ice tea",
+   "cat": "bar",
+   "price": 2.5,
+   "tva": 10,
+   "scat": "Boissons",
+   "art": "s2"
+  },
+  {
+   "name": "Limonade",
+   "cat": "bar",
+   "price": 2,
+   "tva": 10,
+   "scat": "Boissons",
+   "art": "canette"
+  },
+  {
+   "name": "Boisson énergisante",
+   "cat": "bar",
+   "price": 3.5,
+   "tva": 10,
+   "scat": "Boissons",
+   "art": "s2"
+  },
+  {
+   "name": "Bière 25 cl",
+   "cat": "bar",
+   "price": 3,
+   "tva": 20,
+   "scat": "Boissons",
+   "art": "biere"
+  },
+  {
+   "name": "Cidre 25 cl",
+   "cat": "bar",
+   "price": 3,
+   "tva": 20,
+   "scat": "Boissons",
+   "art": "biere"
+  },
+  {
+   "name": "Crêpe",
+   "cat": "bar",
+   "price": 3.5,
+   "tva": 10,
+   "art": "crepe",
+   "scat": "Snack"
+  },
+  {
+   "name": "Glace",
+   "cat": "bar",
+   "price": 2.5,
+   "tva": 10,
+   "art": "s6",
+   "scat": "Snack"
+  },
+  {
+   "name": "Sandwich",
+   "cat": "bar",
+   "price": 5,
+   "tva": 10,
+   "art": "sandwich",
+   "scat": "Snack"
+  },
+  {
+   "name": "Hot-dog",
+   "cat": "bar",
+   "price": 4.5,
+   "tva": 10,
+   "scat": "Snack",
+   "art": "s5"
+  },
+  {
+   "name": "Frites",
+   "cat": "bar",
+   "price": 3,
+   "tva": 10,
+   "scat": "Snack",
+   "art": "frites"
+  },
+  {
+   "name": "Gaufre sucre",
+   "cat": "bar",
+   "price": 3.5,
+   "tva": 10,
+   "scat": "Snack",
+   "art": "s4"
+  },
+  {
+   "name": "Salade composée",
+   "cat": "bar",
+   "price": 7,
+   "tva": 10,
+   "scat": "Snack",
+   "art": "salade"
+  },
+  {
+   "name": "Fruit de saison",
+   "cat": "bar",
+   "price": 1.5,
+   "tva": 5.5,
+   "scat": "Snack",
+   "art": "fruit"
+  },
+  {
+   "name": "Barre de céréales",
+   "cat": "bar",
+   "price": 2,
+   "tva": 10,
+   "scat": "Snack",
+   "art": "cookie"
+  },
+  {
+   "name": "Panier pique-nique (sandwich, fruit, boisson)",
+   "cat": "bar",
+   "price": 9,
+   "tva": 10,
+   "scat": "Pique-nique",
+   "art": "sandwich"
+  },
+  {
+   "name": "Planche à partager (6 pers.)",
+   "cat": "bar",
+   "price": 18,
+   "tva": 10,
+   "scat": "Pique-nique",
+   "art": "fromage"
+  },
+  {
+   "name": "Sortie scolaire (30 élèves)",
+   "cat": "event",
+   "price": 450,
+   "tva": 10,
+   "art": "groupe",
+   "event": true,
+   "guests": 30,
+   "scat": "Groupes"
+  },
+  {
+   "name": "Séminaire team building, par personne",
+   "cat": "event",
+   "price": 28,
+   "tva": 10,
+   "scat": "Groupes",
+   "art": "groupe"
+  },
+  {
+   "name": "Centre de loisirs, par enfant",
+   "cat": "event",
+   "price": 12,
+   "tva": 10,
+   "scat": "Groupes",
+   "art": "groupe"
+  },
+  {
+   "name": "EVG ou EVJF (12 pers.)",
+   "cat": "event",
+   "price": 300,
+   "tva": 10,
+   "scat": "Groupes",
+   "event": true,
+   "guests": 12,
+   "art": "groupe"
+  },
+  {
+   "name": "Privatisation d’un parcours, 2 h",
+   "cat": "event",
+   "price": 400,
+   "tva": 10,
+   "scat": "Groupes",
+   "event": true,
+   "guests": 25,
+   "art": "cle"
+  },
+  {
+   "name": "Anniversaire nature (10 enf.)",
+   "cat": "event",
+   "price": 230,
+   "tva": 10,
+   "art": "a1",
+   "event": true,
+   "guests": 10,
+   "scat": "Anniversaires"
+  },
+  {
+   "name": "Anniversaire aventure, 6 à 11 ans",
+   "cat": "event",
+   "price": 230,
+   "tva": 10,
+   "scat": "Anniversaires",
+   "event": true,
+   "guests": 10,
+   "art": "a1"
+  },
+  {
+   "name": "Gâteau d’anniversaire",
+   "cat": "event",
+   "price": 25,
+   "tva": 10,
+   "scat": "Anniversaires",
+   "art": "dessert"
+  },
+  {
+   "name": "Carte cadeau 20 €",
+   "cat": "gestion",
+   "price": 20,
+   "tva": 20,
+   "art": "cadeau",
+   "scat": "Cartes cadeaux"
+  },
+  {
+   "name": "Carte cadeau 50 €",
+   "cat": "gestion",
+   "price": 50,
+   "tva": 20,
+   "art": "cadeau",
+   "scat": "Cartes cadeaux"
+  },
+  {
+   "name": "Carte cadeau 30 €",
+   "cat": "gestion",
+   "price": 30,
+   "tva": 20,
+   "scat": "Cartes cadeaux",
+   "art": "cadeau"
+  },
+  {
+   "name": "Carte cadeau 100 €",
+   "cat": "gestion",
+   "price": 100,
+   "tva": 20,
+   "scat": "Cartes cadeaux",
+   "art": "cadeau"
+  },
+  {
+   "name": "Bon cadeau 1 parcours adulte",
+   "cat": "gestion",
+   "price": 25,
+   "tva": 20,
+   "scat": "Cartes cadeaux",
+   "art": "cadeau"
+  },
+  {
+   "name": "Acompte réservation",
+   "cat": "gestion",
+   "price": 30,
+   "tva": 20,
+   "art": "agenda",
+   "scat": "Divers"
+  },
+  {
+   "name": "Remplacement de bracelet",
+   "cat": "gestion",
+   "price": 2,
+   "tva": 20,
+   "scat": "Divers",
+   "art": "bijou"
+  },
+  {
+   "name": "Parcours junior (dès 1,10 m)",
+   "cat": "park",
+   "price": 18,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 150,
+   "art": "arbre"
+  },
+  {
+   "name": "Parcours extrême (dès 16 ans)",
+   "cat": "park",
+   "price": 30,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 180,
+   "art": "arbre"
+  },
+  {
+   "name": "Combo parcours + partie de laser",
+   "cat": "park",
+   "price": 36,
+   "tva": 10,
+   "scat": "Aventure",
+   "jumper": true,
+   "dur": 180,
+   "art": "arbre"
+  },
+  {
+   "name": "Partie de laser, 20 min",
+   "cat": "park",
+   "price": 9,
+   "tva": 10,
+   "scat": "Laser game",
+   "dur": 20,
+   "art": "cible"
+  },
+  {
+   "name": "2 parties de laser",
+   "cat": "park",
+   "price": 16,
+   "tva": 10,
+   "scat": "Laser game",
+   "dur": 40,
+   "art": "cible"
+  },
+  {
+   "name": "Partie de laser enfant (moins de 10 ans)",
+   "cat": "park",
+   "price": 7,
+   "tva": 10,
+   "scat": "Laser game",
+   "dur": 20,
+   "art": "gilet"
+  },
+  {
+   "name": "Laser game en groupe (10 et plus), par joueur",
+   "cat": "park",
+   "price": 7.5,
+   "tva": 10,
+   "scat": "Laser game",
+   "dur": 20,
+   "art": "laser"
+  },
+  {
+   "name": "Anniversaire accrobranche + laser (10 enf.)",
+   "cat": "event",
+   "price": 260,
+   "tva": 10,
+   "scat": "Anniversaires",
+   "event": true,
+   "guests": 10,
+   "art": "a1"
+  }
+ ]
 }
