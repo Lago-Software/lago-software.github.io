@@ -5337,7 +5337,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v139';
+const LAGO_V='v140';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -8175,7 +8175,7 @@ function cfRepFix(m){
 /* ---------- export comptable (inclus, gratuit) : écritures récapitulatives de ventes par jour, colonnes du FEC ---------- */
 const ACX_DEF={v:'706000',tva:'44571',cash:'531000',card:'511200'};
 const acx=()=>Object.assign({},ACX_DEF,(S.settings&&S.settings.acx)||{});
-const ACX_PAY={ancv:['511500','Chèques-Vacances à encaisser'],chq:['511200','Chèques à encaisser'],tr:['511400','Titres-restaurant à encaisser'],gift:['419100','Cartes cadeaux utilisées'],credit:['419000','Avoirs et pass utilisés']};
+const ACX_PAY={ancv:['511500','Chèques-Vacances à encaisser'],chq:['511210','Chèques à encaisser'],tr:['511400','Titres-restaurant à encaisser'],gift:['419100','Cartes cadeaux utilisées'],credit:['419000','Avoirs et pass utilisés']};
 const ACX_TVA={'20':'445711','10':'445712','5.5':'445713','2.1':'445714'};
 const acNum=c=>(c/100).toFixed(2).replace('.',',');
 const acRate=r=>{const n=+String(r).replace(',','.');return Number.isFinite(n)?n.toLocaleString('fr-FR')+' %':String(r)};
