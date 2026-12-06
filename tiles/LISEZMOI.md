@@ -18,6 +18,13 @@ Le script échoue (code 1) si un produit du site n'a pas la même image dans le 
 ne montrent pas les mêmes images, si un fichier de `tiles/` n'est pas déclaré dans `TILES`, ou si une image du site
 n'est jamais affichée. À lancer après toute modification de `TILES`, de `TILE_RULES`, des modèles ou de la mini-caisse du site.
 
+## Règles de repli (v146)
+
+Après les règles précises, un second jeu de règles (`TILE_RULES.push(...)` dans app.js, juste avant `tileKey`) donne une photo proche aux produits
+qui n'en avaient pas : cartes cadeaux, gâteaux d'anniversaire, boissons, cafés, glaces, desserts, parcours, courses, soins, coupes, vêtements, etc.
+Ces règles passent **après** les autres : elles ne changent jamais l'image d'un produit montré sur le site. Les produits sans photo proche
+(pizzas, burgers, bières, acomptes…) gardent le repli sobre. Pour leur donner une photo, suivre « Ajouter une photo » ci-dessous.
+
 ## Ajouter une photo
 
 1. Mettre le fichier `.webp` dans `tiles/` **et** dans `img/pos/` du site, avec le même nom.
