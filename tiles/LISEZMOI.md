@@ -1,6 +1,6 @@
-# Photos des dalles de vente
+# Images des dalles de vente
 
-Les photos affichées sur les dalles de la caisse sont dans ce dossier (`*.webp`, carrées).
+Les images affichées sur les dalles de la caisse sont dans ce dossier (`*.webp`). Depuis la v141 elles ont un style sobre : une icône bleu marine et orange (jeu Phosphor, version « duotone ») dans un médaillon blanc, sur un fond dégradé très doux (bleu, sable, rose ou ardoise selon le métier). Pas de visage, pas de bonhomme, pas de bulles de couleur.
 Chaque fichier est déclaré dans `TILES` (app.js), et les règles `TILE_RULES` (app.js) choisissent la photo
 d'après le **nom du produit** et le **métier** du modèle (voir `modeles/`).
 
