@@ -122,7 +122,8 @@
       "personne": "client",
       "clients_de": "Clients du salon",
       "nom_etab": "Nom du salon"
-    }
+    },
+    "mode_salon": true
   },
   "products": [
     {

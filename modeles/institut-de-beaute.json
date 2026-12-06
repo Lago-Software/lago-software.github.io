@@ -105,7 +105,8 @@
       "jeux",
       "mousse",
       "portes"
-    ]
+    ],
+    "mode_salon": true
   },
   "products": [
     {
