@@ -636,7 +636,7 @@ const tileKey=(name,tid)=>{const n=String(name||'').toLowerCase().normalize('NFD
   const tp=tid===undefined?((S&&S.settings&&S.settings.tpl&&S.settings.tpl.id)||''):String(tid||'');
   for(const [k,r,v] of TILE_RULES)if(r.test(n)&&(!v||(v==='parc'?(!tp||tp==='parc-trampoline'):tp===v)))return k;return ''};
 const TILE_POS={gourde:'50% 50%'};/* image dont l'étiquette n'est pas en bas : cadrage au centre pour qu'elle reste lisible sous la pastille de prix */
-const art=p=>p.img?`<img class="art" src="${p.img}" alt="">`:(p.tile&&TILES[p.tile])?`<img class="art tl" src="${TILES[p.tile]}"${TILE_POS[p.tile]?` style="object-position:${TILE_POS[p.tile]}"`:''} alt="" decoding="async">`:`<svg class="art" viewBox="0 0 120 76" aria-hidden="true"><rect class="bg" width="120" height="76"/>${artSvg(p)}</svg>`;
+const art=p=>p.img?`<img class="art" src="${p.img}" alt="">`:(p.tile&&TILES[p.tile])?`<img class="art tl" src="${TILES[p.tile]}"${TILE_POS[p.tile]?` style="object-position:${TILE_POS[p.tile]}"`:''} alt="" decoding="async">`:`<svg class="art" viewBox="0 0 120 76" aria-hidden="true"><rect class="bg" width="120" height="76"/>${artSvg(p)}<rect class="bar" x="54" y="69" width="12" height="2" rx="1"/></svg>`;
 
 /* ---------- équipe, congés, contrôle : données ---------- */
 const ROLE={resp:'Responsable',accueil:'Accueil et caisse',mon:'Animateur',anniv:'Anniversaires'};
@@ -10434,7 +10434,7 @@ const ART2={
   vernis:'<rect class="a1" x="38" y="30" width="44" height="36" rx="10"/><rect class="a2" x="53" y="6" width="14" height="26" rx="4"/><path class="d" d="M48 48h24"/>',
   pince:'<path class="a1" d="M56 68L36 10h9l15 58z"/><path class="a2" d="M64 68L84 10h-9L60 68z"/>',
   oeil:'<path class="a2" d="M12 42q48-40 96 0-48 40-96 0z"/><circle class="a1" cx="60" cy="42" r="15"/><circle class="a3" cx="60" cy="42" r="6"/><path class="s" d="M30 22l-7-8M60 14V4M90 22l7-8"/>',
-  visage:'<ellipse class="a2" cx="60" cy="42" rx="26" ry="29"/><path class="a1" d="M32 36q0-30 28-30t28 30q-14-14-28-14T32 36z"/><circle class="a1" cx="48" cy="40" r="8"/><circle class="a1" cx="72" cy="40" r="8"/><path class="s" d="M50 58q10 8 20 0"/>',
+  visage:'<circle class="a1" cx="60" cy="27" r="13"/><path class="a2" d="M30 70q0-27 30-27t30 27z"/><path class="s" d="M45 24q1-15 15-15t15 15"/>',
   fleur:'<circle class="a2" cx="60" cy="19" r="11"/><circle class="a2" cx="77" cy="29" r="11"/><circle class="a2" cx="77" cy="47" r="11"/><circle class="a2" cx="60" cy="57" r="11"/><circle class="a2" cx="43" cy="47" r="11"/><circle class="a2" cx="43" cy="29" r="11"/><circle class="a1" cx="60" cy="38" r="10"/>',
   chrono:'<rect class="a2" x="53" y="6" width="14" height="9" rx="2"/><circle class="a1" cx="60" cy="42" r="26"/><circle class="a3" cx="60" cy="42" r="19"/><path class="s" d="M60 42V28M60 42l11 7"/><path class="s" d="M82 18l6-6"/>',
   gants:'<rect class="a1" x="34" y="8" width="11" height="32" rx="5"/><rect class="a1" x="47" y="4" width="11" height="36" rx="5"/><rect class="a1" x="60" y="7" width="11" height="33" rx="5"/><rect class="a1" x="73" y="13" width="11" height="28" rx="5"/><rect class="a1" x="32" y="30" width="54" height="30" rx="10"/><rect class="a2" x="34" y="58" width="50" height="12" rx="3"/><rect class="a1" x="18" y="34" width="18" height="11" rx="5.500" transform="rotate(30 27 39)"/>',
