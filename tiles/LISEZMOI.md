@@ -1,6 +1,6 @@
 # Images des dalles de vente
 
-Les images affichées sur les dalles de la caisse sont dans ce dossier (`*.webp`). Depuis la v142 elles ont un style sobre et haut de gamme : une icône fine blanche (jeu Phosphor, version « duotone ») sur un fond dégradé sombre (bleu marine, bronze, bordeaux ou ardoise selon le métier), avec une petite barre orange en accent. Pas de visage, pas de bonhomme, pas de bulles de couleur.
+Les images affichées sur les dalles de la caisse sont dans ce dossier (`*.webp`). Depuis la v143 ce sont de vraies photos (banque d'images Unsplash, licence libre y compris pour un usage commercial, sans obligation de citer l'auteur), au style sobre et soigné : produits, lieux et gestes réels, sans dessin ni visage reconnaissable. Une même photo peut servir à plusieurs produits proches (par exemple toutes les boissons). Les photos sont recadrées en 390 × 285 px et enregistrées en `.webp`.
 Chaque fichier est déclaré dans `TILES` (app.js), et les règles `TILE_RULES` (app.js) choisissent la photo
 d'après le **nom du produit** et le **métier** du modèle (voir `modeles/`).
 
