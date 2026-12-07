@@ -5362,7 +5362,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v148';
+const LAGO_V='v149';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -8161,7 +8161,7 @@ function cfReceiptFix(s,isNew){
   }else if(s.cx)r.insertAdjacentHTML('afterbegin','<div class="cfdup cfcx">TICKET ANNULÉ<small>Avoir '+esc(s.cx.no)+' · '+esc(s.cx.mt||'')+'</small></div>');
   if(!isNew&&!av)r.insertAdjacentHTML('afterbegin','<div class="cfdup">DUPLICATA<small>Ticket d’origine du '+new Date(s.ts).toLocaleDateString('fr-FR')+' '+hm(s.ts)+'</small></div>');
   const reg=S.regs&&S.regs[s.rg];
-  r.insertAdjacentHTML('beforeend','<hr><div class="c cfseal">'+(av?'Avoir':'Ticket')+' n° '+esc(s.no)+(reg?' · caisse '+reg.k:'')+'<br>Lago '+esc(LAGO_V)+' · empreinte '+esc(s.h.slice(0,16))+'</div>');
+  r.insertAdjacentHTML('beforeend','<hr><div class="c cfseal">'+(av?'Avoir':'Ticket')+' n° '+esc(s.no)+(reg?' · caisse '+reg.k:'')+(s.by&&s.by!=='-'?'<br>Opérateur : '+esc(s.by):'')+'<br>Lago '+esc(LAGO_V)+' · empreinte '+esc(s.h.slice(0,16))+'</div>');
   if(!isNew||av){
     const prim=m.querySelector('button.primary[data-act="close"]');
     if(prim){
@@ -8177,6 +8177,7 @@ function cfTicketPdf(s){
   const bytes=pdfBuild((av?'Avoir ':'Ticket ')+s.no,S.settings.name,'DUPLICATA n°'+n+' - '+s.no,w=>{
     w.sec('DUPLICATA n° '+n+' - '+(av?'avoir':'ticket')+' '+s.no);
     w.kv('Date d’origine',new Date(s.ts).toLocaleDateString('fr-FR')+' '+hm(s.ts));
+    if(s.by&&s.by!=='-')w.kv('Opérateur',s.by);
     cfLegalLines().forEach(x=>w.kv('',x));
     if(av){w.kv('Avoir sur le ticket',s.rf);w.kv('Motif',s.mt||'')}
     if(s.cx)w.kv('Ticket annulé par l’avoir',s.cx.no);
@@ -8336,19 +8337,22 @@ async function cfExport(year){
 function cfAttPdf(){
   const lg=S.settings.legal||{},ed=cfEditor(),d=new Date().toLocaleDateString('fr-FR');
   const bytes=pdfBuild('Attestation individuelle de l’éditeur',S.settings.name,'Attestation logiciel de caisse',w=>{
-    w.p('Projet généré par Lago d’après le modèle officiel BOI-LETTRE-000242. À relire, compléter et signer avant tout usage. Les deux volets doivent être présentés en cas de contrôle.',9);
+    w.p('Projet généré par Lago d’après le modèle officiel BOI-LETTRE-000242 (BOFiP, version du 25/03/2026). À relire, compléter et signer avant tout usage. Les volets 1 et 2 doivent être présentés à l’administration fiscale en cas de contrôle ; l’attestation n’a de valeur que si le volet 2 est dûment complété et signé par l’entreprise utilisatrice.',9);
     w.sec('Volet 1 - à remplir par l’éditeur');
     w.kv('Représentant légal',ed);w.kv('Raison sociale de l’éditeur',lg.editeur?ed:ed+' (en nom propre)');
     w.kv('Logiciel','Lago (logiciel de gestion et de caisse pour parcs de loisirs)');
-    w.kv('Version majeure','1 (module de conformité 1.x)');w.kv('Version à la date de l’attestation',LAGO_V+' (module '+CF_V+')');w.kv('Numéro de licence','Sans objet');
+    w.kv('Version majeure (racine)','LAGO-1 (module de conformité 1.x)');w.kv('Version à la date de l’attestation',LAGO_V+' (module '+CF_V+')');w.kv('Numéro de licence','Sans objet');
     w.kv('Périmètre','Logiciel entier, dont les fonctionnalités de caisse');
     w.kv('Date de mise sur le marché','............');
-    w.p('Les mises à jour qui ne modifient pas les fonctions de conformité (versions mineures, numérotées vNNN) restent couvertes par cette attestation tant que le module de conformité porte le numéro 1.x. Un changement de version majeure du module (2.0 et suivantes) donne lieu à une nouvelle attestation.',9);
+    w.p('Identification des versions (mention facultative du modèle, BOI-TVA-DECLA-30-10-30 III-B § 380) : la dernière version majeure du logiciel est identifiée par la racine LAGO-1 ; les versions mineures développées ensuite portent les subdivisions LAGO-1-vNNN (vNNN : numéro de version affiché dans l’application, par exemple LAGO-1-'+LAGO_V+'). L’éditeur s’engage à n’utiliser ces subdivisions que pour des versions qui ne modifient aucune des fonctionnalités de conformité décrites ci-dessous. Tout changement de ces fonctionnalités donne lieu à une nouvelle version majeure (LAGO-2) et à une nouvelle attestation.',9);
     w.gap(6);
     w.p('Je soussigné(e), représentant légal de l’éditeur, atteste que le logiciel désigné ci-dessus satisfait aux conditions d’inaltérabilité, de sécurisation, de conservation et d’archivage des données en vue du contrôle de l’administration fiscale, prévues au 3° bis du I de l’article 286 du code général des impôts.');
     w.p('Fonctionnalités couvertes : enregistrement des ventes et des règlements, annulations par avoir, duplicata, clôtures journalière, mensuelle et annuelle, journal des événements, archivage annuel.',9);
-    w.p('Inaltérabilité : chaînage SHA-256 des tickets, des clôtures et du journal ; horodatage signé (ECDSA P-256) des empreintes par le serveur de l’éditeur, vérifiable avec la clé publique et un contrôleur indépendant fournis dans l’archive.',9);
+    w.p('Inaltérabilité et sécurisation : chaînage SHA-256 des tickets, des avoirs, des clôtures et du journal ; identité de l’opérateur incluse dans l’empreinte ; horodatage signé (ECDSA P-256) des empreintes par le serveur de l’éditeur, vérifiable avec la clé publique et un contrôleur indépendant fournis dans l’archive. Données de démonstration clairement marquées « sans valeur fiscale », exclues des clôtures et de l’archive.',9);
+    w.p('Conservation et archivage : clôtures journalière, mensuelle et annuelle avec grands totaux de période et grand total perpétuel jamais remis à zéro ; archive annuelle en formats ouverts (CSV, JSON) avec notice en français ; aucune fonction de suppression ou de purge des tickets scellés ; restauration d’une sauvegarde refusée si elle ferait disparaître un ticket ou une clôture déjà enregistré.',9);
+    w.p('Fonctionnalités non couvertes par cette attestation : facturation électronique et transmission de données de paiement (e-reporting), réservation en ligne et import de réservations tierces (documents non fiscaux, d’un montant nul), ainsi que tout module ajouté par l’exploitant en dehors de Lago.',9);
     w.p('Fait à ............, le '+d,10);w.sig('Signature de l’éditeur','');
+    w.p('Rappel : établir une fausse attestation est un délit (article 441-1 du code pénal : 3 ans d’emprisonnement et 45 000 euros d’amende), de même que son usage.',8);
     w.sec('Volet 2 - à remplir par l’entreprise utilisatrice');
     w.kv('Représentant légal','............');w.kv('Raison sociale de l’entreprise',lg.raison||'............');
     w.kv('SIRET',lg.siret||'............');w.kv('Date d’acquisition ou de téléchargement','............');
@@ -8382,7 +8386,7 @@ function vSetCFBase(m){
   m.innerHTML='<div class="cols cfcols">'+
    '<div class="card cfcard"><h3>Caisse conforme</h3>'+
    '<div class="cfst '+(lv&&!lv.ok?'bad':lv?'ok':'')+'">'+(lv?(lv.ok?'Aucune anomalie à la dernière vérification ('+new Date(lv.ts).toLocaleString('fr-FR')+')':'Anomalies détectées à la dernière vérification'):'Intégrité jamais vérifiée')+'</div>'+
-   kv('Tickets scellés',nT)+kv('Avoirs',nA)+kv('Clôtures',S.zs.length)+kv('Dernière clôture journalière',lz?dfr(lz.per)+(lz.auto?' (auto)':''):'aucune')+kv('Dernière archive',le?'année '+le.y+', le '+new Date(le.ts).toLocaleDateString('fr-FR')+(le.sig?' (horodatée)':''):'jamais')+kv('Dernier horodatage signé',cfAncTxt())+
+   kv('Version','Lago '+LAGO_V+' · racine LAGO-1 · module '+CF_V)+kv('Tickets scellés',nT)+kv('Avoirs',nA)+kv('Clôtures',S.zs.length)+kv('Dernière clôture journalière',lz?dfr(lz.per)+(lz.auto?' (auto)':''):'aucune')+kv('Dernière archive',le?'année '+le.y+', le '+new Date(le.ts).toLocaleDateString('fr-FR')+(le.sig?' (horodatée)':''):'jamais')+kv('Dernier horodatage signé',cfAncTxt())+
    (leg&&!locked?'<div class="cfwarn"><b>'+leg+' ticket'+(leg>1?'s':'')+' de test ou antérieur'+(leg>1?'s':'')+'</b> avant la mise en service. À la première vente, ils seront conservés et scellés. Si ce sont des essais, supprimez-les maintenant : après, ce ne sera plus possible.<div class="acts"><button class="btn" data-act="cf_purge">Supprimer les tickets de test</button></div></div>':'')+
    '<div class="acts cfacts"><button class="btn primary" data-act="cf_verify">'+ic('shield')+'Vérifier l’intégrité</button><button class="btn" data-act="cf_export" data-y="'+yr+'">'+ic('box')+'Archive '+yr+'</button>'+(new Date().getMonth()<3?'<button class="btn" data-act="cf_export" data-y="'+(yr-1)+'">'+ic('box')+'Archive '+(yr-1)+'</button>':'')+'</div>'+
    '<p class="muted cfnote">Un ticket validé ne peut plus être modifié ni supprimé : on l’annule par un avoir. L’archive (ZIP : CSV et JSON, avec une notice) est à conserver 6 ans ; faites-la au moins une fois par an.</p></div>'+
