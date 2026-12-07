@@ -98,18 +98,242 @@ try{await msHydrate()}catch(e){}
 /* ---------- utilitaires ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
+/* ---------- langues : moteur de traduction (mode d'emploi : i18n/LISEZMOI.md) ----------
+   Les textes du logiciel sont écrits en français. Une langue = un fichier i18n/<code>.json : { "texte français": "traduction" }.
+   Les textes variables s'écrivent avec {0}, {1}… à la place des valeurs (ex. « Il reste {0} places »).
+   Le moteur traduit ce qui s'affiche (textes, info-bulles, champs) au moment où l'écran se dessine ; les données (noms de clients,
+   tickets scellés, archives fiscales, PDF légaux) ne sont jamais modifiées : seul l'affichage change. */
+const I18N={lang:'fr',loc:'fr-FR',map:null,pats:null,cache:new Map(),orig:new WeakMap(),done:new WeakMap(),av:new WeakMap(),dicts:{},list:[['fr','Français'],['en','English']],mo:null};
+const LOCALES={fr:'fr-FR',en:'en-GB',es:'es-ES',de:'de-DE',it:'it-IT',pt:'pt-PT',nl:'nl-NL',pl:'pl-PL',ca:'ca-ES',sv:'sv-SE',da:'da-DK',nb:'nb-NO',fi:'fi-FI',el:'el-GR',ro:'ro-RO',cs:'cs-CZ',hu:'hu-HU',tr:'tr-TR',ru:'ru-RU',uk:'uk-UA',ar:'ar',he:'he-IL',ja:'ja-JP',zh:'zh-CN',ko:'ko-KR',id:'id-ID',vi:'vi-VN',th:'th-TH'};
+const I18N_RTL=['ar','he','fa','ur'];
+const I18N_ATTRS=['placeholder','title','aria-label','alt','data-tip','label'];
+const I18N_SKIP='script,style,textarea,pre,code,[translate="no"],[data-notr]';
+const I18N_NOATTR='[translate="no"],[data-notr]';
+const LOC=()=>I18N.loc;
+const i18nNorm=s=>s.replace(/\s+/g,' ');
+const i18nEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function i18nBuild(dict){
+  const map=new Map(),pats=new Map();
+  const extra=[];
+  /* « · 4 h de gestion » : le morceau sans le séparateur du début est aussi connu (les textes composés sont découpés sur les séparateurs) */
+  const aug={};
+  for(const k in dict){
+    const v=dict[k];if(typeof v!=='string')continue;
+    const a1=/^([·,:;+–—]\s*)([\s\S]+)$/.exec(k),a2=/^([·,:;+–—]\s*)([\s\S]+)$/.exec(v);
+    if(a1&&a2&&a1[1].trim()===a2[1].trim()&&/[A-Za-zÀ-ÿ]/.test(a1[2])&&!(a1[2] in dict))aug[a1[2]]=a2[2];
+  }
+  /* « {3} · comparé à {4} » : la fin après la variable et le séparateur est aussi connue seule */
+  for(const k in dict){
+    const v=dict[k];if(typeof v!=='string')continue;
+    const b1=/^(?:\{\d+\})+\s*([·—–:,])\s+([\s\S]+)$/.exec(k),b2=/^(?:\{\d+\})+\s*([·—–:,])\s+([\s\S]+)$/.exec(v);
+    if(b1&&b2&&b1[1]===b2[1]&&/[A-Za-zÀ-ÿ]{3}/.test(b1[2])&&!(b1[2] in dict)&&!(b1[2] in aug))aug[b1[2]]=b2[2];
+  }
+  for(const k in aug)dict[k]=aug[k];
+  for(const k in dict){
+    const v=dict[k];if(typeof v!=='string'||!v)continue;
+    if(/\{\d+\}/.test(k)){
+      if(k===v)continue;
+      const parts=k.split(/(\{\d+\})/),nums=[];
+      parts.forEach(p=>{const m=/^\{(\d+)\}$/.exec(p);if(m)nums.push(+m[1])});
+      /* garde-fous : un modèle qui commence ET finit par une variable avec très peu de lettres (« {0} de {1} ») attraperait n'importe quelle phrase ;
+         une variable collée à un mot (« jour{1} ») est d'abord une marque d'accord (s, e, ées…) ; si rien ne correspond, 2e essai plus souple */
+      const letters=k.replace(/\{\d+\}/g,'').replace(/[^A-Za-zÀ-ÿ]/g,'').length,contains=!parts[0].trim()&&!parts[parts.length-1].trim(),strict=contains&&letters<4;
+      const prefixShort=!!parts[0].trim()&&!parts[parts.length-1].trim()&&letters<=4;
+      let hasSfx=false;
+      const build=relax=>{
+        let src='^',seen=false;
+        parts.forEach((p,i)=>{
+          const m=/^\{(\d+)\}$/.exec(p);if(!m){if(p.trim())seen=true;src+=i18nEsc(i18nNorm(p));return}
+          const sfx=/[A-Za-zÀ-ÿ)]$/.test(parts[i-1]||'')&&!(i===parts.length-2&&!parts[parts.length-1]&&letters>=6&&/\s/.test((parts[i-1]||'').trim()));
+          if(sfx&&!relax){hasSfx=true;src+='((?:es|ées|ée|és|ents|ent|nt|aux|s|x|e|é)?|\\(s\\)|\\(e\\)|\\(es\\))'}
+          else if(strict)src+='((?:\\d[^\\s]{0,10})?)';
+          else if(contains&&!seen&&letters<10)src+='((?:\\d[\\d\\s.,:h€%/-]{0,12})?)';
+          else if(parts[i+1]&&parts[i+1].trim()==='.'&&/^\{\d+\}$/.test(parts[i+2]||''))src+='([\\s\\S]*)';
+          else if(prefixShort&&i===parts.length-2)src+='((?:[\\dA-ZÀ-Ý«“‘#(+±-]|n°)[\\s\\S]*?)';
+          else src+='([\\s\\S]*?)';
+        });
+        return new RegExp(src+'$');
+      };
+      let re,re2=null;try{re=build(false);if(hasSfx)re2=build(true)}catch(e){continue}
+      const pre=i18nNorm(parts[0]).slice(0,1).toLowerCase(),lit=k.replace(/\{\d+\}/g,'').length;
+      const b=pats.get(pre)||[];b.push({re,re2,v,nums,lit});pats.set(pre,b);
+      /* variante sans la variable de début ou de fin (quand la valeur est un bloc HTML à part) */
+      const tail=/\s*(\{\d+\})\s*$/.exec(k),head=/^\s*(\{\d+\})\s*/.exec(k);
+      if(tail&&v.indexOf(tail[1])>=0){const k2=k.slice(0,tail.index),v2=v.replace(new RegExp('\\s*'+i18nEsc(tail[1])+'\\s*$'),'');if(/[A-Za-zÀ-ÿ]{2}/.test(k2)&&!/\{\d+\}/.test(k2)&&v2!==v)extra.push([i18nNorm(k2),v2])}
+      if(head&&v.indexOf(head[1])>=0){const k2=k.slice(head[0].length),v2=v.replace(new RegExp('^\\s*'+i18nEsc(head[1])+'\\s*'),'');if(/[A-Za-zÀ-ÿ]{2}/.test(k2)&&!/\{\d+\}/.test(k2)&&v2!==v)extra.push([i18nNorm(k2),v2])}
+    }else if(k!==v)map.set(i18nNorm(k),v);
+  }
+  extra.forEach(([k,v])=>{if(!map.has(k))map.set(k,v)});
+  const all=pats.get('')||[];pats.forEach((b,k)=>{if(k!=='')pats.set(k,b.concat(all))});
+  pats.forEach(b=>b.sort((a,c)=>c.lit-a.lit));
+  return {map,pats};
+}
+/* valeur variable d'un modèle (ex. « Espèces » dans « {0} article{1} · {2} ») : traduite si c'est un texte connu */
+function i18nArg(x,d){
+  const D=I18N.map;if(!D||x.length>700||!/[A-Za-zÀ-ÿ]{2}/.test(x))return x;
+  const m=/^(\s*)([\s\S]*?)(\s*)$/.exec(x),v=D.get(i18nNorm(m[2]));
+  if(v!==undefined)return m[1]+v+m[3];
+  const r=(d||0)<4?i18nLookup(i18nNorm(m[2]),(d||0)+1):null;
+  return r===null?x:m[1]+r+m[3];
+}
+/* texte composé (phrases à la suite, « A · B · C », « Libellé : valeur », « → … ») : chaque morceau est traduit séparément, du séparateur le plus fort au plus faible */
+const I18N_SEPS=[/[.!?…]\s+(?=[A-ZÀ-ÝÉ«“‘(→])/g,/\s[·—–|]\s/g,/\s:\s/g];
+function i18nSplit(key,d){
+  let m=/^([·—–→+•]\s+)([\s\S]+)$/.exec(key);
+  if(m){const r=i18nLookup(m[2],d+1);return r===null?null:m[1]+r}
+  m=/^([\s\S]+?)(\s+[·—–:])$/.exec(key);
+  if(m){const r=i18nLookup(m[1],d+1);return r===null?null:r+m[2]}
+  for(const sep of I18N_SEPS){
+    const parts=[],seps=[];let last=0,x;sep.lastIndex=0;
+    while((x=sep.exec(key))){
+      if(/^[.!?…]/.test(x[0])){parts.push(key.slice(last,x.index+1));seps.push(x[0].slice(1))}
+      else{parts.push(key.slice(last,x.index));seps.push(x[0]===' : '?': ':x[0])}
+      last=x.index+x[0].length;
+    }
+    if(!parts.length)continue;
+    parts.push(key.slice(last));
+    let any=false;
+    const out=parts.map(p=>{const r=p.trim()?i18nLookup(p,d+1):null;if(r!==null){any=true;return r}return p});
+    if(any)return out.map((p,i)=>p+(seps[i]||'')).join('');
+  }
+  /* même texte sans (ou avec) le point final */
+  m=/^([\s\S]*[^\s.!?…])([.!?…]+)$/.exec(key);
+  if(m){const r=i18nLookup(m[1],d+1);if(r!==null)return r+m[2]}
+  else if(d>0){const r=i18nLookup(key+'.',d+1);if(r!==null)return r.replace(/\.$/,'')}
+  /* liste séparée par des virgules (« nom, SIRET, adresse ») : en dernier recours, chaque élément seul */
+  if(d<=1&&/,\s/.test(key)){
+    const it=key.split(/,\s+/);let any=false;
+    const o=it.map(x=>{const r=i18nLookup(x,d+1);if(r!==null){any=true;return r}return x});
+    if(any)return o.join(', ');
+  }
+  return null;
+}
+function i18nLookup(key,d){
+  d=d||0;
+  const D=I18N.map;let v=D.get(key);if(v!==undefined)return v;
+  const b=key.slice(0,1).toLowerCase();
+  const list=I18N.pats.get(b)||I18N.pats.get('');
+  const sub=(p,m)=>p.v.replace(/\{(\d+)\}/g,(x,n)=>{const i=p.nums.indexOf(+n);return i<0?x:i18nArg(m[i+1],d)});
+  if(list){
+    for(const p of list){const m=p.re.exec(key);if(m)return sub(p,m)}
+    for(const p of list){if(!p.re2)continue;const m=p.re2.exec(key);if(m)return sub(p,m)}
+  }
+  return d<5?i18nSplit(key,d):null;
+}
+/* traduit un texte (renvoie le texte d'origine s'il n'y a pas de traduction) */
+function tr(s){
+  if(I18N.lang==='fr'||s==null||!I18N.map)return s;
+  s=String(s);
+  const m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s);if(!m[2])return s;
+  const key=i18nNorm(m[2]);
+  let r=I18N.cache.get(key);
+  if(r===undefined){r=i18nLookup(key);if(I18N.cache.size>6000)I18N.cache.clear();I18N.cache.set(key,r)}
+  return r===null?s:m[1]+r+m[3];
+}
+/* vrai si le texte de l'élément est « fr » (ou sa traduction) : pour le code qui retrouve un titre à l'écran */
+const isT=(el,fr)=>{const t=(el.textContent||'').trim();return t===fr||t===tr(fr)};
+function i18nText(n){
+  const v=n.nodeValue;if(!v||v.length<2||!/[A-Za-zÀ-ÿ]/.test(v))return;
+  if(I18N.done.get(n)===v)return;
+  const t=tr(v);if(t!==v){I18N.orig.set(n,v);I18N.done.set(n,t);n.nodeValue=t}
+}
+function i18nAttrs(el){
+  for(const a of I18N_ATTRS){
+    const v=el.getAttribute(a);if(!v)continue;
+    let rec=I18N.av.get(el);if(rec&&rec[a]&&rec[a].t===v)continue;
+    const t=tr(v);if(t!==v){if(!rec){rec={};I18N.av.set(el,rec)}rec[a]={o:v,t};el.setAttribute(a,t)}
+  }
+}
+function i18nWalk(root){
+  if(I18N.lang==='fr'||!I18N.map||!root)return;
+  if(root.nodeType===3){const p=root.parentElement;if(!p||!p.closest(I18N_SKIP))i18nText(root);return}
+  if(root.nodeType===1){if(root.tagName==='TEXTAREA'&&!root.closest(I18N_NOATTR))i18nAttrs(root);if(root.closest(I18N_SKIP))return;i18nAttrs(root)}
+  else if(root.nodeType!==9&&root.nodeType!==11)return;
+  const w=document.createTreeWalker(root,5,{acceptNode(n){if(n.nodeType===1){if(n.matches(I18N_SKIP)){if(n.tagName==='TEXTAREA'&&!n.closest(I18N_NOATTR))i18nAttrs(n);return 2}i18nAttrs(n);return 3}return 1}});
+  let n;while((n=w.nextNode()))i18nText(n);
+}
+/* retour au texte d'origine (changement de langue) */
+function i18nRestore(root){
+  const w=document.createTreeWalker(root,5,null);let n;
+  while((n=w.nextNode())){
+    if(n.nodeType===3){const o=I18N.orig.get(n);if(o!==undefined&&I18N.done.get(n)===n.nodeValue){n.nodeValue=o;I18N.done.delete(n)}}
+    else{const rec=I18N.av.get(n);if(rec){for(const a in rec)if(n.getAttribute(a)===rec[a].t)n.setAttribute(a,rec[a].o);I18N.av.delete(n)}}
+  }
+}
+function i18nWatch(){
+  if(I18N.mo||typeof MutationObserver==='undefined')return;
+  I18N.mo=new MutationObserver(ms=>{
+    if(I18N.lang==='fr')return;
+    for(const m of ms){
+      if(m.type==='childList')m.addedNodes.forEach(n=>i18nWalk(n));
+      else if(m.type==='characterData')i18nWalk(m.target);
+      else if(m.type==='attributes'&&m.target.nodeType===1&&!m.target.closest(m.target.tagName==='TEXTAREA'?I18N_NOATTR:I18N_SKIP))i18nAttrs(m.target);
+    }
+  });
+  I18N.mo.observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:I18N_ATTRS});
+}
+async function i18nFetch(lang){
+  if(I18N.dicts[lang])return I18N.dicts[lang];
+  try{const r=await fetch('i18n/'+lang+'.json');if(!r.ok)return null;const d=await r.json();return I18N.dicts[lang]=i18nBuild(d)}catch(e){return null}
+}
+let fmt=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
+function i18nFormats(){fmt=new Intl.NumberFormat(LOC(),{style:'currency',currency:'EUR'})}
+/* applique une langue (sans redessiner : voir i18nSet) */
+function i18nApply(lang,built){
+  I18N.lang='fr';i18nRestore(document);
+  I18N.cache.clear();
+  if(lang==='fr'||!built){I18N.lang='fr';I18N.map=null;I18N.pats=null;I18N.loc='fr-FR'}
+  else{I18N.map=built.map;I18N.pats=built.pats;I18N.lang=lang;I18N.loc=LOCALES[lang]||'fr-FR'}
+  const de=document.documentElement;de.lang=I18N.lang;de.dir=I18N_RTL.indexOf(I18N.lang)>=0?'rtl':'ltr';
+  i18nFormats();
+  if(I18N.lang!=='fr'){i18nWatch();i18nWalk(document)}
+}
+async function i18nSet(lang){
+  let built=null;
+  if(lang!=='fr'){built=await i18nFetch(lang);if(!built)return false}
+  i18nApply(lang,built);
+  try{localStorage.setItem('lago-lang',lang)}catch(e){}
+  try{render()}catch(e){}
+  return true;
+}
+async function i18nBoot(){
+  let lang='fr';try{lang=localStorage.getItem('lago-lang')||'fr'}catch(e){}
+  try{
+    if(lang!=='fr'){const b=await i18nFetch(lang);if(b)i18nApply(lang,b);else lang='fr'}
+    i18nWatch();
+  }finally{document.documentElement.classList.remove('i18n-wait')}
+}
+/* alert / confirm / prompt : messages traduits */
+(()=>{for(const k of ['alert','confirm','prompt']){const f=window[k];if(typeof f!=='function')continue;window[k]=function(m,...r){return f.call(window,tr(m),...r)}}})();
+async function i18nList(){
+  try{const r=await fetch('i18n/langues.json');if(r.ok){const l=await r.json();if(Array.isArray(l)&&l.length)I18N.list=l.map(x=>[x.code||x[0],x.nom||x[1]])}}catch(e){}
+  return I18N.list;
+}
+const langLabel=()=>{const x=I18N.list.find(l=>l[0]===I18N.lang);return x?x[1]:I18N.lang};
+function langBtn(){return `<button class="thbtn langbtn" type="button" data-act="langsw" translate="no" aria-label="Langue / Language" title="Langue / Language"><span style="font-size:11px;font-weight:800;letter-spacing:.02em">${esc(I18N.lang.toUpperCase())}</span></button>`}
+function langLink(){return `<p class="glang" translate="no" style="text-align:center;margin:14px 0 0"><button type="button" class="btn ghost" data-act="langsw" style="font-size:13px">🌐 ${esc(langLabel())}</button></p>`}
+async function langMenu(){
+  const L=await i18nList();
+  showModal(`<div class="mh" translate="no"><h2>Langue · Language</h2><button class="ix" data-act="close" aria-label="Fermer">${ic('x')}</button></div><div class="list" translate="no">${L.map(l=>`<button class="row rowbtn" type="button" data-lang="${esc(l[0])}"><span class="grow"><b>${esc(l[1])}</b></span>${l[0]===I18N.lang?'<span class="muted">✓</span>':''}</button>`).join('')}</div>`);
+}
+document.addEventListener('click',async e=>{
+  const sw=e.target.closest&&e.target.closest('[data-act="langsw"]');
+  if(sw){e.preventDefault();e.stopPropagation();langMenu();return}
+  const b=e.target.closest&&e.target.closest('[data-lang]');
+  if(b&&b.closest('#modal')){e.preventDefault();e.stopPropagation();const ok=await i18nSet(b.dataset.lang);if(ok)closeModal();else{const x=b.querySelector('b');if(x)x.textContent=x.textContent+' — indisponible / unavailable'}}
+},true);
+/*i18n:fin*/
 const eur=c=>fmt.format(c/100);
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-const hm=ts=>new Date(ts).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const hm=ts=>new Date(ts).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'});
 const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const uid=()=>Math.random().toString(36).slice(2,9);
 const addDays=(ds,n)=>{const d=new Date(ds+'T12:00');d.setDate(d.getDate()+n);return dkey(d)};
-const dlong=ds=>new Date(ds+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+const dlong=ds=>new Date(ds+'T12:00').toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long'});
 /* date longue avec majuscule initiale seulement (« Samedi 28 novembre ») : en français le mois ne prend pas de majuscule */
 const dlongC=ds=>{const t=dlong(ds);return t.charAt(0).toUpperCase()+t.slice(1)};
-const dshort=ds=>new Date(ds+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+const dshort=ds=>new Date(ds+'T12:00').toLocaleDateString(LOC(),{weekday:'short',day:'numeric',month:'short'});
 const parseEur=s=>{
   /* « 1 234,50 », « 1.234,50 », « 1,234.50 », « 12,5 € » : quand les deux séparateurs sont présents, le dernier est la virgule décimale et l'autre sépare les milliers */
   let t=String(s).replace(/[\s\u00a0\u202f]/g,'');const c=t.lastIndexOf(','),d=t.lastIndexOf('.');
@@ -286,7 +510,7 @@ function showModal(html){
   if(m){
     const h2=n=>{const e=n.querySelector('h2');return e?e.textContent:''};
     const t=document.createElement('div');t.innerHTML=html;
-    const keep=!!h2(t)&&h2(t)===h2(m),st=m.scrollTop,ae=document.activeElement,aid=ae&&m.contains(ae)&&ae.id?ae.id:'';
+    const keep=!!h2(t)&&(h2(t)===h2(m)||tr(h2(t))===h2(m)),st=m.scrollTop,ae=document.activeElement,aid=ae&&m.contains(ae)&&ae.id?ae.id:'';
     let ss=null;try{if(aid&&ae.selectionStart!=null)ss=[ae.selectionStart,ae.selectionEnd]}catch(e){}
     m.innerHTML=html;m.scrollTop=keep?st:0;
     if(aid){const n=document.getElementById(aid);if(n&&m.contains(n)){try{n.focus({preventScroll:true});if(ss)n.setSelectionRange(ss[0],ss[1])}catch(e){}}}
@@ -446,7 +670,7 @@ function showReceiptBase(s,isNew){
   const cn=clientName(s.clientId);
   showModal(`${mh(isNew?'Vente enregistrée':'Ticket '+s.no)}
     ${isNew?`<div class="success">${ic('check')}<span>${eur(s.total)} encaissés${s.change?' · rendu '+eur(s.change):''}${s.pts?' · +'+s.pts+' points':''}</span></div>`:''}
-    <div class="receipt">${S.settings.logo?`<img class="logo-r" src="${S.settings.logo}" alt="">`:''}<div class="c"><b>${esc(S.settings.name)}</b></div><div class="c">${s.no} · ${new Date(s.ts).toLocaleDateString('fr-FR')} ${hm(s.ts)}</div>
+    <div class="receipt">${S.settings.logo?`<img class="logo-r" src="${S.settings.logo}" alt="">`:''}<div class="c"><b>${esc(S.settings.name)}</b></div><div class="c">${s.no} · ${new Date(s.ts).toLocaleDateString(LOC())} ${hm(s.ts)}</div>
     ${cn?`<div class="c">Client : ${esc(cn)}</div>`:''}${slotLine(s)}<hr>
     ${s.lines.map(l=>`<div class="r"><span>${l.qty} × ${esc(l.name)}</span><span>${eur(l.price*l.qty)}</span></div>`).join('')}<hr>
     ${s.disc?`<div class="r"><span>Remise ${s.discLabel}</span><span>− ${eur(s.disc)}</span></div>`:''}
@@ -483,7 +707,7 @@ function clientDetailOld(id){
   const sales=S.sales.filter(x=>x.clientId===id).sort((a,b)=>b.ts-a.ts).slice(0,6);
   showModal(`${mh(esc(c.name))}<p class="muted">${esc([c.phone,c.email].filter(Boolean).join(' · ')||'Pas de coordonnées')}</p>
     <div class="two"><div class="kpi"><div class="l">Dépensé</div><div class="v num">${eur(s.t)}</div></div><div class="kpi"><div class="l">Achats</div><div class="v">${s.n}</div></div></div>
-    <div>${sales.length?sales.map(x=>`<div class="row"><span class="grow"><b>${x.no}</b><span class="muted">${new Date(x.ts).toLocaleDateString('fr-FR')} à ${hm(x.ts)}</span></span><b class="num">${eur(x.total)}</b></div>`).join(''):'<p class="muted">Aucun achat pour le moment.</p>'}</div>
+    <div>${sales.length?sales.map(x=>`<div class="row"><span class="grow"><b>${x.no}</b><span class="muted">${new Date(x.ts).toLocaleDateString(LOC())} à ${hm(x.ts)}</span></span><b class="num">${eur(x.total)}</b></div>`).join(''):'<p class="muted">Aucun achat pour le moment.</p>'}</div>
     <button class="btn primary" data-act="sellclient" data-id="${id}">Encaisser pour ce client</button>`);
 }
 function pickClient(){
@@ -763,7 +987,7 @@ let weekOff=0;
 function monday(){const d=new Date(today()+'T12:00');d.setDate(d.getDate()-((d.getDay()+6)%7)+weekOff*7);return dkey(d)}
 function vTeam(m){
   const mo=monday(),days=Array.from({length:7},(_,i)=>addDays(mo,i));
-  const th=days.map(d=>`<th class="${d===today()?'tdy':''}">${new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short'})}<br>${+d.slice(8)}</th>`).join('');
+  const th=days.map(d=>`<th class="${d===today()?'tdy':''}">${new Date(d+'T12:00').toLocaleDateString(LOC(),{weekday:'short'})}<br>${+d.slice(8)}</th>`).join('');
   const rows=S.staff.map(s=>`<tr><td><div class="who"><span class="avatar">${initials(s.name)}</span><div><b>${esc(s.name)}</b><small>${ROLE[s.role]}</small></div></div></td>${days.map(d=>{
     const c=shiftOf(d,s.id),lab=c==='R'?'Repos':c==='L'?'Congé':SHIFT[c][0]+'<small>'+SHIFT[c][1]+'</small>';
     return `<td><button class="sh ${c}" data-act="shift" data-s="${s.id}" data-d="${d}" ${c==='L'?'disabled':''}>${lab}</button></td>`}).join('')}</tr>`).join('');
@@ -817,7 +1041,7 @@ function vVisuelOld(m){
   const issues=Object.entries(S.checks).filter(([d,x])=>x.done).sort((a,b)=>b[0].localeCompare(a[0])).flatMap(([d,x])=>Object.entries(x.items).filter(([k,i])=>i.s==='ko').map(([k,i])=>[d,k,i.note])).slice(0,4);
   const label=k=>(CHECKS.flatMap(g=>g.items).find(i=>i[0]===k)||[0,k])[1];
   m.innerHTML=head('Contrôle quotidien')+
-  (done?`<div class="banner ok"><span>Contrôle du ${dfr(CHKDAY||today())} validé par ${esc(staffOf(c.by).name)} le ${new Date(c.ts).toLocaleDateString('fr-FR')} à ${hm(c.ts)}.</span><div class="bacts"><button class="btn" data-act="m_pdf" data-k="daily">PDF</button><button class="btn" data-act="docgo" data-t="daily">Voir dans Documents</button><button class="btn" data-act="chkopen">Modifier</button></div></div>`
+  (done?`<div class="banner ok"><span>Contrôle du ${dfr(CHKDAY||today())} validé par ${esc(staffOf(c.by).name)} le ${new Date(c.ts).toLocaleDateString(LOC())} à ${hm(c.ts)}.</span><div class="bacts"><button class="btn" data-act="m_pdf" data-k="daily">PDF</button><button class="btn" data-act="docgo" data-t="daily">Voir dans Documents</button><button class="btn" data-act="chkopen">Modifier</button></div></div>`
    :`<div class="prog"><div class="bar"><i style="width:${Math.round(n/tot*100)}%"></i></div><b class="num">${n}/${tot}</b></div>`)+
   CHECKS.map(g=>`<div class="card" style="margin-bottom:14px"><h3><span class="gic">${gIcon(g.g)}</span>${g.g}</h3>${g.items.map(([k,l,t])=>{const a=c.items[k];
     return `<div class="chk"><div class="q">${l}</div><div class="yn"><button class="ok ${a&&a.s==='ok'?'on':''}" data-act="chk" data-k="${k}" data-s="ok" ${done?'disabled':''}>Conforme</button>
@@ -1144,7 +1368,7 @@ function clientDetail(id){
   showModal(`${mh(esc(c.name))}
     <div class="loy"><div><div class="lab">Points fidélité</div><div class="big num">${c.pts}</div></div><span class="pill ${lv?'ok':''}">${lv?'Palier '+esc(lv.name):'Nouveau'}</span></div>
     <div class="bar"><i style="width:${pct}%"></i></div>
-    ${c.src==='web'?`<p class="muted" style="margin:2px 0 8px">Fiche créée par le client sur la page d’inscription${c.rg?' le '+new Date(c.rg).toLocaleDateString('fr-FR'):''}.</p>`:''}<p class="muted">${nx?`Plus que ${nx.pts-c.pts} point${nx.pts-c.pts>1?'s':''} pour ${eur(nx.amt)} offerts (palier ${esc(nx.name)}).`:'Palier maximum atteint.'}</p>
+    ${c.src==='web'?`<p class="muted" style="margin:2px 0 8px">Fiche créée par le client sur la page d’inscription${c.rg?' le '+new Date(c.rg).toLocaleDateString(LOC()):''}.</p>`:''}<p class="muted">${nx?`Plus que ${nx.pts-c.pts} point${nx.pts-c.pts>1?'s':''} pour ${eur(nx.amt)} offerts (palier ${esc(nx.name)}).`:'Palier maximum atteint.'}</p>
     ${rw.length?`<div class="rwd">${rw.map(r=>`<span class="pill warn">${eur(palOf(r.pal).amt)} offerts disponibles</span>`).join('')}</div>`:''}
     <div class="two"><div class="kpi"><div class="l">Dépensé</div><div class="v num">${eur(s.t)}</div></div><div class="kpi"><div class="l">Achats</div><div class="v">${s.n}</div></div></div>
     <form id="cedit" data-id="${id}"><div class="field"><label for="en">Nom</label><input id="en" required value="${esc(c.name)}"></div>
@@ -1154,7 +1378,7 @@ function clientDetail(id){
       <div class="field"><label for="eno">Note</label><input id="eno" value="${esc(c.note||'')}" placeholder="Allergie, habitudes, préférences"></div>
       <label class="check"><input type="checkbox" id="eo" ${c.optin?'checked':''}>Accepte de recevoir des e-mails</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit" style="flex:1">Enregistrer la fiche</button><button class="btn primary" type="button" data-act="sellclient" data-id="${id}" style="flex:1">Encaisser</button></div></form>
-    <div><div class="lab" style="margin-bottom:4px">Derniers achats</div>${sales.length?sales.map(x=>`<div class="row"><span class="grow"><b>${x.no}</b><span class="muted">${new Date(x.ts).toLocaleDateString('fr-FR')} à ${hm(x.ts)}</span></span><b class="num">${eur(x.total)}</b></div>`).join(''):'<p class="muted">Aucun achat pour le moment.</p>'}</div>`);
+    <div><div class="lab" style="margin-bottom:4px">Derniers achats</div>${sales.length?sales.map(x=>`<div class="row"><span class="grow"><b>${x.no}</b><span class="muted">${new Date(x.ts).toLocaleDateString(LOC())} à ${hm(x.ts)}</span></span><b class="num">${eur(x.total)}</b></div>`).join(''):'<p class="muted">Aucun achat pour le moment.</p>'}</div>`);
 }
 
 /* ---------- programme de fidélité ---------- */
@@ -1163,14 +1387,14 @@ function vLoyalty(m){
   const sample=palierMail({name:'Camille Martin'},PAL[1]);
   m.innerHTML=`<div class="hero"><div><h2>${S.settings.ppe===1?'1 € dépensé = 1 point':'1 € dépensé = '+String(S.settings.ppe).replace('.',',')+' points'}</h2><p>Chaque palier offre une remise utilisable en caisse sur le ticket suivant.</p></div></div>
   <div class="home" style="margin-bottom:14px">${PAL.map((p,i)=>`<div class="card"><span class="pill ${i?'ok':'warn'}">Palier ${esc(p.name)}</span><div class="big num" style="margin:8px 0 2px">${p.pts} points</div>
-    <p><b>${eur(p.amt)} offerts</b> sur un ticket</p><p class="muted">${S.clients.filter(c=>c.pts>=p.pts).length} client${S.clients.filter(c=>c.pts>=p.pts).length>1?'s ont':' a'} atteint ce palier</p></div>`).join('')}</div>
+    <p><b>${eur(p.amt)} offerts</b> sur un ticket</p><p class="muted">${(n=>n>1?n+' clients ont atteint ce palier':n+' client a atteint ce palier')(S.clients.filter(c=>c.pts>=p.pts).length)}</p></div>`).join('')}</div>
   <div class="cols"><div class="card"><h3>E-mail automatique aux paliers</h3>
     <label class="check"><input type="checkbox" id="automail" ${S.settings.autoMail?'checked':''}>Envoyer un e-mail quand un client atteint un palier</label>
     <div class="lab" style="margin-bottom:6px">Exemple pour Camille Martin</div><div class="mailprev"><b>${esc(sample.subject)}</b>\n\n${esc(sample.body)}</div>
     <p class="muted" style="margin-top:10px;font-size:13px">Seuls les clients qui ont accepté les e-mails et dont l’adresse est connue le reçoivent. L’e-mail part vraiment une fois l’envoi d’e-mails configuré (Paramètres › E-mails).</p></div>
    <div class="card"><h3>Meilleurs clients</h3>${top.map(c=>{const nx=nextPal(c.pts),lv=level(c.pts),base=lv?lv.pts:0,pc=nx?Math.round((c.pts-base)/(nx.pts-base)*100):100;
      return `<button class="rowbtn" data-act="client" data-id="${c.id}" style="display:block;margin-bottom:12px"><div class="mrow" style="margin:0"><span><b>${esc(c.name)}</b> <span class="muted">${lv?esc(lv.name):'Nouveau'}</span></span><b class="num">${c.pts} pts</b><div class="bar"><i style="width:${pc}%"></i></div></div></button>`}).join('')}</div></div>
-  <div class="card"><h3>Derniers e-mails automatiques</h3>${autos.map(x=>`<button class="row rowbtn" data-act="mail" data-id="${x.id}"><span class="grow"><b>${esc(x.subject)}</b><span class="muted">${esc(x.to)} · ${new Date(x.ts).toLocaleDateString('fr-FR')} ${hm(x.ts)}</span></span><span class="pill ${x.st==='ok'?'ok':x.st==='pending'?'warn':'bad'}">${x.st==='ok'?'Envoyé':x.st==='pending'?'En cours':'Non envoyé'}</span></button>`).join('')||'<p class="muted">Aucun pour le moment. Ils apparaissent quand un client franchit un palier en caisse.</p>'}</div>`;
+  <div class="card"><h3>Derniers e-mails automatiques</h3>${autos.map(x=>`<button class="row rowbtn" data-act="mail" data-id="${x.id}"><span class="grow"><b>${esc(x.subject)}</b><span class="muted">${esc(x.to)} · ${new Date(x.ts).toLocaleDateString(LOC())} ${hm(x.ts)}</span></span><span class="pill ${x.st==='ok'?'ok':x.st==='pending'?'warn':'bad'}">${x.st==='ok'?'Envoyé':x.st==='pending'?'En cours':'Non envoyé'}</span></button>`).join('')||'<p class="muted">Aucun pour le moment. Ils apparaissent quand un client franchit un palier en caisse.</p>'}</div>`;
 }
 
 /* ---------- mailing ---------- */
@@ -1252,7 +1476,7 @@ function vMailing(m){
     <div class="mmtest"><input id="mmtest" type="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="${esc(mailOf(ME))}" placeholder="Adresse pour le test" aria-label="Adresse pour le test"><button type="button" class="btn" data-act="mmtest" ${on?'':'disabled'}>Envoyer un test</button></div>
     <p class="muted" id="mmtmsg" role="status" style="min-height:18px;margin:6px 0 0;font-size:13px">${on?'Le test part tout de suite, avec les vraies images : c’est le meilleur moyen de vérifier le rendu.':''}</p></div>
    <div class="card"><h3>Aperçu</h3><p class="muted" id="mmpsub" style="margin:0 0 8px;font-size:13px"></p><div class="mlprev" id="mmprev" aria-label="Aperçu du message"></div></div></div>
-  <div class="card"><h3>Historique</h3>${hist.map(x=>`<button class="row rowbtn" data-act="mail" data-id="${x.id}"><span class="grow"><b>${esc(x.subject)}</b><span class="muted">${esc(x.to)} · ${new Date(x.ts).toLocaleDateString('fr-FR')} ${hm(x.ts)}</span></span><span class="pill ${x.kind==='auto'?'':'warn'}">${x.kind==='auto'?'Automatique':'Campagne'}</span></button>`).join('')||'<p class="muted">Aucun e-mail envoyé pour le moment.</p>'}</div>`;
+  <div class="card"><h3>Historique</h3>${hist.map(x=>`<button class="row rowbtn" data-act="mail" data-id="${x.id}"><span class="grow"><b>${esc(x.subject)}</b><span class="muted">${esc(x.to)} · ${new Date(x.ts).toLocaleDateString(LOC())} ${hm(x.ts)}</span></span><span class="pill ${x.kind==='auto'?'':'warn'}">${x.kind==='auto'?'Automatique':'Campagne'}</span></button>`).join('')||'<p class="muted">Aucun e-mail envoyé pour le moment.</p>'}</div>`;
   mcPrev();
 }
 function mcMailRows(x){
@@ -1263,7 +1487,7 @@ function mcMailRows(x){
 }
 function showMail(id){
   const x=S.mails.find(y=>y.id===id);if(!x)return;
-  showModal(`${mh('E-mail')}<div class="sum"><div class="r"><span>De</span><b>${esc(mlMailStr())}</b></div><div class="r"><span>À</span><b>${esc(x.to)}${x.email?' · '+esc(x.email):''}</b></div><div class="r"><span>Date</span><b>${new Date(x.ts).toLocaleDateString('fr-FR')} ${hm(x.ts)}</b></div>${mcMailRows(x)}</div>
+  showModal(`${mh('E-mail')}<div class="sum"><div class="r"><span>De</span><b>${esc(mlMailStr())}</b></div><div class="r"><span>À</span><b>${esc(x.to)}${x.email?' · '+esc(x.email):''}</b></div><div class="r"><span>Date</span><b>${new Date(x.ts).toLocaleDateString(LOC())} ${hm(x.ts)}</b></div>${mcMailRows(x)}</div>
     <div class="mailprev"><b>${esc(x.subject)}</b>\n\n${esc(x.body)}</div><button class="btn" data-act="close">Fermer</button>`);
 }
 /* ---- moteur : un e-mail à la fois, cadence réglée pour EmailJS, pause / reprise ---- */
@@ -1582,7 +1806,7 @@ const swatch=c=>`<i class="bw" style="background:${c}"></i>`;
 function slotLine(s){
   if(!s.slot)return '';
   const [dt,st]=[s.slot.split('|')[0],+s.slot.split('|')[1]],dur=s.dur||60,b=bracelet(st,dur);
-  return `<div class="c">Créneau ${fm(st)} à ${fm(st+dur)} le ${new Date(dt+'T12:00').toLocaleDateString('fr-FR')}</div><div class="c"><b>${esc(b.label)}</b>, ${b.valid}</div>`;
+  return `<div class="c">Créneau ${fm(st)} à ${fm(st+dur)} le ${new Date(dt+'T12:00').toLocaleDateString(LOC())}</div><div class="c"><b>${esc(b.label)}</b>, ${b.valid}</div>`;
 }
 function slotOk(T){
   if(!T.jumpers)return true;
@@ -1875,7 +2099,7 @@ function vHomeBase(m){
 
 /* ---------- planning clients façon Qweekle : grille horaire par colonnes ---------- */
 const RH=26;
-const wdS=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short'}).replace('.','');
+const wdS=d=>new Date(d+'T12:00:00').toLocaleDateString(LOC(),{weekday:'short'}).replace('.','');
 function layoutBlocks(items){
   items.sort((a,b)=>a.s-b.s||b.e-a.e);
   let cl=[],cend=0;
@@ -1889,7 +2113,8 @@ function drawChips(){
   drawSubs();
 }
 /* ---------- planning staff façon feuille « Vacances de la Toussaint » ---------- */
-const DAYN=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+const trArr=a=>new Proxy(a,{get:(t,k)=>typeof k==='string'&&/^\d+$/.test(k)?tr(t[k]):t[k]});
+const DAYN=trArr(['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche']);
 const PSL=['10h-12h','12h-14h','14h-16h','16h-18h','18h-20h','20h-22h','22h-00h'];
 const PCOL=['#FF2D2D','#FFE600','#18E018','#FF9A00','#4DB8F3','#FF00FF','#351C75','#46BDC6'];
 const scolBase=s=>s.color||PCOL[Math.max(0,S.staff.indexOf(s))%PCOL.length];
@@ -1921,7 +2146,7 @@ function shiftOf(ds,id){if(onLeave(id,ds))return'L';return cellsOf(planFor(ds),d
 function staffAtBase(ds,h){const p=planFor(ds),d=dowOf(ds),c=(p.cells[d]||{})[Math.floor((h-10)/2)]||{};return Math.floor((h-10)/2)<nrows(p,d)?S.staff.filter(s=>c[s.id]==='w'&&!onLeave(s.id,ds)):[]}
 function shiftLabel(ds,id){const c=cellsOf(planFor(ds),ds,id);if(!c.length)return'';const a=Math.min(...c.map(x=>x[0])),b=Math.max(...c.map(x=>x[0])),e=12+2*b;return(10+2*a)+'h–'+(e>=24?'00':e)+'h'}
 function planHours(p,id){let w=0,g=0;Object.entries(p.cells).forEach(([d,rows])=>Object.entries(rows).forEach(([i,c])=>{if(+i<nrows(p,d)){if(c[id]==='w')w+=2;else if(c[id]==='g')g+=2}}));return{w,g}}
-const prange=p=>p.from?'Du '+new Date(p.from+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+' au '+new Date(p.to+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'}):'Appliquée en dehors des périodes spéciales';
+const prange=p=>p.from?'Du '+new Date(p.from+'T12:00').toLocaleDateString(LOC(),{day:'numeric',month:'long'})+' au '+new Date(p.to+'T12:00').toLocaleDateString(LOC(),{day:'numeric',month:'long'}):'Appliquée en dehors des périodes spéciales';
 let planSel=null;
 function curPlan(){let p=S.plans.find(x=>x.id===planSel);if(!p){p=S.plans.find(x=>x.base)||planFor(today());planSel=p.id}return p}
 function dayCard(p,d,ds){
@@ -2190,7 +2415,7 @@ document.addEventListener('submit',e=>{
 });
 
 /* ---------- Contrôle : sous-menus, rapports, PDF, IA ---------- */
-const MOIS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const MOIS=new Proxy(['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'],{get:(a,k)=>typeof k==='string'&&/^\d+$/.test(k)?tr(a[k]):a[k]});
 const MPTS=['Toiles des trampolines (usure, déchirures)','Ressorts et élastiques','Cadres et structures métalliques','Protections de cadre (mousses de recouvrement)','Filets de sécurité','Fosses à mousse','Structures gonflables (Airtrack)','Parcours Ninja / escalade','Sols et revêtements','Éclairage et sorties de secours','Extincteurs et trousse de secours','Signalétique et règlement affiché','Vestiaires, sanitaires, casiers'];
 const ITYPES=['Chute','Collision','Entorse / foulure','Choc à la tête','Coupure / plaie','Malaise','Autre'];
 const ISECOURS=['Glace','Désinfection','Pansement','Repos','Appel des secours (15 / 18)','Parents prévenus','Aucun'];
@@ -2210,7 +2435,7 @@ const staffSel=(f,v,ph='Choisir')=>`<select data-f="${f}"><option value="">${ph}
 const fl=(l,i)=>`<div class="field"><label>${l}</label>${i}</div>`;
 const tg=(p,list,arr)=>`<div class="tgs">${list.map(x=>`<button type="button" class="tg ${(arr||[]).includes(x)?'on':''}" data-act="m_tg" data-p="${p}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
 const rd=(p,list,val)=>`<div class="tgs">${list.map(x=>`<button type="button" class="tg ${val===x?'on':''}" data-act="m_set" data-p="${p}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
-const dfr=d=>d?new Date(d+'T12:00:00').toLocaleDateString('fr-FR'):'';
+const dfr=d=>d?new Date(d+'T12:00:00').toLocaleDateString(LOC()):'';
 const monRec=()=>{const k=ctl.mon;if(!S.monthly[k])S.monthly[k]={date:today(),by:curStaff(),items:{},p1:'',p2:'',obs:'',fix:'',zone:'',conf:'',writer:curStaff(),signed:0};return S.monthly[k]};
 const monLabel=k=>MOIS[+k.slice(5)-1]+' '+k.slice(0,4);
 
@@ -2227,7 +2452,7 @@ function vVisuel(m){
   const issues=Object.entries(S.checks).filter(([d,x])=>x.done).sort((a,b)=>b[0].localeCompare(a[0])).flatMap(([d,x])=>Object.entries(x.items).filter(([k,i])=>i.s==='ko').map(([k,i])=>[d,k,i.note])).slice(0,4);
   const label=k=>(CHECKS.flatMap(g=>g.items).find(i=>i[0]===k)||[0,k])[1];
   m.innerHTML=chkDayBar()+`<div class="impo"><span class="pill warn">Important</span><span>À réaliser chaque jour avant l’ouverture.</span><button class="btn" data-act="m_pdf" data-k="daily">${ic('check')}PDF du jour</button></div>`+
-  (done?`<div class="banner ok"><span>Contrôle du ${dfr(CHKDAY||today())} validé par ${esc(staffOf(c.by).name)} le ${new Date(c.ts).toLocaleDateString('fr-FR')} à ${hm(c.ts)}.</span><div class="bacts"><button class="btn" data-act="m_pdf" data-k="daily">PDF</button><button class="btn" data-act="docgo" data-t="daily">Voir dans Documents</button><button class="btn" data-act="chkopen">Modifier</button></div></div>`
+  (done?`<div class="banner ok"><span>Contrôle du ${dfr(CHKDAY||today())} validé par ${esc(staffOf(c.by).name)} le ${new Date(c.ts).toLocaleDateString(LOC())} à ${hm(c.ts)}.</span><div class="bacts"><button class="btn" data-act="m_pdf" data-k="daily">PDF</button><button class="btn" data-act="docgo" data-t="daily">Voir dans Documents</button><button class="btn" data-act="chkopen">Modifier</button></div></div>`
    :`<div class="prog"><div class="bar"><i style="width:${Math.round(n/tot*100)}%"></i></div><b class="num">${n}/${tot}</b></div>`)+
   CHECKS.map(g=>`<div class="card" style="margin-bottom:14px"><h3><span class="gic">${gIcon(g.g)}</span>${g.g}</h3>${g.items.map(([k,l,t])=>{const a=c.items[k];
     return `<div class="chk"><div class="q">${l}</div><div class="yn"><button class="ok ${a&&a.s==='ok'?'on':''}" data-act="chk" data-k="${k}" data-s="ok" ${done?'disabled':''}>Conforme</button>
@@ -2261,7 +2486,7 @@ function vMensuel(m){
    ${fl('Zone condamnée (le cas échéant)',`<input data-f="mon.zone" value="${esc(r.zone)}">`)}
    ${fl('Structure conforme à l’ouverture au public ?',rd('mon.conf',['Oui','Non'],r.conf))}
    ${aiOk()?`<button class="btn ai" data-act="m_ai" data-k="mon" ${ctl.busy?'disabled':''}>${ic('wave')}Analyse IA du mois</button><div class="aiout" id="aiout">${esc(ctl.aiOut)}</div>`:''}</div>
-  <div class="card"><h3>Signature</h3><div class="g2">${fl('Rédigé par',staffSel('mon.writer',r.writer))}<div class="field"><label>Statut</label><div class="muted">${r.signed?'Signé le '+new Date(r.signed).toLocaleString('fr-FR'):'Non signé'} ${nc?'· '+nc+' point(s) NC':''}</div></div></div>
+  <div class="card"><h3>Signature</h3><div class="g2">${fl('Rédigé par',staffSel('mon.writer',r.writer))}<div class="field"><label>Statut</label><div class="muted">${r.signed?'Signé le '+new Date(r.signed).toLocaleString(LOC()):'Non signé'} ${nc?'· '+nc+' point(s) NC':''}</div></div></div>
    <div class="acts"><button class="btn primary" data-act="m_sign">${r.signed?'Signer à nouveau':'Valider et signer'}</button><button class="btn" data-act="m_pdf" data-k="monthly">${ic('check')}Exporter en PDF</button></div></div>`;
 }
 
@@ -2285,7 +2510,7 @@ function vIncident(m){
    ${fl('Description des faits',`<textarea data-f="inc.desc" id="incdesc" rows="4">${esc(d.desc)}</textarea>`)}
    ${fl('Douleur ressentie : <b class="num">'+(d.pain==null?'non précisée':d.pain+' / 10')+'</b>',`<div class="tgs">${Array.from({length:11},(_,i)=>`<button type="button" class="tg sm ${d.pain===i?'on':''}" data-act="m_pain" data-v="${i}">${i}</button>`).join('')}</div>`)}</div>
   <div class="card" style="margin-bottom:14px"><h3>Premiers secours</h3>${fl('Gestes réalisés',tg('inc.secours',ISECOURS,d.secours))}${fl('Secouriste',staffSel('inc.secouriste',d.secouriste))}</div>
-  <div class="card"><h3>Signature</h3><p class="muted">${d.signed?'Signé le '+new Date(d.signed).toLocaleString('fr-FR')+' par '+esc(sname(d.writer)):'Non signé'}</p>
+  <div class="card"><h3>Signature</h3><p class="muted">${d.signed?'Signé le '+new Date(d.signed).toLocaleString(LOC())+' par '+esc(sname(d.writer)):'Non signé'}</p>
    <div class="acts"><button class="btn primary" data-act="m_incsave">Enregistrer et signer</button><button class="btn" data-act="m_pdf" data-k="incdraft">${ic('check')}PDF</button>${S.incidents.some(x=>x.id===d.id)?`<button class="btn" data-act="m_incdel" data-id="${d.id}">${ic('trash')}Supprimer</button>`:''}</div></div>`;
 }
 
@@ -2515,7 +2740,7 @@ function pdfBuild(title,sub,foot,fn,o){
   const renderAt=d=>{D=d;pages.length=0;imgs.length=0;for(const q in pim)delete pim[q];np();fn(w)};
   if(V2){const tries=[1.3,1.2,1.1,1,.92,.85,.78];renderAt(tries[tries.length-1]);const nMin=pages.length;for(const d of tries){if(nMin>1&&d>1)continue;renderAt(d);if(pages.length<=nMin)break}}else{np();fn(w)}
   const N=pages.length;
-  if(V2){const gen='Document généré par Lago le '+new Date().toLocaleDateString('fr-FR')+' à '+hm(Date.now());
+  if(V2){const gen='Document généré par Lago le '+new Date().toLocaleDateString(LOC())+' à '+hm(Date.now());
     pages.forEach((p,i)=>{cur=p;rect(M,52,W-2*M,.7,HAIR);const pg='Page '+(i+1)+' / '+N;op(M,38,clip((st.name||'We Fly')+'  ·  '+foot,W-2*M-tw(pg,8,1)-24,8,0),8,0,MUT);opR(W-M,38,pg,8,1,MUT);op(M,26,gen,7.5,0,'0.58 0.62 0.7')})}
   else pages.forEach((p,i)=>{cur=p;rect(M,40,W-2*M,.8,'0.85 0.88 0.93');op(M,28,(st.name||'WE FLY').toUpperCase()+' / '+foot,8,0,'0.5 0.55 0.65');const t='Page '+(i+1)+'/'+N;op(W-M-t.length*4.4,28,t,8,0,'0.5 0.55 0.65')});
   let out='%PDF-1.4\n',off=[];const add=s=>{off.push(out.length);out+=(off.length)+' 0 obj\n'+s+'\nendobj\n'};
@@ -2531,7 +2756,7 @@ endstream`));
   const xr=out.length;out+=`xref\n0 ${off.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${off.length+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
   const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u;
 }
-const pdfLong=k=>{try{const s=new Date(k+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});if(s==='Invalid Date')return dfr(k);return s.charAt(0).toUpperCase()+s.slice(1)}catch(e){return dfr(k)}};
+const pdfLong=k=>{try{const s=new Date(k+'T12:00:00').toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long',year:'numeric'});if(s==='Invalid Date')return dfr(k);return s.charAt(0).toUpperCase()+s.slice(1)}catch(e){return dfr(k)}};
 const pdfN=(n,a,b)=>n+' '+(n>1?(b||a+'s'):a);
 function pdfFor(k,id){
   if(k==='daily'){const c=ensureCheck(),day=CHKDAY||today(),by=c.by?sname(c.by):'';
@@ -2553,7 +2778,7 @@ function pdfFor(k,id){
       MPTS.forEach((l,i)=>w.chk((i+1)+'. '+l,r.items[i]||'-'));
       w.sec('Observations et suites');w.box('Observations',r.obs);w.box('Action corrective',r.fix);
       w.fields([['Zone condamnée',r.zone],['Structure conforme',r.conf],['Rédigé par',sname(r.writer)]],3);
-      w.seal([['Rédigé par',sname(r.writer||r.by),r.signed?'Signé électroniquement le '+new Date(r.signed).toLocaleDateString('fr-FR'):'Non signé',r.signed?'ok':'mute']])},{v2:1,badge,ref:'CM-'+String(ctl.mon).replace(/-/g,'')})]}
+      w.seal([['Rédigé par',sname(r.writer||r.by),r.signed?'Signé électroniquement le '+new Date(r.signed).toLocaleDateString(LOC()):'Non signé',r.signed?'ok':'mute']])},{v2:1,badge,ref:'CM-'+String(ctl.mon).replace(/-/g,'')})]}
   const d=k==='inc'?S.incidents.find(x=>x.id===id):k==='incdraft'?ctl.inc:k==='mnt'?S.maint.find(x=>x.id===id):ctl.mnt;if(!d)return null;
   if(k==='inc'||k==='incdraft')return['Rapport incident-'+d.date,pdfBuild('RAPPORT D’INCIDENT',pdfLong(d.date)+'  ·  '+(d.time||''),'RAPPORT D’INCIDENT',w=>{
     w.meta([['Lieu',S.settings.name],['Date et heure',dfr(d.date)+' à '+d.time],['Rédigé par',sname(d.writer)]]);
@@ -2562,7 +2787,7 @@ function pdfFor(k,id){
     w.sec('Personne concernée');w.fields([['Type',d.who],['Nom',d.nom],['Prénom',d.prenom],['Date de naissance',dfr(d.naiss)],['Téléphone',d.tel]],3);
     w.sec('Incident');w.chips('Type d’incident',[...(d.types||[]),...(d.autre?[d.autre]:[])]);w.box('Description',d.desc);w.scale('Douleur ressentie',d.pain,10);
     w.sec('Premiers secours');w.chips('Gestes réalisés',d.secours);w.fields([['Secouriste',sname(d.secouriste)]],3);
-    w.seal([['Rédacteur du rapport',sname(d.writer),d.signed?'Signé électroniquement le '+new Date(d.signed).toLocaleString('fr-FR'):'Non signé',d.signed?'ok':'mute']]);
+    w.seal([['Rédacteur du rapport',sname(d.writer),d.signed?'Signé électroniquement le '+new Date(d.signed).toLocaleString(LOC()):'Non signé',d.signed?'ok':'mute']]);
     (d.scans||[]).forEach((sc,i)=>w.img(sc.u,sc.w,sc.h,'Rapport papier numérisé - page '+(i+1)+' sur '+d.scans.length))},{v2:1,badge:d.signed?['SIGNÉ','ok']:['BROUILLON','mute'],ref:'INC-'+String(d.date||'').replace(/-/g,'')+'-'+String(d.time||'').replace(':','')})];
   return['Rapport maintenance-'+d.date,pdfBuild('RAPPORT DE MAINTENANCE',pdfLong(d.date),'RAPPORTS DE MAINTENANCE',w=>{
     w.meta([['Date',dfr(d.date)],['Équipement',mntEq(d)],['Nature de l’intervention',d.type],['Technicien',d.tech]]);
@@ -2776,7 +3001,7 @@ document.addEventListener('submit',e=>{
 
 /* ====== P : sous-catégories, comptes, menu déroulant, personnalisation, horaires ====== */
 ROLEMODE='operator';PROF='-';
-const dayShort=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const dayShort=trArr(['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi']);
 const hmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const pmm=s=>{const [h,m]=String(s||'0:0').split(':');return (+h||0)*60+(+m||0)};
 const canEdit=()=>isAdmin()||perm('gestion:edit');
@@ -2945,7 +3170,7 @@ function vSetAccBase(m){
   const L=accs(),pend=L.filter(a=>a.status==='pending'),rest=L.filter(a=>a.status!=='pending');
   const po=(sel)=>`<option value="">Aucun accès</option>${(S.profiles||[]).map(p=>`<option value="${p.id}" ${sel===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}<option value="admin" ${sel==='admin'?'selected':''}>Administrateur (accès complet)</option>`;
   m.innerHTML=`<div class="card" style="margin-bottom:14px"><h3>Demandes à valider ${pend.length?`<span class="pill warn">${pend.length}</span>`:''}</h3>
-   ${pend.length?pend.map(a=>`<div class="row">${avA(a,0)}<span class="grow"><b>${esc(a.name)}</b><span class="muted">${esc(a.ident)} · demandé le ${new Date(a.ts).toLocaleDateString('fr-FR')}</span></span><select id="acp${a.id}">${po(((S.profiles||[])[0]||{}).id)}</select><button class="btn primary" data-act="ac_ok" data-id="${a.id}">Valider</button><button class="btn" data-act="ac_no" data-id="${a.id}">Refuser</button></div>`).join(''):'<p class="muted">Aucune demande en attente.</p>'}</div>
+   ${pend.length?pend.map(a=>`<div class="row">${avA(a,0)}<span class="grow"><b>${esc(a.name)}</b><span class="muted">${esc(a.ident)} · demandé le ${new Date(a.ts).toLocaleDateString(LOC())}</span></span><select id="acp${a.id}">${po(((S.profiles||[])[0]||{}).id)}</select><button class="btn primary" data-act="ac_ok" data-id="${a.id}">Valider</button><button class="btn" data-act="ac_no" data-id="${a.id}">Refuser</button></div>`).join(''):'<p class="muted">Aucune demande en attente.</p>'}</div>
    <div class="card" style="margin-bottom:14px"><h3>Comptes</h3>${rest.map(a=>`<div class="row">${avA(a,0)}<span class="grow"><b>${esc(a.name)}</b><span class="muted">${esc(a.ident)} ${a.status==='off'?'· désactivé':''} ${a.pwd?'':'· sans mot de passe'} ${mailOf(a)?'':'· sans e-mail'}</span></span>
      <select data-acprof="${a.id}" aria-label="Accès">${po(a.admin?'admin':a.profileId)}</select>
      <select data-acstaff="${a.id}" aria-label="Employé lié"><option value="">Employé : —</option>${(S.staff||[]).map(s=>`<option value="${s.id}" ${a.staffId===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
@@ -3095,7 +3320,7 @@ function leftFor(date,start,dur){let mx=0;for(let t=start;t<start+dur;t+=STEP){i
   return S.settings.cap-mx}
 
 /* ====== Q : stats, inventaire, devis, mur d'équipe, IA vocale, photos, import Qweekle, ludique ====== */
-const eurN=c=>(c/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const eurN=c=>(c/100).toLocaleString(LOC(),{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 function saveBytes(name,bytes,type){
   return (async()=>{
     if(!DL&&window.claude&&claude.use){try{DL=await claude.use('downloads')}catch(e){}}
@@ -3121,7 +3346,7 @@ function boardHtml(){
   const L=(boardPurge(),boardL().filter(x=>boardAlive(x))).sort((a,b)=>(b.ts)-(a.ts)).slice(0,8),n=unreadN();
   return `<section class="board card"><div class="bh"><h3>${ic('users')}Messages de l’équipe ${n?`<span class="pill warn">${n} nouveau${n>1?'x':''}</span>`:''}</h3></div>
    <form id="bform" class="bcomp">${avA(ME)}<textarea id="btext" rows="1" placeholder="Laissez un message à l’équipe : ex. caisse faite, problème de lumière à régler…" maxlength="400"></textarea><div class="bc2"><span></span><button class="btn primary" type="submit">Publier</button></div></form>
-   <div class="blist">${L.length?L.map(x=>{const a=accs().find(y=>y.id===x.accId);return `<div class="bmsg ${x.ts>(ME&&ME.seen||0)&&ME&&x.accId!==ME.id?'new':''}">${avA(a||{name:x.name})}<div class="bb"><div class="bm"><b>${esc(x.name)}</b><span class="muted">${new Date(x.ts).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'})}</span></div><p>${esc(x.text)}</p></div><div class="ba">${ME&&(isAdmin()||x.accId===ME.id)?`<button class="btn" data-act="bdel" data-id="${x.id}" aria-label="Supprimer">${ic('trash')}</button>`:''}</div></div>`}).join(''):'<p class="muted">Aucun message pour le moment.</p>'}</div></section>`;
+   <div class="blist">${L.length?L.map(x=>{const a=accs().find(y=>y.id===x.accId);return `<div class="bmsg ${x.ts>(ME&&ME.seen||0)&&ME&&x.accId!==ME.id?'new':''}">${avA(a||{name:x.name})}<div class="bb"><div class="bm"><b>${esc(x.name)}</b><span class="muted">${new Date(x.ts).toLocaleString(LOC(),{weekday:'short',hour:'2-digit',minute:'2-digit'})}</span></div><p>${esc(x.text)}</p></div><div class="ba">${ME&&(isAdmin()||x.accId===ME.id)?`<button class="btn" data-act="bdel" data-id="${x.id}" aria-label="Supprimer">${ic('trash')}</button>`:''}</div></div>`}).join(''):'<p class="muted">Aucun message pour le moment.</p>'}</div></section>`;
 }
 document.addEventListener('submit',e=>{if(e.target.id!=='bform'||!ME)return;e.preventDefault();const t=$('#btext').value.trim();if(!t)return;
   boardL().push({id:uid(),accId:ME.id,name:ME.name,text:t,urgent:false,ts:Date.now(),done:false});save();ME.seen=Date.now();save();vHome($('#main'));toast('Message publié')});
@@ -3198,7 +3423,7 @@ function countUpBase(el){
   const txt=el.textContent,mt=txt.match(/[\d   ]+(?:,\d+)?/);if(!mt)return;
   const raw=mt[0],dec=(raw.split(',')[1]||'').length,val=parseFloat(raw.replace(/[\s  ]/g,'').replace(',','.'));if(!isFinite(val)||val===0)return;
   const pre=txt.slice(0,mt.index),post=txt.slice(mt.index+raw.length),t0=performance.now(),D=700;
-  const f=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+  const f=v=>v.toLocaleString(LOC(),{minimumFractionDigits:dec,maximumFractionDigits:dec});
   const step=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);el.textContent=pre+f(val*e)+post;if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step);
 }
 NAV.splice(NAV.length-1,0,['stats','Statistiques','chart','Stats']);VIEWS.stats=vStats;
@@ -3207,8 +3432,8 @@ MTL.splice(MTL.length-1,0,['Statistiques','chart','stats','',[]]);
 let stTab='pilotage';
 const STTABS=[['pilotage','Pilotage'],['ventes','Ventes'],['categories','Catégories'],['frequentation','Fréquentation'],['clients','Clients'],['exploitation','Exploitation']];
 const sxDay=s=>dkey(new Date(s.ts)),sxTk=s=>!s.qw&&s.ty!=='av';
-const sxWd=d=>(new Date(d+'T12:00').getDay()+6)%7,WDN=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
-const sxPct=(a,b)=>b?Math.round(a/b*100):0,sxN=n=>Math.round(n).toLocaleString('fr-FR'),sxS=(n,w)=>n>1?w+'s':w;
+const sxWd=d=>(new Date(d+'T12:00').getDay()+6)%7,WDN=new Proxy(['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'],{get:(a,k)=>typeof k==='string'&&/^\d+$/.test(k)?tr(a[k]):a[k]});
+const sxPct=(a,b)=>b?Math.round(a/b*100):0,sxN=n=>Math.round(n).toLocaleString(LOC()),sxS=(n,w)=>n>1?w+'s':w;
 const sxDeltaTxt=v=>v==null?'':(v>=0?'+':'−')+Math.abs(v)+' %';
 function sxCalc(days){
   const set=new Set(days),all=S.sales.filter(s=>set.has(sxDay(s))),T=all.filter(sxTk),AV=all.filter(s=>s.ty==='av');
@@ -3277,7 +3502,7 @@ function sxInsights(R,cur,prev,cl,wk,heat){
 function sxGoalCard(){
   const t=today(),m0=t.slice(0,8)+'01',dim=new Date(+t.slice(0,4),+t.slice(5,7),0).getDate(),el=+t.slice(8);
   const c=sxCalc(Array.from({length:el},(_,i)=>addDays(m0,i))),goal=S.settings.goal||0,proj=el?Math.round(c.ca/el*dim):0;
-  const mois=new Date(t+'T12:00').toLocaleDateString('fr-FR',{month:'long'});
+  const mois=new Date(t+'T12:00').toLocaleDateString(LOC(),{month:'long'});
   const pace=Math.round(el/dim*100),done=goal?Math.min(100,Math.round(c.ca/goal*100)):0;
   const verdict=goal?(proj>=goal?`<b class="ok">Objectif atteignable</b> : à ce rythme vous finirez à ${eurN(proj)} (${sxPct(proj,goal)} % de l’objectif).`:`<b class="bad">En retard sur l’objectif</b> : à ce rythme vous finirez à ${eurN(proj)} (${sxPct(proj,goal)} %). Il manque ${eurN(goal-proj)}.`):'Fixez un objectif pour suivre votre avancement et votre projection de fin de mois.';
   return `<div class="card sx-goal"><div class="mtitle"><h3>Objectif de ${mois}</h3><span class="muted">${el} jour${el>1?'s':''} sur ${dim}</span></div>
@@ -3331,7 +3556,7 @@ function sxTabVentes(R,cur,prev){
    <div class="card"><h3>TVA collectée <span class="muted" style="font-weight:500">pour votre comptable</span></h3>${Object.keys(vat).length?`<table class="sx-t"><thead><tr><th>Taux</th><th>Ventes TTC</th><th>Hors taxe</th><th>TVA</th></tr></thead><tbody>${Object.entries(vat).sort((a,b)=>+a[0]-+b[0]).map(([r,v])=>`<tr><td>${String(r).replace('.',',')} %</td><td class="num">${eurN(v.ttc)}</td><td class="num">${eurN(v.ttc-v.tva)}</td><td class="num">${eurN(v.tva)}</td></tr>`).join('')}<tr class="sx-tot"><td>Total</td><td class="num">${eurN(sumBy(Object.values(vat),v=>v.ttc))}</td><td class="num">${eurN(sumBy(Object.values(vat),v=>v.ttc-v.tva))}</td><td class="num">${eurN(sumBy(Object.values(vat),v=>v.tva))}</td></tr></tbody></table>`:sxEmpty('Aucune vente sur la période.')}</div>`;
 }
 function sxTabFreq(R,cur,prev,wk,heat){
-  const hv=Object.entries(heat).sort((a,b)=>b[1]-a[1]),dn=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+  const hv=Object.entries(heat).sort((a,b)=>b[1]-a[1]),dn=WDN;
   const days=R.days.filter(d=>d<=today()),jpD=days.map(d=>[d,sumBy(cur.all.filter(s=>sxDay(s)===d),s=>s.jumpers||0)]),open=jpD.filter(x=>x[1]>0),rec=open.length?open.reduce((a,b)=>b[1]>a[1]?b:a):null;
   const dur={};cur.T.forEach(s=>{if(s.jumpers>0){const k=(s.dur||60)+' min';dur[k]=(dur[k]||0)+s.jumpers}});
   const cap=S.settings.cap||0,fut=Array.from({length:7},(_,i)=>addDays(today(),i)).map(d=>{let pk=0;for(let m=S.settings.open*60;m<S.settings.close*60;m+=30)pk=Math.max(pk,occ(d,m));return[d,pk]});
@@ -3382,7 +3607,7 @@ function sxCatData(c){
 function sxDonut(L,tot){
   const R=42,C=2*Math.PI*R;let off=0;
   const seg=L.map(x=>{const len=tot>0?Math.max(0,x.ttc)/tot*C:0,s=`<circle cx="60" cy="60" r="${R}" fill="none" stroke="var(${cat(x.id).v})" stroke-width="20" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"><title>${esc(cat(x.id).name)} : ${eurN(x.ttc)}</title></circle>`;off+=len;return s}).join('');
-  return `<svg class="sx-dn" viewBox="0 0 120 120" role="img" aria-label="Répartition du chiffre d’affaires par catégorie"><circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--line)" stroke-width="20"/>${seg}<text x="60" y="56" text-anchor="middle" class="dn-l">CA TTC</text><text x="60" y="72" text-anchor="middle" class="dn-v">${esc(Math.round(tot/100).toLocaleString('fr-FR'))} €</text></svg>`;
+  return `<svg class="sx-dn" viewBox="0 0 120 120" role="img" aria-label="Répartition du chiffre d’affaires par catégorie"><circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--line)" stroke-width="20"/>${seg}<text x="60" y="56" text-anchor="middle" class="dn-l">CA TTC</text><text x="60" y="72" text-anchor="middle" class="dn-v">${esc(Math.round(tot/100).toLocaleString(LOC()))} €</text></svg>`;
 }
 function sxTabCats(R,cur,prev){
   const D=sxCatData(cur),P=sxCatData(prev),L=Object.values(D).sort((a,b)=>b.ttc-a.ttc),tot=sumBy(L,x=>x.ttc),totQ=sumBy(L,x=>x.q),totHt=sumBy(L,x=>x.ht),ptot=sumBy(Object.values(P),x=>x.ttc);
@@ -3596,14 +3821,14 @@ async function aiAsk(q){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="aiq"],[data-act="aiex"],[data-act="aimic"]');if(!b)return;const a=b.dataset.act;
   if(a==='aiq')aiAskModal();
   else if(a==='aiex'){$('#aiqin').value=b.dataset.v;aiAsk(b.dataset.v)}
-  else if(a==='aimic'){if(!SR)return;try{const r=new SR();r.lang='fr-FR';r.interimResults=true;b.classList.add('rec');let fin='';
+  else if(a==='aimic'){if(!SR)return;try{const r=new SR();r.lang=LOC();r.interimResults=true;b.classList.add('rec');let fin='';
     r.onresult=ev=>{fin=Array.from(ev.results).map(x=>x[0].transcript).join('');$('#aiqin').value=fin};
     r.onerror=()=>{b.classList.remove('rec');toast('Micro indisponible : autorisez-le ou écrivez votre question')};
     r.onend=()=>{b.classList.remove('rec');if(fin.trim())aiAsk(fin)};r.start()}catch(x){toast('Micro indisponible')}}
 });
 document.addEventListener('submit',e=>{if(e.target.id==='aiqf'){e.preventDefault();aiAsk($('#aiqin').value)}});
 function aiBtn(){return false?`<button class="btn aisearch" data-act="aiq">${ic('wave')}<span>Demander à l’IA</span></button>`:''}
-function rolePill(){const a=ME,adm=isAdmin(),n=pendingCount()+(adm?0:0);return aiBtn()+themeBtn()+`<button class="rolepill ${adm?'adm':''}" data-act="rolesw" aria-label="Mon compte">${a&&a.photo?`<span class="pp"><img src="${a.photo}" alt=""></span>`:ic(adm?'shield':'users')}${a?esc(a.kind==='etab'?'Établissement':a.name.split(' ')[0]):'Compte'}${adm&&n?`<b class="nbadge">${n}</b>`:''}${unreadN()?`<b class="nbadge msg">${unreadN()}</b>`:''}</button>`}
+function rolePill(){const a=ME,adm=isAdmin(),n=pendingCount()+(adm?0:0);return aiBtn()+langBtn()+themeBtn()+`<button class="rolepill ${adm?'adm':''}" data-act="rolesw" aria-label="Mon compte">${a&&a.photo?`<span class="pp"><img src="${a.photo}" alt=""></span>`:ic(adm?'shield':'users')}${a?esc(a.kind==='etab'?'Établissement':a.name.split(' ')[0]):'Compte'}${adm&&n?`<b class="nbadge">${n}</b>`:''}${unreadN()?`<b class="nbadge msg">${unreadN()}</b>`:''}</button>`}
 function accountMenu(){
   const a=ME;if(!a)return;
   showModal(`${mh('Mon compte')}<div class="gpick" style="margin-bottom:12px">${avA(a,1)}<h2 style="margin:0">${esc(a.name)}</h2><span class="muted">${esc(a.ident)} · ${a.admin?'Administrateur':esc(curProf().name||'Opérateur')}</span>
@@ -3669,7 +3894,7 @@ MTL[1][4].push(['Devis','caisse','cx_devis']);
 function applyLook(){applyLookBase();applyStudio()}
 /* ---------- R. connexion simplifiée, Studio, sauvegardes de planning, planning perso, trophées ---------- */
 IC.trophy='<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5a2 2 0 0 0 2 4M16 6h3a2 2 0 0 1-2 4M12 13v4M9 20h6M10 17h4"/>';
-const fdd=(ds,o)=>new Date(ds+'T12:00').toLocaleDateString('fr-FR',o);
+const fdd=(ds,o)=>new Date(ds+'T12:00').toLocaleDateString(LOC(),o);
 const stAv=s=>`<span class="avatar" style="background:${scol(s)};color:${inkOn(scol(s))}">${esc(initials(s.name))}</span>`;
 
 /* ---- modales de confirmation / saisie (remplacent confirm et prompt) ---- */
@@ -3700,7 +3925,7 @@ function applyStudio(){
 let TXBusy=false,TXMark=false,TXq=0,editOn=false,editActive=false,TXO=null;
 function applyTexts(){
   if(TXBusy)return;
-  const T=safeMode()?{}:(S.settings.texts||{}),keys=Object.keys(T);
+  const T=safeMode()||!S||!S.settings?{}:(S.settings.texts||{}),keys=Object.keys(T);
   if(!keys.length&&!TXMark)return;
   TXBusy=true;
   try{
@@ -3829,7 +4054,7 @@ function exportAll(){saveBytes('lago-sauvegarde-'+today()+'.json',new TextEncode
 
 /* ---- sauvegardes des plannings employés ---- */
 const archive=()=>S.planArchive||(S.planArchive=[]);
-const nowFr=()=>new Date().toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const nowFr=()=>new Date().toLocaleString(LOC(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 function snapPlans(name,auto){
   archive().unshift({id:uid(),name,ts:Date.now(),day:today(),auto:!!auto,plans:JSON.parse(JSON.stringify(S.plans))});
   let n=0;S.planArchive=archive().filter(x=>!x.auto||++n<=10);if(S.planArchive.length>60)S.planArchive.length=60;save();
@@ -3844,7 +4069,7 @@ function archModal(){
   showModal(`${mh('Sauvegardes des plannings')}
    <p class="muted" style="margin:0 0 10px;font-size:13px">Chaque sauvegarde garde une copie de tous les plannings. Une sauvegarde automatique est faite avant votre première modification de la journée.</p>
    <form id="archform" class="archadd"><input id="archn" class="grow" placeholder="Nom (ex. Planning Noël validé)"><button class="btn primary" type="submit">Sauvegarder</button></form>
-   <div class="archl">${L.length?L.map(x=>`<div class="row"><span class="grow"><b>${esc(x.name)}</b><span class="muted">${new Date(x.ts).toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})} · ${x.plans.length} planning${x.plans.length>1?'s':''}${x.auto?' · auto':''}</span></span><button class="btn" data-act="arch_rest" data-id="${x.id}">Restaurer</button><button class="btn" data-act="arch_del" data-id="${x.id}" aria-label="Supprimer">${ic('trash')}</button></div>`).join(''):'<p class="muted">Aucune sauvegarde pour l’instant.</p>'}</div>
+   <div class="archl">${L.length?L.map(x=>`<div class="row"><span class="grow"><b>${esc(x.name)}</b><span class="muted">${new Date(x.ts).toLocaleString(LOC(),{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})} · ${x.plans.length} planning${x.plans.length>1?'s':''}${x.auto?' · auto':''}</span></span><button class="btn" data-act="arch_rest" data-id="${x.id}">Restaurer</button><button class="btn" data-act="arch_del" data-id="${x.id}" aria-label="Supprimer">${ic('trash')}</button></div>`).join(''):'<p class="muted">Aucune sauvegarde pour l’instant.</p>'}</div>
    <div class="acts" style="margin-top:12px"><button class="btn" data-act="arch_exp">Exporter (.json)</button><label class="btn" for="archf">Importer…</label><input type="file" id="archf" accept=".json,application/json" hidden></div>`);
 }
 document.addEventListener('submit',e=>{if(e.target.id!=='archform'||!isAdmin())return;const n=$('#archn').value.trim()||('Plannings du '+nowFr());snapPlans(n,false);archModal();toast('Plannings sauvegardés')});
@@ -4172,7 +4397,7 @@ function vQwRes(m){
   const sel=(k,cur)=>`<select data-qwm="${k}"><option value="">—</option>${qwTab.head.map((h,i)=>`<option value="${i}" ${cur===i?'selected':''}>${esc(h)}</option>`).join('')}</select>`;
   let html='';
   html+=`<div class="card" style="margin-bottom:14px"><div class="qw-h"><div><h3 style="margin:0">${qwres().some(x=>x.src==='api')||(webCfg().api&&webCfg().api.on)?'Réservations importées (Odoo, Qweekle…)':'Réservations Qweekle'}</h3>
-    <p class="muted" style="margin:4px 0 0">${meta?`${meta.ts?'Dernière mise à jour '+ago(age)+' · '+new Date(meta.ts).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Import précédent (date inconnue)'} · ${all.length} réservation${all.length>1?'s':''}${meta.from?' du '+dshort(meta.from)+' au '+dshort(meta.to):''}`:'Aucune réservation importée pour l’instant.'}</p></div>
+    <p class="muted" style="margin:4px 0 0">${meta?`${meta.ts?'Dernière mise à jour '+ago(age)+' · '+new Date(meta.ts).toLocaleString(LOC(),{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Import précédent (date inconnue)'} · ${all.length} réservation${all.length>1?'s':''}${meta.from?' du '+dshort(meta.from)+' au '+dshort(meta.to):''}`:'Aucune réservation importée pour l’instant.'}</p></div>
     ${adm?`<div class="acts"><label class="btn primary" for="qwf2">${ic('plus')}Mettre à jour</label><input type="file" id="qwf2" accept=".csv,.xlsx,.xls,.txt,.tsv,text/csv" hidden><button class="btn" data-act="qwpaste">Coller un tableau</button></div>`:''}</div>
     ${meta&&meta.file!=='API'&&age>864e5?`<div class="banner" style="margin-top:10px"><span>Ces réservations datent ${ago(age)} : de nouvelles réservations ont pu être prises dans Qweekle depuis.</span></div>`:''}
     ${adm&&!meta&&webCfg().api&&webCfg().api.on?`<p class="muted" style="margin:10px 0 0;font-size:13px">En attente des réservations envoyées par Odoo (Paramètres › En ligne › Connexion Odoo / API).</p>`:''}
@@ -4275,7 +4500,7 @@ function giftUse(sale){
 }
 function giftPdf(g){
   const bytes=pdfBuild('Carte cadeau',S.settings.name,'Carte cadeau',w=>{
-    w.sec('Votre carte cadeau');w.kv('Code',g.code);w.kv('Montant',eurP(g.amt));if(g.exp)w.kv('Valable jusqu’au',new Date(g.exp+'T12:00').toLocaleDateString('fr-FR'));
+    w.sec('Votre carte cadeau');w.kv('Code',g.code);w.kv('Montant',eurP(g.amt));if(g.exp)w.kv('Valable jusqu’au',new Date(g.exp+'T12:00').toLocaleDateString(LOC()));
     if(g.to)w.kv('Pour',g.to);if(g.from)w.kv('De la part de',g.from);
     if(g.msg){w.sec('Message');w.p(g.msg)}
     w.sec('Utilisation');w.p('Présentez ce code en caisse pour régler tout ou partie de votre venue. Le solde restant reste utilisable jusqu’à la date de validité.');
@@ -4289,7 +4514,7 @@ function vGifts(m){
   m.innerHTML=`<div class="impo"><span>Vendez des cartes cadeaux : le client les utilise ensuite en caisse avec le moyen de paiement « Carte cadeau ».</span><button class="btn primary" data-act="gc_new">${ic('plus')}Nouvelle carte</button></div>
    <div class="pst" style="margin-bottom:12px"><span><b class="num">${act.length}</b> carte${act.length>1?'s':''} active${act.length>1?'s':''}</span><span><b class="num">${eurP(due)}</b> restant à utiliser</span><span><b class="num">${L.length}</b> vendue${L.length>1?'s':''} au total</span></div>
    <div class="toolbar"><div class="search" style="margin:0;flex:1">${ic('search')}<input id="gcq" type="search" placeholder="Rechercher un code ou un nom" autocomplete="off" value="${esc(gcQ||'')}"></div></div>
-   <div class="card">${F.length?F.map(g=>{const [l,c]=GSL[giftState(g)];return `<button class="row rowbtn" data-act="gc_open" data-id="${g.id}"><span class="gc-chip">${ic('ticket')}</span><span class="grow"><b class="num">${esc(g.code)}</b><span class="muted">${g.to?'Pour '+esc(g.to)+' · ':''}${new Date(g.ts).toLocaleDateString('fr-FR')}${g.exp?' · jusqu’au '+new Date(g.exp+'T12:00').toLocaleDateString('fr-FR'):''}</span></span><span class="pill ${c}">${l}</span><b class="num">${eurP(g.bal)}<small class="muted"> / ${eurP(g.amt)}</small></b></button>`}).join(''):'<p class="muted" style="margin:0">'+(L.length?'Aucun résultat.':'Aucune carte cadeau pour l’instant.')+'</p>'}</div>`;
+   <div class="card">${F.length?F.map(g=>{const [l,c]=GSL[giftState(g)];return `<button class="row rowbtn" data-act="gc_open" data-id="${g.id}"><span class="gc-chip">${ic('ticket')}</span><span class="grow"><b class="num">${esc(g.code)}</b><span class="muted">${g.to?'Pour '+esc(g.to)+' · ':''}${new Date(g.ts).toLocaleDateString(LOC())}${g.exp?' · jusqu’au '+new Date(g.exp+'T12:00').toLocaleDateString(LOC()):''}</span></span><span class="pill ${c}">${l}</span><b class="num">${eurP(g.bal)}<small class="muted"> / ${eurP(g.amt)}</small></b></button>`}).join(''):'<p class="muted" style="margin:0">'+(L.length?'Aucun résultat.':'Aucune carte cadeau pour l’instant.')+'</p>'}</div>`;
 }
 let gcQ='';
 function gcNewModal(){
@@ -4302,9 +4527,9 @@ function gcNewModal(){
 }
 function gcOpen(id){
   const g=gifts().find(x=>x.id===id);if(!g)return;const [l,c]=GSL[giftState(g)];
-  showModal(`${mh('Carte cadeau')}<div class="gc-card"><small>${esc(S.settings.name)}</small><b class="num">${esc(g.code)}</b><strong>${eurP(g.bal)}</strong><span>sur ${eurP(g.amt)} · <em class="pill ${c}">${l}</em></span>${g.exp?`<small>Valable jusqu’au ${new Date(g.exp+'T12:00').toLocaleDateString('fr-FR')}</small>`:''}</div>
+  showModal(`${mh('Carte cadeau')}<div class="gc-card"><small>${esc(S.settings.name)}</small><b class="num">${esc(g.code)}</b><strong>${eurP(g.bal)}</strong><span>sur ${eurP(g.amt)} · <em class="pill ${c}">${l}</em></span>${g.exp?`<small>Valable jusqu’au ${new Date(g.exp+'T12:00').toLocaleDateString(LOC())}</small>`:''}</div>
    ${g.to||g.from||g.msg?`<p class="muted" style="margin:10px 0">${g.to?'Pour '+esc(g.to)+'. ':''}${g.from?'De la part de '+esc(g.from)+'. ':''}${esc(g.msg||'')}</p>`:''}
-   <div class="lab" style="margin-top:8px">Historique</div>${[{ts:g.ts,d:g.amt,note:'Vente'+(g.method?' · '+esc(g.method):'')}].concat(g.log).map(x=>`<div class="row"><span class="grow">${esc(x.note)}<span class="muted" style="display:block">${new Date(x.ts).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></span><b class="num ${x.d<0?'':'ok'}">${x.d>0?'+':''}${eurP(x.d)}</b></div>`).join('')}
+   <div class="lab" style="margin-top:8px">Historique</div>${[{ts:g.ts,d:g.amt,note:'Vente'+(g.method?' · '+esc(g.method):'')}].concat(g.log).map(x=>`<div class="row"><span class="grow">${esc(x.note)}<span class="muted" style="display:block">${new Date(x.ts).toLocaleString(LOC(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></span><b class="num ${x.d<0?'':'ok'}">${x.d>0?'+':''}${eurP(x.d)}</b></div>`).join('')}
    <div class="acts" style="margin-top:12px"><button class="btn primary" data-act="gc_pdf" data-id="${g.id}">${ic('box')}Télécharger le PDF</button><button class="btn" data-act="gc_off" data-id="${g.id}">${g.off?'Réactiver':'Désactiver'}</button></div>`);
 }
 TABS.gestion.splice(2,0,['cadeaux','Cartes cadeaux']);SUBS.cadeaux=vGifts;
@@ -4357,7 +4582,7 @@ function vWaivers(m){
   m.innerHTML=`<div class="impo"><span>Faites signer la décharge sur tablette avant la venue : elle est valable un an et retrouvable en un instant.</span><span class="acts"><button class="btn primary" data-act="wv_new">${ic('plus')}Nouvelle décharge</button>${isAdmin()?'<button class="btn" data-act="wv_text">Modifier le texte</button>':''}</span></div>
    <div class="pst" style="margin-bottom:12px"><span><b class="num">${td}</b> signée${td>1?'s':''} aujourd’hui</span><span><b class="num">${L.filter(wvOk).length}</b> valide${L.filter(wvOk).length>1?'s':''}</span><span><b class="num">${L.length}</b> au total</span></div>
    <div class="toolbar"><div class="search" style="margin:0;flex:1">${ic('search')}<input id="wvq" type="search" placeholder="Rechercher un nom, un téléphone, un enfant" autocomplete="off" value="${esc(wvQ)}"></div></div>
-   <div class="card">${F.length?F.map(w=>`<button class="row rowbtn" data-act="wv_open" data-id="${w.id}"><span class="avatar">${esc(initials(w.name))}</span><span class="grow"><b>${esc(w.name)}</b><span class="muted">${(w.kids||[]).length?(w.kids.length)+' mineur'+(w.kids.length>1?'s':'')+' · ':''}signée le ${new Date(w.ts).toLocaleDateString('fr-FR')}</span></span><span class="pill ${wvOk(w)?'ok':'bad'}">${wvOk(w)?'Valide':'Expirée'}</span></button>`).join(''):'<p class="muted" style="margin:0">'+(L.length?'Aucun résultat.':'Aucune décharge signée pour l’instant.')+'</p>'}</div>`;
+   <div class="card">${F.length?F.map(w=>`<button class="row rowbtn" data-act="wv_open" data-id="${w.id}"><span class="avatar">${esc(initials(w.name))}</span><span class="grow"><b>${esc(w.name)}</b><span class="muted">${(w.kids||[]).length?(w.kids.length)+' mineur'+(w.kids.length>1?'s':'')+' · ':''}signée le ${new Date(w.ts).toLocaleDateString(LOC())}</span></span><span class="pill ${wvOk(w)?'ok':'bad'}">${wvOk(w)?'Valide':'Expirée'}</span></button>`).join(''):'<p class="muted" style="margin:0">'+(L.length?'Aucun résultat.':'Aucune décharge signée pour l’instant.')+'</p>'}</div>`;
 }
 let wvKids=0;
 function wvNew(){
@@ -4382,18 +4607,18 @@ function wvInitSig(){
 }
 function wvOpen(id){
   const w=wvs().find(x=>x.id===id);if(!w)return;
-  showModal(`${mh('Décharge de '+esc(w.name))}<div class="row"><span class="grow"><b>${esc(w.name)}</b><span class="muted">Né(e) le ${new Date(w.birth+'T12:00').toLocaleDateString('fr-FR')}${w.phone?' · '+esc(w.phone):''}${w.mail?' · '+esc(w.mail):''}</span></span><span class="pill ${wvOk(w)?'ok':'bad'}">${wvOk(w)?'Valide':'Expirée'}</span></div>
-   ${(w.kids||[]).length?`<div class="lab" style="margin-top:10px">Mineurs</div>${w.kids.map(k=>`<div class="row"><span class="grow">${esc(k.name)}<span class="muted">Né(e) le ${new Date(k.birth+'T12:00').toLocaleDateString('fr-FR')}</span></span></div>`).join('')}`:''}
-   <div class="lab" style="margin-top:10px">Signée le ${new Date(w.ts).toLocaleString('fr-FR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})} · valable jusqu’au ${new Date(w.exp+'T12:00').toLocaleDateString('fr-FR')}</div>
+  showModal(`${mh('Décharge de '+esc(w.name))}<div class="row"><span class="grow"><b>${esc(w.name)}</b><span class="muted">Né(e) le ${new Date(w.birth+'T12:00').toLocaleDateString(LOC())}${w.phone?' · '+esc(w.phone):''}${w.mail?' · '+esc(w.mail):''}</span></span><span class="pill ${wvOk(w)?'ok':'bad'}">${wvOk(w)?'Valide':'Expirée'}</span></div>
+   ${(w.kids||[]).length?`<div class="lab" style="margin-top:10px">Mineurs</div>${w.kids.map(k=>`<div class="row"><span class="grow">${esc(k.name)}<span class="muted">Né(e) le ${new Date(k.birth+'T12:00').toLocaleDateString(LOC())}</span></span></div>`).join('')}`:''}
+   <div class="lab" style="margin-top:10px">Signée le ${new Date(w.ts).toLocaleString(LOC(),{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})} · valable jusqu’au ${new Date(w.exp+'T12:00').toLocaleDateString(LOC())}</div>
    ${w.sig?`<img class="wv-simg" src="${w.sig}" alt="Signature">`:''}
    <div class="acts" style="margin-top:12px"><button class="btn primary" data-act="wv_pdf" data-id="${w.id}">${ic('box')}Télécharger le PDF</button>${isAdmin()?`<button class="btn danger" data-act="wv_del" data-id="${w.id}">Supprimer</button>`:''}</div>`);
 }
 function wvPdf(w){
   const bytes=pdfBuild('Décharge de responsabilité',w.name,'Décharge',p=>{
-    p.sec('Signataire');p.kv('Nom',w.name);p.kv('Né(e) le',new Date(w.birth+'T12:00').toLocaleDateString('fr-FR'));if(w.phone)p.kv('Téléphone',w.phone);if(w.mail)p.kv('E-mail',w.mail);
-    if((w.kids||[]).length){p.sec('Mineurs sous responsabilité');w.kids.forEach(k=>p.kv(k.name,'né(e) le '+new Date(k.birth+'T12:00').toLocaleDateString('fr-FR')))}
+    p.sec('Signataire');p.kv('Nom',w.name);p.kv('Né(e) le',new Date(w.birth+'T12:00').toLocaleDateString(LOC()));if(w.phone)p.kv('Téléphone',w.phone);if(w.mail)p.kv('E-mail',w.mail);
+    if((w.kids||[]).length){p.sec('Mineurs sous responsabilité');w.kids.forEach(k=>p.kv(k.name,'né(e) le '+new Date(k.birth+'T12:00').toLocaleDateString(LOC())))}
     p.sec('Texte accepté');p.p(w.text||WV_DEF);
-    p.sec('Signature électronique');p.p('Signée le '+new Date(w.ts).toLocaleString('fr-FR')+' sur '+S.settings.name+'. Valable jusqu’au '+new Date(w.exp+'T12:00').toLocaleDateString('fr-FR')+'.');
+    p.sec('Signature électronique');p.p('Signée le '+new Date(w.ts).toLocaleString(LOC())+' sur '+S.settings.name+'. Valable jusqu’au '+new Date(w.exp+'T12:00').toLocaleDateString(LOC())+'.');
   });
   saveBytes('Decharge-'+w.name.replace(/\s+/g,'-')+'.pdf',bytes,'application/pdf');
 }
@@ -4588,7 +4813,7 @@ function vPromos(m){
   const given=S.sales.filter(s=>s.promo).reduce((a,s)=>a+s.promo.amt,0);
   m.innerHTML=`<div class="impo"><span>Créez des codes promo à saisir dans le ticket : remise en % ou en €, avec minimum d’achat, dates, catégorie et nombre d’usages.</span><button class="btn primary" data-act="x3_prnew">${ic('plus')}Nouveau code</button></div>
    <div class="pst" style="margin-bottom:12px"><span><b class="num">${act}</b> code${act>1?'s':''} actif${act>1?'s':''}</span><span><b class="num">${S.sales.filter(s=>s.promo).length}</b> utilisation${S.sales.filter(s=>s.promo).length>1?'s':''}</span><span><b class="num">${eurP(given)}</b> de remises accordées</span></div>
-   <div class="card">${L.length?L.map(p=>{const [l,c]=PSTL[promoState(p)],u=promoUses(p).length;return `<button class="row rowbtn" data-act="x3_pred" data-id="${p.id}"><span class="gc-chip">${ic('ticket')}</span><span class="grow"><b class="num">${esc(p.code)}</b><span class="muted">${p.t==='pct'?p.v+' %':p.v+' €'}${p.min?' dès '+eurP(p.min):''}${p.cat?' · '+(CATS.find(x=>x.id===p.cat)||{name:p.cat}).name:''}${p.to?' · jusqu’au '+new Date(p.to+'T12:00').toLocaleDateString('fr-FR'):''}</span></span><span class="pill ${c}">${l}</span><b class="num">${u}${p.max?' / '+p.max:''}<small class="muted"> util.</small></b></button>`}).join(''):'<p class="muted" style="margin:0">Aucun code promo pour l’instant.</p>'}</div>`;
+   <div class="card">${L.length?L.map(p=>{const [l,c]=PSTL[promoState(p)],u=promoUses(p).length;return `<button class="row rowbtn" data-act="x3_pred" data-id="${p.id}"><span class="gc-chip">${ic('ticket')}</span><span class="grow"><b class="num">${esc(p.code)}</b><span class="muted">${p.t==='pct'?p.v+' %':p.v+' €'}${p.min?' dès '+eurP(p.min):''}${p.cat?' · '+(CATS.find(x=>x.id===p.cat)||{name:p.cat}).name:''}${p.to?' · jusqu’au '+new Date(p.to+'T12:00').toLocaleDateString(LOC()):''}</span></span><span class="pill ${c}">${l}</span><b class="num">${u}${p.max?' / '+p.max:''}<small class="muted"> util.</small></b></button>`}).join(''):'<p class="muted" style="margin:0">Aucun code promo pour l’instant.</p>'}</div>`;
 }
 function prForm(id){
   const p=id?promos().find(x=>x.id===id):null;
@@ -4611,13 +4836,13 @@ function vPasses(m){
   m.innerHTML=`<div class="impo"><span>Un carnet se vend en caisse (produit lié à une offre) et se consomme en ticket ou à l’entrée par QR code.</span><span class="acts">${isAdmin()?`<button class="btn" data-act="x3_pdefs">Offres de carnets</button><button class="btn primary" data-act="x3_psnew">${ic('plus')}Offrir un carnet</button>`:''}</span></div>
    <div class="pst" style="margin-bottom:12px"><span><b class="num">${act.length}</b> carnet${act.length>1?'s':''} actif${act.length>1?'s':''}</span><span><b class="num">${left}</b> séance${left>1?'s':''} à consommer</span><span><b class="num">${L.length}</b> au total</span></div>
    <div class="toolbar"><div class="search" style="margin:0;flex:1">${ic('search')}<input id="psq" type="search" placeholder="Rechercher un code ou un client" autocomplete="off" value="${esc(psQ)}"></div></div>
-   <div class="card">${F.length?F.map(p=>{const [l,c]=PSLX[passState(p)];return `<button class="row rowbtn" data-act="x3_psopen" data-id="${p.id}"><span class="gc-chip">${ic('ticket')}</span><span class="grow"><b class="num">${esc(p.code)}</b><span class="muted">${esc(clientName(p.clientId)||'Sans client')} · ${esc(p.name)}${p.exp?' · jusqu’au '+new Date(p.exp+'T12:00').toLocaleDateString('fr-FR'):''}</span></span><span class="pill ${c}">${l}</span><b class="num">${p.left}<small class="muted"> / ${p.n}</small></b></button>`}).join(''):'<p class="muted" style="margin:0">'+(L.length?'Aucun résultat.':'Aucun carnet pour l’instant.')+'</p>'}</div>`;
+   <div class="card">${F.length?F.map(p=>{const [l,c]=PSLX[passState(p)];return `<button class="row rowbtn" data-act="x3_psopen" data-id="${p.id}"><span class="gc-chip">${ic('ticket')}</span><span class="grow"><b class="num">${esc(p.code)}</b><span class="muted">${esc(clientName(p.clientId)||'Sans client')} · ${esc(p.name)}${p.exp?' · jusqu’au '+new Date(p.exp+'T12:00').toLocaleDateString(LOC()):''}</span></span><span class="pill ${c}">${l}</span><b class="num">${p.left}<small class="muted"> / ${p.n}</small></b></button>`}).join(''):'<p class="muted" style="margin:0">'+(L.length?'Aucun résultat.':'Aucun carnet pour l’instant.')+'</p>'}</div>`;
 }
 function psOpen(id){
   const p=passes().find(x=>x.id===id);if(!p)return;const [l,c]=PSLX[passState(p)];
-  showModal(`${mh('Carnet de séances')}<div class="gc-card"><small>${esc(p.name)}</small><b class="num">${esc(p.code)}</b><strong>${p.left} / ${p.n}</strong><span>séances restantes · <em class="pill ${c}">${l}</em></span>${p.exp?`<small>Valable jusqu’au ${new Date(p.exp+'T12:00').toLocaleDateString('fr-FR')}</small>`:''}</div>
+  showModal(`${mh('Carnet de séances')}<div class="gc-card"><small>${esc(p.name)}</small><b class="num">${esc(p.code)}</b><strong>${p.left} / ${p.n}</strong><span>séances restantes · <em class="pill ${c}">${l}</em></span>${p.exp?`<small>Valable jusqu’au ${new Date(p.exp+'T12:00').toLocaleDateString(LOC())}</small>`:''}</div>
    <div class="x3q" style="margin:12px 0">${qrSvg(p.code,150)}</div><p class="muted" style="text-align:center;margin:0 0 8px">${esc(clientName(p.clientId)||'Sans client')}</p>
-   <div class="lab">Historique</div>${[{ts:p.ts,d:p.n,note:p.saleNo?'Vente · '+esc(p.saleNo):'Offert'}].concat(p.log).map(x=>`<div class="row"><span class="grow">${esc(x.note)}<span class="muted" style="display:block">${new Date(x.ts).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></span><b class="num">${x.d>0?'+':''}${x.d}</b></div>`).join('')}
+   <div class="lab">Historique</div>${[{ts:p.ts,d:p.n,note:p.saleNo?'Vente · '+esc(p.saleNo):'Offert'}].concat(p.log).map(x=>`<div class="row"><span class="grow">${esc(x.note)}<span class="muted" style="display:block">${new Date(x.ts).toLocaleString(LOC(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></span><b class="num">${x.d>0?'+':''}${x.d}</b></div>`).join('')}
    ${isAdmin()?`<div class="acts" style="margin-top:12px"><button class="btn" data-act="x3_psoff" data-id="${p.id}">${p.off?'Réactiver':'Désactiver'}</button><button class="btn" data-act="x3_psadj" data-id="${p.id}">Ajuster le solde</button></div>`:''}`);
 }
 function psDefsModal(){
@@ -4641,7 +4866,7 @@ function wvStatus(cl){
   if(!wvs().length)return{t:'',c:''};
   if(!cl)return{t:'Aucun client rattaché : vérifiez la décharge à l’accueil.',c:''};
   const nn=norm(cl.name),w=wvs().find(w=>wvOk(w)&&(norm(w.name)===nn||(cl.phone&&w.phone===cl.phone)||(w.kids||[]).some(k=>norm(k.name)===nn)));
-  return w?{t:'Décharge valide jusqu’au '+new Date(w.exp+'T12:00').toLocaleDateString('fr-FR'),c:'ok'}:{t:'Pas de décharge valide trouvée : à faire signer avant l’entrée.',c:'bad'};
+  return w?{t:'Décharge valide jusqu’au '+new Date(w.exp+'T12:00').toLocaleDateString(LOC()),c:'ok'}:{t:'Pas de décharge valide trouvée : à faire signer avant l’entrée.',c:'bad'};
 }
 let ciMsg='';
 function vEntrees(m){
@@ -4652,7 +4877,7 @@ function vEntrees(m){
    <div style="display:flex;gap:8px"><input id="cin" class="x3big" autocomplete="off" autocapitalize="characters" placeholder="T-0001, CS-… ou CC-…" aria-label="Code à scanner"><button class="btn primary" data-act="x3_ciok">Valider</button>${cam?`<button class="btn" data-act="x3_cam">Caméra</button>`:''}</div>
    <p class="muted" style="margin:6px 0 0">Une douchette USB ou Bluetooth fonctionne directement : le champ reste prêt à recevoir le code.</p></div>
    <div class="pst" style="margin:12px 0"><span><b class="num">${en}</b> entré${en>1?'s':''} aujourd’hui</span><span><b class="num">${ex}</b> attendu${ex>1?'s':''} (billets du jour)</span><span><b class="num">${Math.max(0,ex-en)}</b> à venir</span></div>
-   <div class="card">${todayE.length?todayE.map(e=>`<div class="row"><span class="grow"><b>${esc(e.name||e.ref)}</b><span class="muted">${new Date(e.ts).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} · ${esc(e.ref)} · ${e.kind==='pass'?'carnet':'billet'}</span></span><b class="num">${e.n}</b><button class="ix" data-act="x3_ciundo" data-id="${e.id}" aria-label="Annuler cette entrée">${ic('x')}</button></div>`).join(''):'<p class="muted" style="margin:0">Aucune entrée enregistrée aujourd’hui.</p>'}</div>`;
+   <div class="card">${todayE.length?todayE.map(e=>`<div class="row"><span class="grow"><b>${esc(e.name||e.ref)}</b><span class="muted">${new Date(e.ts).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'})} · ${esc(e.ref)} · ${e.kind==='pass'?'carnet':'billet'}</span></span><b class="num">${e.n}</b><button class="ix" data-act="x3_ciundo" data-id="${e.id}" aria-label="Annuler cette entrée">${ic('x')}</button></div>`).join(''):'<p class="muted" style="margin:0">Aucune entrée enregistrée aujourd’hui.</p>'}</div>`;
   setTimeout(()=>{const i=$('#cin');if(i&&!document.querySelector('#modal .modal'))i.focus()},60);
 }
 function ciRefresh(){if(view==='resa'&&tab.resa==='entrees')vEntrees($('#sub'))}
@@ -4672,7 +4897,7 @@ function ciLookup(raw){
   const p=findPass(n);
   if(p){
     const st=passState(p),cl=p.clientId?clientById(p.clientId):null,wv=wvStatus(cl),[l,cc]=PSLX[st];
-    showModal(`${mh('Carnet '+esc(p.code))}<div class="row"><span class="grow"><b>${esc(cl?cl.name:'Sans client')}</b><span class="muted">${esc(p.name)}${p.exp?' · jusqu’au '+new Date(p.exp+'T12:00').toLocaleDateString('fr-FR'):''}</span></span><span class="pill ${cc}">${l}</span></div>
+    showModal(`${mh('Carnet '+esc(p.code))}<div class="row"><span class="grow"><b>${esc(cl?cl.name:'Sans client')}</b><span class="muted">${esc(p.name)}${p.exp?' · jusqu’au '+new Date(p.exp+'T12:00').toLocaleDateString(LOC()):''}</span></span><span class="pill ${cc}">${l}</span></div>
      <div class="gc-card" style="margin:10px 0"><strong>${p.left} / ${p.n}</strong><span>séances restantes</span></div>
      ${wv.t?`<p class="${wv.c==='bad'?'warn-t':'muted'}" style="margin:8px 0">${esc(wv.t)}</p>`:''}
      ${st==='ok'?`<div class="field"><label for="cin_n">Séances à utiliser</label><input id="cin_n" type="number" min="1" max="${p.left}" value="1"></div><button class="btn-pay" data-act="x3_cigo" data-kind="pass" data-ref="${esc(p.code)}">Valider l’entrée</button>`:''}`);
@@ -4835,7 +5060,7 @@ async function sheetFlush(){
   let ok=0;const keep=[];
   for(const it of q){try{await sheetPost(it);ok++}catch(e){keep.push(it)}}
   S.sheetQ=keep;
-  sheetStatus(keep.length?ok+' envoyé'+(ok>1?'s':'')+', '+keep.length+' en attente (pas de connexion ou adresse refusée) · '+new Date().toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Dernier envoi réussi : '+new Date().toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}));
+  sheetStatus(keep.length?ok+' envoyé'+(ok>1?'s':'')+', '+keep.length+' en attente (pas de connexion ou adresse refusée) · '+new Date().toLocaleString(LOC(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Dernier envoi réussi : '+new Date().toLocaleString(LOC(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}));
   save();
 }
 function sheetQueue(item){
@@ -5332,7 +5557,7 @@ function migrateTiles(){try{const a=retile(),b=tileSync();if(a||b)save()}catch(e
 function vSetAcc(m){
   vSetAccBase(m);
   if(!isAdmin())return;
-  const h=[...m.querySelectorAll('h3')].find(x=>x.textContent.trim()==='Comptes');
+  const h=[...m.querySelectorAll('h3')].find(x=>isT(x,'Comptes'));
   if(h&&!m.querySelector('[data-act="x4_acadd"]'))h.insertAdjacentHTML('afterend','<div class="acts" style="margin:6px 0 10px"><button class="btn primary" data-act="x4_acadd">'+ic('plus')+'Ajouter un compte</button><button class="btn" data-act="x4_acadd" data-k="etab">'+ic('shield')+'Compte établissement</button></div><p class="muted" style="font-size:13px;margin:0 0 8px">Le compte est utilisable tout de suite, sans validation. Donnez ensuite l’identifiant et le mot de passe à la personne.</p>');
   const p=[...m.querySelectorAll('p.muted')].find(x=>/restent sur cet appareil/.test(x.textContent));
   if(p)p.textContent='Les accès sont définis par les profils (Paramètres › Profils). Les comptes sont partagés avec l’équipe quand « Équipe connectée » est active ; les mots de passe sont chiffrés. Un compte demandé depuis l’écran de connexion doit d’abord être validé ci-dessus.';
@@ -5379,8 +5604,8 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v155';
-function gateShell(inner){gateShellBase(inner);gateStat()}
+const LAGO_V='v156';
+function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
   const card=g.querySelector('.gcard');if(!card)return;
@@ -5502,7 +5727,7 @@ async function gbAsk(q){
 }
 function gbMic(b){
   if(!SR)return;if(GB.rec){try{GB.rec.stop()}catch(e){}return}
-  try{const r=new SR();GB.rec=r;r.lang='fr-FR';r.interimResults=true;b.classList.add('rec');let fin='';
+  try{const r=new SR();GB.rec=r;r.lang=LOC();r.interimResults=true;b.classList.add('rec');let fin='';
     r.onresult=ev=>{fin=Array.from(ev.results).map(x=>x[0].transcript).join('');const i=$('#gbq');if(i)i.value=fin};
     r.onerror=()=>{b.classList.remove('rec');GB.rec=null;toast('Micro indisponible : autorisez-le ou écrivez votre question')};
     r.onend=()=>{b.classList.remove('rec');GB.rec=null;if(fin.trim()){aiOk()?gbAsk(fin):gbShow()}};r.start()}catch(x){GB.rec=null;toast('Micro indisponible')}
@@ -5534,7 +5759,7 @@ function opHomeClean(m){
   m.querySelectorAll('.hero-actions').forEach(x=>x.remove());
   m.querySelectorAll('.kpi').forEach(k=>{if(/Réservations|Présents|Ventes du jour/.test(k.textContent))k.remove()});
   m.querySelectorAll('.kpis').forEach(k=>{if(!k.children.length)k.remove()});
-  m.querySelectorAll('.home .card').forEach(c=>{const h=c.querySelector('h3');if(h&&h.textContent.includes(tv('departs')))c.remove()});
+  m.querySelectorAll('.home .card').forEach(c=>{const h=c.querySelector('h3');if(h&&(h.textContent.includes(tv('departs'))||h.textContent.includes(tr(tv('departs')))))c.remove()});
   const hp=m.querySelector('.hero > div > p:not(.eyebrow):not(.wel)');if(hp)hp.textContent=S.settings.name;
 }
 gbarDraw(true);
@@ -5978,7 +6203,7 @@ document.addEventListener('submit',e=>{
 });
 /* ---- v47 : contrôle quotidien avec choix de la date (rattrapage) ---- */
 var CHKDAY=null;
-const chkLong=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const chkLong=d=>new Date(d+'T12:00').toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 function chkDayBar(){
   const t=today(),d=CHKDAY||t,late=d!==t;
   return `<div class="card chkday${late?' late':''}"><div class="field" style="margin:0"><label for="chkdate">Date du contrôle</label>
@@ -6939,7 +7164,7 @@ document.addEventListener('click',async e=>{
   SUBS.docs=vDocs;
 })();
 let docF='all',docN=40;
-const docDay=(d,short)=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',short?{weekday:'short',day:'numeric',month:'short',year:'numeric'}:{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const docDay=(d,short)=>new Date(d+'T12:00:00').toLocaleDateString(LOC(),short?{weekday:'short',day:'numeric',month:'short',year:'numeric'}:{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const docPr=c=>c.press2!==undefined?[c.press,c.press2].map((x,i)=>'airbag '+['tour de saut','trampolines'][i]+' : '+(x||'-')).join(' · ')+' hPa':(c.press?'pression '+c.press+' hPa':'');
 function docList(){
   const L=[];
@@ -8716,7 +8941,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act="cfw_legal"],[data-act="cfw_anc"],[data-act="cfw_roll"],[data-act="cfw_ok"],[data-act="cf_att"],[data-act="cf_verify"],[data-act="cf_export"]');if(!b||!isAdmin())return;
   const a=b.dataset.act;
   if(a==='cfw_legal'){
-    const h=[...document.querySelectorAll('.cfcard h3')].find(x=>x.textContent==='Informations légales'),c=h&&h.closest('.card');
+    const h=[...document.querySelectorAll('.cfcard h3')].find(x=>isT(x,'Informations légales')),c=h&&h.closest('.card');
     if(c){c.scrollIntoView({block:'center',behavior:'smooth'});const i=[...c.querySelectorAll('input[data-lg]')].find(x=>x.type!=='checkbox'&&!x.value);if(i)setTimeout(()=>i.focus({preventScroll:true}),350)}
   }else if(a==='cfw_roll'){const k=zRoll();toast(k?k+' clôture'+(k>1?'s':'')+' effectuée'+(k>1?'s':''):'Rien à clôturer');cfwRefresh()}
   else if(a==='cfw_anc'){b.disabled=true;cfAnchor().then(x=>{toast(x?'Horodatage signé obtenu':CF_ANC.err?'Serveur de signature injoignable : '+CF_ANC.err:'Rien à horodater');cfwRefresh()}).catch(()=>cfwRefresh())}
@@ -9101,7 +9326,7 @@ function vSetWeb(m){
   const cl=cloudOn(),ready=webReady();
   const sRow=p=>`<div class="row"><label class="wchk grow"><input type="checkbox" data-web="prod" data-id="${p.id}" ${w.prods.includes(p.id)?'checked':''}> <b>${esc(p.name)}</b> <span class="muted">${brDurLbl(p.dur)} · ${eur(p.price)}</span></label><input class="webd" data-web="desc" data-id="${p.id}" value="${esc((w.desc||{})[p.id]||'')}" placeholder="Description (facultatif)" maxlength="90" aria-label="Description de ${esc(p.name)}"></div>`;
   const oRow=p=>`<div class="row"><label class="wchk grow"><input type="checkbox" data-web="add" data-id="${p.id}" ${w.adds.includes(p.id)?'checked':''}> <b>${esc(p.name)}</b> <span class="muted">${eur(p.price)}</span></label></div>`;
-  const when=WEBR.t?new Date(WEBR.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'—';
+  const when=WEBR.t?new Date(WEBR.t).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'}):'—';
   m.innerHTML=`<div class="card"><h3>Réservation en ligne</h3>
     <p class="muted" style="margin:0 0 10px">Vos clients réservent et choisissent leur créneau sur votre site, en voyant les vraies places libres. La réservation arrive dans Lago, le planning se met à jour et le règlement se fait à l’accueil.</p>
     ${cl?'':'<div class="banner"><span>Il faut d’abord connecter l’équipe (Paramètres › Personnaliser › Équipe connectée) : la réservation passe par la même base en ligne.</span></div>'}
@@ -9191,8 +9416,8 @@ const PAYR=(()=>{
   const NOTE='Paiement sécurisé par Stripe : vos informations bancaires ne sont jamais vues ni conservées par ce site.';
   const THM='Votre paiement a bien été envoyé. Vous recevrez le reçu de Stripe par e-mail ; l’établissement le vérifie et confirme votre réservation.';
   const cents=c=>Math.max(0,Math.round(+c||0));
-  const eur=c=>(c/100).toLocaleString('fr-FR',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' €';
-  const eur2=c=>(c/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const eur=c=>(c/100).toLocaleString(LOC(),{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' €';
+  const eur2=c=>(c/100).toLocaleString(LOC(),{minimumFractionDigits:2,maximumFractionDigits:2});
   function clean(o){
     o=o&&typeof o==='object'?o:{};
     const s=(v,n)=>String(v==null?'':v).replace(/[\u0000-\u001f]/g,' ').trim().slice(0,n);
@@ -9406,7 +9631,7 @@ function payBadge(b){
   return `<span class="wbpy ${s}">${t}</span>`;
 }
 const payToCheck=()=>webArr().filter(b=>(b.st==='ok'||b.st==='full')&&pyState(b)==='chk');
-const payAgo=t=>{const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<2?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'le '+new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})};
+const payAgo=t=>{const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<2?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'le '+new Date(t).toLocaleDateString(LOC(),{day:'numeric',month:'short'})};
 function payBlock(b){
   const s=pyState(b),live=b.st==='ok'||b.st==='full';
   if(s==='ok'){
@@ -9482,7 +9707,7 @@ const payTxt=(id,label,v,max,ph,tag)=>`<div class="field"><label for="payf_${id}
 function vSetPay(m){
   if(!isAdmin()){m.innerHTML='<div class="card"><p class="muted">Réservé à l’administrateur.</p></div>';return}
   const p=payCfg(),w=webCfg(),ready=webReady(),okl=payLinkOk(p.link),cp=PAYR.clean({}),bc=p.brand||S.settings.brand||'#31ACF0',ac=p.accent||S.settings.accent||'#F76300';
-  const when=PAYS.t?new Date(PAYS.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'—';
+  const when=PAYS.t?new Date(PAYS.t).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'}):'—';
   const chk=payToCheck().length;
   const copyBtn=(what,lbl)=>`<button class="btn" type="button" data-act="pay_copy" data-what="${what}">${lbl}</button>`;
   m.innerHTML=`<div class="payset"><div class="paycol">
@@ -9533,7 +9758,7 @@ function vSetPay(m){
 }
 TABS.params.splice(Math.max(1,TABS.params.findIndex(x=>x[0]==='pweb')+1),0,['ppay','Paiement en ligne']);SUBS.ppay=vSetPay;
 let payTm=0;
-const payDirty=()=>{clearTimeout(payTm);payTm=setTimeout(()=>{save();payPublish(true).then(()=>{const s=$('#pay_stat');if(s&&payCfg().on&&webReady()&&!PAYS.err)s.textContent='Page de paiement publiée à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.'})},700)};
+const payDirty=()=>{clearTimeout(payTm);payTm=setTimeout(()=>{save();payPublish(true).then(()=>{const s=$('#pay_stat');if(s&&payCfg().on&&webReady()&&!PAYS.err)s.textContent='Page de paiement publiée à '+new Date().toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'})+'.'})},700)};
 let payRB=0;
 const payRedo=()=>{if(payRB)return;const sub=$('#sub');if(!sub)return;payRB=1;try{const y=window.scrollY;vSetPay(sub);window.scrollTo(0,y)}finally{payRB=0}};
 function payField(t){
@@ -9676,7 +9901,7 @@ function hBackup(){
   if(!BK.ok&&!BK.err)return{id:'bk',lv:'ok',t:'Sauvegarde automatique',d:'Vérification en cours…'};
   const age=BK.last?Date.now()-BK.last:Infinity;
   const lv=BK.err?'bad':!BK.last?'warn':age<36*3600e3?'ok':age<4*864e5?'warn':'bad';
-  return{id:'bk',lv,t:'Sauvegarde automatique',d:BK.err?'Erreur : '+BK.err:BK.last?'Dernière copie : '+new Date(BK.last).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})+'.':'Aucune copie pour le moment (la première se fait dans la minute qui suit la connexion de l’administrateur).'}
+  return{id:'bk',lv,t:'Sauvegarde automatique',d:BK.err?'Erreur : '+BK.err:BK.last?'Dernière copie : '+new Date(BK.last).toLocaleString(LOC(),{dateStyle:'short',timeStyle:'short'})+'.':'Aucune copie pour le moment (la première se fait dans la minute qui suit la connexion de l’administrateur).'}
 }
 function hAccounts(){
   const a=(S.accounts||[]).filter(x=>x.status==='active'),ad=a.filter(x=>x.admin),nopw=a.filter(x=>!x.pwd);
@@ -9732,7 +9957,7 @@ function hIntegrity(){
   const lv0=S.cf&&S.cf.lastVerify;if(typeof cfVerify!=='function')return null;
   if(!lv0)return{id:'chain',lv:'warn',t:'Intégrité des tickets (chaîne scellée)',d:'Jamais vérifiée. Lancez « Vérifier l’intégrité » dans Paramètres › Conformité caisse (une fois par mois).'};
   const age=Date.now()-lv0.ts;
-  return{id:'chain',lv:!lv0.ok?'bad':age>32*864e5?'warn':'ok',t:'Intégrité des tickets (chaîne scellée)',d:(lv0.ok?'Aucune anomalie':'Anomalies détectées')+' à la dernière vérification, le '+new Date(lv0.ts).toLocaleDateString('fr-FR')+(age>32*864e5?'. À refaire une fois par mois':'')+'.'}
+  return{id:'chain',lv:!lv0.ok?'bad':age>32*864e5?'warn':'ok',t:'Intégrité des tickets (chaîne scellée)',d:(lv0.ok?'Aucune anomalie':'Anomalies détectées')+' à la dernière vérification, le '+new Date(lv0.ts).toLocaleDateString(LOC())+(age>32*864e5?'. À refaire une fois par mois':'')+'.'}
 }
 const HEALTH={res:null,at:0};
 async function healthFull(){
@@ -9750,9 +9975,9 @@ async function vSetHealth(m){
   const errs=errLog().slice(-8).reverse();
   m.innerHTML=`<div class="card" id="sfcard"><div class="cfwh"><div><h3>Santé du système <span class="pill ${bad?'danger':warn?'warn':'ok'}">${bad?bad+' à corriger':warn?warn+' à surveiller':'Tout est en ordre'}</span></h3><p class="muted">Contrôles automatiques de cet appareil et des données. Dernière vérification à ${hm(Date.now())}.</p></div><button type="button" class="btn primary" data-act="sf_check">Vérifier maintenant</button></div>${healthRows(l)}</div>
    <div class="card"><h3>Sauvegardes automatiques</h3><p class="muted">Une copie complète des données est faite chaque jour sur cet appareil (14 jours conservés), sans quitter l’appareil. Avant toute restauration, une copie de sécurité est ajoutée.</p>
-    ${bks.length?bks.map(b=>`<div class="row"><span class="grow"><b>${new Date(b.ts).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})}</b><span class="muted">${b.kb} Ko · ${b.n??'?'} ticket(s) · ${b.auto?'automatique':esc(b.why||'manuelle')} · ${esc(b.v||'')}</span></span><button type="button" class="btn" data-act="sf_dl" data-ts="${b.ts}">Télécharger</button><button type="button" class="btn" data-act="sf_rs" data-ts="${b.ts}">Restaurer</button></div>`).join(''):'<p class="muted">Aucune copie pour le moment.</p>'}
+    ${bks.length?bks.map(b=>`<div class="row"><span class="grow"><b>${new Date(b.ts).toLocaleString(LOC(),{dateStyle:'medium',timeStyle:'short'})}</b><span class="muted">${b.kb} Ko · ${b.n??'?'} ticket(s) · ${b.auto?'automatique':esc(b.why||'manuelle')} · ${esc(b.v||'')}</span></span><button type="button" class="btn" data-act="sf_dl" data-ts="${b.ts}">Télécharger</button><button type="button" class="btn" data-act="sf_rs" data-ts="${b.ts}">Restaurer</button></div>`).join(''):'<p class="muted">Aucune copie pour le moment.</p>'}
     <div class="acts" style="margin-top:10px"><button type="button" class="btn" data-act="sf_snap">Sauvegarder maintenant</button></div></div>
-   <div class="card"><h3>Incidents techniques</h3>${errs.length?errs.map(e=>`<div class="row"><span class="grow"><b>${esc(e.m)}</b><span class="muted">${new Date(e.t).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'medium'})} · ${esc(e.k)} · ${esc(e.v||'')} ${esc(e.h||'')} ${esc(e.w||'')}</span></span></div>`).join(''):'<p class="muted">Aucun incident enregistré.</p>'}
+   <div class="card"><h3>Incidents techniques</h3>${errs.length?errs.map(e=>`<div class="row"><span class="grow"><b>${esc(e.m)}</b><span class="muted">${new Date(e.t).toLocaleString(LOC(),{dateStyle:'short',timeStyle:'medium'})} · ${esc(e.k)} · ${esc(e.v||'')} ${esc(e.h||'')} ${esc(e.w||'')}</span></span></div>`).join(''):'<p class="muted">Aucun incident enregistré.</p>'}
     <div class="acts" style="margin-top:10px"><button type="button" class="btn" data-act="sf_copy">Copier le rapport</button><button type="button" class="btn" data-act="sf_clear">Effacer</button></div></div>`;
 }
 TABS.params.splice(Math.max(1,TABS.params.findIndex(x=>x[0]==='pcf')+1),0,['psante','Santé']);SUBS.psante=vSetHealth;
@@ -9773,13 +9998,13 @@ document.addEventListener('click',async e=>{
     try{const j=await bkGet(ts);o=j&&JSON.parse(j)}catch(err){}
     const d=o&&o.data;
     if(!d||!d.settings||!Array.isArray(d.products)){toast('Copie illisible');return}
-    askYes('Remplacer toutes les données actuelles par la copie du '+new Date(ts).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})+' ? Une copie de sécurité de l’état actuel est faite avant.',async()=>{
+    askYes('Remplacer toutes les données actuelles par la copie du '+new Date(ts).toLocaleString(LOC(),{dateStyle:'medium',timeStyle:'short'})+' ? Une copie de sécurité de l’état actuel est faite avant.',async()=>{
       try{await bkSnap(false,'avant restauration')}catch(err){toast('Restauration annulée : la copie de sécurité a échoué');return}
       sfApply(d,'Copie restaurée');
     },'Restaurer');
   }
   else if(a==='sf_copy'){
-    const rep=['Lago '+LAGO_V+' — rapport du '+new Date().toLocaleString('fr-FR'),navigator.userAgent,'',...errLog().map(x=>new Date(x.t).toISOString()+' ['+x.k+'] '+x.m+' '+x.w+' '+x.h)].join('\n');
+    const rep=['Lago '+LAGO_V+' — rapport du '+new Date().toLocaleString(LOC()),navigator.userAgent,'',...errLog().map(x=>new Date(x.t).toISOString()+' ['+x.k+'] '+x.m+' '+x.w+' '+x.h)].join('\n');
     try{await navigator.clipboard.writeText(rep);toast('Rapport copié')}catch(err){toast('Copie refusée par le navigateur')}
   }
   else if(a==='sf_clear'){try{localStorage.removeItem(ERRK)}catch(err){}const m=document.getElementById('sub');if(m)vSetHealth(m)}
@@ -9801,8 +10026,8 @@ function vHome(m){
    il ne contient que des identifiants techniques. */
 CF_T.rgpd='Données personnelles';
 const CN_DAY=864e5;
-const cnFr=ds=>ds?new Date(ds+'T12:00:00').toLocaleDateString('fr-FR'):'—';
-const cnTs=ts=>ts?new Date(ts).toLocaleDateString('fr-FR'):'jamais';
+const cnFr=ds=>ds?new Date(ds+'T12:00:00').toLocaleDateString(LOC()):'—';
+const cnTs=ts=>ts?new Date(ts).toLocaleDateString(LOC()):'jamais';
 const cnAddM=(ds,m)=>{const d=new Date(ds+'T12:00:00');const day=d.getDate();d.setMonth(d.getMonth()+m);if(d.getDate()!==day)d.setDate(0);return ymd(d.getTime())};
 const cnAns=y=>y+' an'+(y>1?'s':'');
 const cnDiff=(a,b)=>Math.round((new Date(a+'T12:00:00')-new Date(b+'T12:00:00'))/CN_DAY);
@@ -9893,7 +10118,7 @@ function cnChecks(){
   const lv0=S.cf&&S.cf.lastVerify;
   add('chain',!lv0?'warn':!lv0.ok?'bad':now-lv0.ts>32*CN_DAY?'warn':'ok','Intégrité des tickets',!lv0?'Jamais vérifiée.':(lv0.ok?'Aucune anomalie':'Anomalies détectées')+' le '+cnTs(lv0.ts)+'.','pcf');
   const bkAge=typeof BK!=='undefined'&&BK.last?now-BK.last:(typeof BK!=='undefined'&&!BK.ok?0:Infinity);
-  add('bk',typeof BK!=='undefined'&&!BK.last?'warn':bkAge<36*3600e3?'ok':bkAge<4*CN_DAY?'warn':'bad','Sauvegarde automatique',BK&&BK.last?'Dernière copie : '+new Date(BK.last).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})+'.':'Aucune copie pour le moment.','psante');
+  add('bk',typeof BK!=='undefined'&&!BK.last?'warn':bkAge<36*3600e3?'ok':bkAge<4*CN_DAY?'warn':'bad','Sauvegarde automatique',BK&&BK.last?'Dernière copie : '+new Date(BK.last).toLocaleString(LOC(),{dateStyle:'short',timeStyle:'short'})+'.':'Aucune copie pour le moment.','psante');
   const regAge=c.reg.at?now-c.reg.at:Infinity;
   add('reg',regAge<366*CN_DAY?'ok':'warn','Registre des traitements (RGPD)',c.reg.at?'Révisé le '+cnTs(c.reg.at)+'.':'À générer et à relire (Paramètres › Données personnelles).','prgpd');
   const webOn=!!w.on;
@@ -9949,7 +10174,7 @@ const CN_SUB=[
  ['Google Apps Script (seulement si vous reliez une feuille de calcul)','Reçoit les exports que vous lui envoyez.','Voir les conditions Google']
 ];
 function cnRegPdf(){
-  const lg=S.settings.legal||{},c=cnf(),d=new Date().toLocaleDateString('fr-FR');
+  const lg=S.settings.legal||{},c=cnf(),d=new Date().toLocaleDateString(LOC());
   const bytes=pdfBuild('Registre des activités de traitement',lg.raison||S.settings.name,'Registre RGPD',w=>{
     w.p('Document établi avec Lago d’après le modèle de registre de la CNIL (article 30 du RGPD). À relire et compléter par le responsable de traitement. Mis à jour le '+d+'.',9);
     w.sec('Responsable de traitement');
@@ -10064,7 +10289,7 @@ function vSetRgpd(m){
    <div class="acts"><button type="button" class="btn ${inact.length?'primary':''}" data-act="cn_purge" ${inact.length?'':'disabled'}>${inact.length?'Anonymiser '+(inact.length>1?'les '+inact.length+' fiches':'la fiche'):'Aucune fiche à anonymiser'}</button></div></div>
    <div class="card cnc"><h3>Violations de données</h3>
    <p class="muted" style="margin:0 0 8px">Perte, vol ou accès non autorisé à des données personnelles : à inscrire ici dans tous les cas. Si les personnes risquent un préjudice, la CNIL doit être prévenue dans les 72 heures après la découverte.</p>
-   ${vio.length?vio.map(v=>{const due=!v.cnil&&v.risk!=='aucun';const late=due&&Date.now()-v.ts>72*3600e3;return `<div class="row"><span class="grow"><b>${esc(v.what)}</b><span class="muted">découverte le ${cnTs(v.ts)} · ${v.n||'?'} personne(s) · risque ${esc(v.risk)} · ${v.cnil?'notifiée à la CNIL le '+cnTs(v.cnil):due?'<b style="color:var(--'+(late?'bad':'warn')+',inherit)">à notifier avant le '+new Date(v.ts+72*3600e3).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})+'</b>':'pas de notification nécessaire'}</span></span>${due?'<button type="button" class="btn" data-act="cn_vnotif" data-id="'+v.id+'">Notifiée</button>':''}</div>`}).join(''):'<p class="muted">Aucune violation enregistrée.</p>'}
+   ${vio.length?vio.map(v=>{const due=!v.cnil&&v.risk!=='aucun';const late=due&&Date.now()-v.ts>72*3600e3;return `<div class="row"><span class="grow"><b>${esc(v.what)}</b><span class="muted">découverte le ${cnTs(v.ts)} · ${v.n||'?'} personne(s) · risque ${esc(v.risk)} · ${v.cnil?'notifiée à la CNIL le '+cnTs(v.cnil):due?'<b style="color:var(--'+(late?'bad':'warn')+',inherit)">à notifier avant le '+new Date(v.ts+72*3600e3).toLocaleString(LOC(),{dateStyle:'short',timeStyle:'short'})+'</b>':'pas de notification nécessaire'}</span></span>${due?'<button type="button" class="btn" data-act="cn_vnotif" data-id="'+v.id+'">Notifiée</button>':''}</div>`}).join(''):'<p class="muted">Aucune violation enregistrée.</p>'}
    <div class="field" style="margin-top:8px"><label for="cn_vw">Ce qui s’est passé, données concernées, mesures prises</label><textarea id="cn_vw" rows="3" maxlength="500" placeholder="Ex. : téléphone d’accueil perdu, accès déverrouillé, fiches clients consultables"></textarea></div>
    <div class="g2"><div class="field"><label for="cn_vn">Personnes concernées (environ)</label><input id="cn_vn" type="number" min="0" value="0"></div><div class="field"><label for="cn_vr">Risque pour ces personnes</label>${sel('cn_vr',[['aucun','Aucun risque'],['faible','Faible'],['élevé','Élevé']],'faible')}</div></div>
    <div class="acts"><button type="button" class="btn" data-act="cn_vadd">Enregistrer la violation</button><a class="btn" target="_blank" rel="noopener" href="https://www.cnil.fr/fr/notifier-une-violation-de-donnees-personnelles">Notifier à la CNIL</a></div></div>`;
@@ -10236,7 +10461,7 @@ function boardPurge(){
   S.board=keep;save();return true;
 }
 const welcomeOn=()=>!!S.settings.welcome&&(S.settings.welcomeNoon===false||new Date().getHours()<12);
-const greet=()=>{const h=new Date().getHours();return h<12?'Bonjour':h<18?'Bon après-midi':'Bonsoir'};
+const greet=()=>{const h=new Date().getHours();return tr(h<12?'Bonjour':h<18?'Bon après-midi':'Bonsoir')};
 const welFields=st=>`<div class="field"><label for="s_bttl">Messages de l’équipe : durée d’affichage</label><select id="s_bttl" data-set="boardTtl" data-ty="num" data-min="0" data-max="720">${[[12,'12 heures'],[24,'24 heures'],[48,'2 jours'],[168,'7 jours'],[0,'Sans limite']].map(([h,l])=>`<option value="${h}" ${BOARD_TTL()===h?'selected':''}>${l}</option>`).join('')}</select><small class="muted">Passé ce délai, les messages laissés sur l’accueil sont supprimés.</small></div>
  <label class="check" style="margin-top:6px"><input type="checkbox" data-set="welcomeNoon" data-ty="chk" ${st.welcomeNoon===false?'':'checked'}><span>Afficher le message d’accueil seulement le matin (jusqu’à midi)</span></label>`;
 /* toutes les 30 s : suppression des messages périmés, bascule du message d'accueil à midi, salutation adaptée à l'heure */
@@ -10247,7 +10472,7 @@ setInterval(()=>{
   if(hero){
     const w=hero.querySelector('.wel');if(w&&!welcomeOn())w.remove();
     const h2=hero.querySelector('h2');
-    if(h2){const g=greet(),m=/^(Bonjour|Bon après-midi|Bonsoir)/.exec(h2.textContent);if(m&&m[1]!==g)h2.textContent=g+h2.textContent.slice(m[1].length)}
+    if(h2){const g=greet(),m=new RegExp('^('+['Bonjour','Bon après-midi','Bonsoir'].map(x=>i18nEsc(tr(x))).join('|')+')').exec(h2.textContent);if(m&&m[1]!==g)h2.textContent=g+h2.textContent.slice(m[1].length)}
   }
   if(ch&&view==='accueil'){const ae=document.activeElement;if(!(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))try{VIEWS[view]($('#main'))}catch(e){}}
 },30000);
@@ -10336,7 +10561,7 @@ function moKpi(root){
     const prev=MO2.kv[k];MO2.kv[k]=to;
     const from=prev===undefined?0:prev;
     if(from===to||(prev===undefined&&Math.abs(to)<2))return;
-    const nf=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:dec,maximumFractionDigits:dec}),t0=performance.now(),dur=Math.min(900,420+Math.abs(to-from)*2);
+    const nf=new Intl.NumberFormat(LOC(),{minimumFractionDigits:dec,maximumFractionDigits:dec}),t0=performance.now(),dur=Math.min(900,420+Math.abs(to-from)*2);
     t.nodeValue=nf.format(from)+m[2];
     const step=now=>{
       const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);
@@ -10703,7 +10928,7 @@ function tplSummary(t){
     web:c.reservation_en_ligne||null
   };
 }
-const tplEur=v=>(+v).toLocaleString('fr-FR',{minimumFractionDigits:(+v)%1?2:0,maximumFractionDigits:2})+' €';
+const tplEur=v=>(+v).toLocaleString(LOC(),{minimumFractionDigits:(+v)%1?2:0,maximumFractionDigits:2})+' €';
 
 /* un espace neuf démarre avec très peu de produits : le premier de chaque catégorie (hors cartes cadeaux). Le reste s'ajoute depuis Paramètres › Mon métier. */
 const tplStarter=l=>{const seen={},out=[];(l||[]).forEach(p=>{if(p.cat==='gestion'||seen[p.cat])return;seen[p.cat]=1;out.push(p)});return out};
@@ -11039,7 +11264,7 @@ function cxAtt(m){
   m.innerHTML=cur+`<div class="card"><h3>Ventes en attente${h.length?` <span class="pill warn">${h.length}</span>`:''}</h3>
    <p class="muted cxhelp">Tickets mis de côté pendant l’encaissement (client qui revient, addition à finir). Ils ne sont pas encore encaissés : reprenez-les pour les payer.</p>
    ${h.length?h.map(x=>{let T;try{T=totals(x.cart)}catch(e){T={items:(x.cart.lines||[]).length,total:0}}const old=cxDayOf(x)!==today();
-     return `<div class="row cxrow"><span class="cxic">${ic('clock')}</span><span class="grow"><b>${T.items} article${T.items>1?'s':''} · ${eur(T.total)}${x.cart.clientId?' · '+esc(clientName(x.cart.clientId)):''}</b><span class="muted">Mis en attente ${old?'le '+new Date(x.ts).toLocaleDateString('fr-FR')+' ':''}à ${hm(x.ts)} · ${cxLinesTxt(x.cart)}</span></span><span class="cxacts"><button class="btn primary" data-act="cx_resume" data-id="${x.id}">Reprendre</button><button class="ix" data-act="cx_hdel" data-id="${x.id}" aria-label="Supprimer ce ticket en attente">${ic('trash')}</button></span></div>`}).join(''):`<div class="empty">${ic('check')}<p>Aucune vente en attente.</p></div>`}</div>`;
+     return `<div class="row cxrow"><span class="cxic">${ic('clock')}</span><span class="grow"><b>${T.items} article${T.items>1?'s':''} · ${eur(T.total)}${x.cart.clientId?' · '+esc(clientName(x.cart.clientId)):''}</b><span class="muted">Mis en attente ${old?'le '+new Date(x.ts).toLocaleDateString(LOC())+' ':''}à ${hm(x.ts)} · ${cxLinesTxt(x.cart)}</span></span><span class="cxacts"><button class="btn primary" data-act="cx_resume" data-id="${x.id}">Reprendre</button><button class="ix" data-act="cx_hdel" data-id="${x.id}" aria-label="Supprimer ce ticket en attente">${ic('trash')}</button></span></div>`}).join(''):`<div class="empty">${ic('check')}<p>Aucune vente en attente.</p></div>`}</div>`;
 }
 
 /* Ventes validées */
@@ -11069,7 +11294,7 @@ function cxAv(m){
   <div class="cols"><div class="card"><h3>Rembourser une vente</h3><p class="muted cxhelp">Saisissez le numéro inscrit sur le ticket du client, ou retrouvez la vente dans « Ventes validées ».${isAdmin()?'':' Le remboursement est réservé à l’administrateur.'}</p>
     <form id="cxrf" class="cxfind"><input id="cxrn" placeholder="N° du ticket, ex. C1-0042" autocomplete="off" autocapitalize="characters"><button class="btn primary" type="submit">Rechercher</button></form><p class="muted cxhelp" id="cxrmsg" role="status" style="margin-top:8px"></p></div>
    <div class="card"><h3>Comment fonctionne un avoir</h3><ul class="cxul"><li>La vente d’origine est conservée et marquée « annulée » : une vente encaissée ne se supprime jamais.</li><li>Un avoir numéroté et daté est établi pour le même montant, avec le motif.</li><li>Cartes cadeaux, carnets de séances, points de fidélité et stock sont remis à jour automatiquement.</li><li>Un acompte payé en ligne se rembourse en plus depuis votre compte Stripe.</li></ul></div></div>
-  <div class="card"><h3>Historique des avoirs</h3>${av.length?av.slice(0,200).map(s=>`<button class="row rowbtn cxrow" data-act="ticket" data-id="${s.id}"><span class="cxic bad">${ic('ticket')}</span><span class="grow"><b>Avoir ${esc(s.no||'')}${s.rf?' · sur '+esc(s.rf):''}</b><span class="muted">${new Date(s.ts).toLocaleDateString('fr-FR')} à ${hm(s.ts)}${s.mt?' · '+esc(s.mt):''}</span></span><b class="num cxamt">${eur(s.total)}</b></button>`).join(''):'<div class="empty">Aucun avoir pour le moment.</div>'}</div>`;
+  <div class="card"><h3>Historique des avoirs</h3>${av.length?av.slice(0,200).map(s=>`<button class="row rowbtn cxrow" data-act="ticket" data-id="${s.id}"><span class="cxic bad">${ic('ticket')}</span><span class="grow"><b>Avoir ${esc(s.no||'')}${s.rf?' · sur '+esc(s.rf):''}</b><span class="muted">${new Date(s.ts).toLocaleDateString(LOC())} à ${hm(s.ts)}${s.mt?' · '+esc(s.mt):''}</span></span><b class="num cxamt">${eur(s.total)}</b></button>`).join(''):'<div class="empty">Aucun avoir pour le moment.</div>'}</div>`;
 }
 
 /* Clôture de caisse */
@@ -11322,7 +11547,7 @@ async function mlSend(o){
 }
 /* ---------- documents ---------- */
 const mlCap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
-const mlFmtD=ts=>new Date(ts).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+const mlFmtD=ts=>new Date(ts).toLocaleDateString(LOC(),{day:'numeric',month:'long',year:'numeric'});
 const mlHello=n=>{n=String(n||'').trim();return n?'Bonjour '+firstName(n)+',':'Bonjour,'};
 const mlRate=r=>String(r).replace('.',',');
 const ML_HEX=/^#[0-9a-fA-F]{6}$/,ML_URL=/^https:\/\/[^\s"'<>]{4,300}$/i;
@@ -11376,7 +11601,7 @@ function mlTicketDoc(s){
   P.push({t:'p',x:mlHello(cl&&!cl.anon?cl.name:'')});
   P.push({t:'p',x:av?'Voici l’avoir établi le '+mlFmtD(s.ts)+' sur le ticket '+s.rf+'.':'Merci de votre visite ! Voici le ticket de votre achat du '+mlFmtD(s.ts)+' à '+hm(s.ts)+'.'});
   if(av&&s.mt)P.push({t:'box',x:'Motif : '+s.mt});
-  if(s.slot){const sp=String(s.slot).split('|'),st=+sp[1],dur=s.dur||60,b=bracelet(st,dur);P.push({t:'box',x:'Créneau : '+fm(st)+' à '+fm(st+dur)+' le '+new Date(sp[0]+'T12:00').toLocaleDateString('fr-FR')+'\n'+b.label+', '+b.valid})}
+  if(s.slot){const sp=String(s.slot).split('|'),st=+sp[1],dur=s.dur||60,b=bracelet(st,dur);P.push({t:'box',x:'Créneau : '+fm(st)+' à '+fm(st+dur)+' le '+new Date(sp[0]+'T12:00').toLocaleDateString(LOC())+'\n'+b.label+', '+b.valid})}
   P.push({t:'rows',r:(s.lines||[]).map(l=>[Math.abs(l.qty)+' × '+l.name,eur(Math.abs(l.price*l.qty))])});
   const R=[];
   if(s.disc)R.push(['Remise'+(s.discLabel?' '+s.discLabel:''),'− '+eur(Math.abs(s.disc))]);
@@ -11401,7 +11626,7 @@ function mlGiftDoc(g){
   P.push({t:'big',x:g.code,s:'Montant : '+eurP(g.amt)+(g.bal!==g.amt?' · solde '+eurP(g.bal):'')});
   const R=[['Montant',eurP(g.amt)]];
   if(g.bal!==g.amt)R.push(['Solde actuel',eurP(g.bal),true]);
-  if(g.exp)R.push(['Valable jusqu’au',new Date(g.exp+'T12:00').toLocaleDateString('fr-FR')]);
+  if(g.exp)R.push(['Valable jusqu’au',new Date(g.exp+'T12:00').toLocaleDateString(LOC())]);
   if(g.to)R.push(['Pour',g.to]);
   if(g.from)R.push(['De la part de',g.from]);
   P.push({t:'rows',r:R});
@@ -11472,7 +11697,7 @@ function mlDlg(doc,back){
   showModal(`${mh('Envoyer par e-mail')}
    <div class="field"><label for="mld_to">Adresse du destinataire</label><input id="mld_to" type="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="${esc(doc.to||'')}" placeholder="prenom@exemple.fr"></div>
    ${cl&&!cl.anon?`<label class="check mldsv" id="mld_svw" style="margin:0 0 8px"><input type="checkbox" id="mld_sv" ${cl.email?'':'checked'}><span>Enregistrer cette adresse sur la fiche de ${esc(cl.name)}</span></label>`:''}
-   ${prev?`<p class="muted mlden" style="margin:0 0 8px;font-size:13px">Déjà envoyé à ${esc(prev.to)} le ${new Date(prev.ts).toLocaleDateString('fr-FR')} à ${hm(prev.ts)}.</p>`:''}
+   ${prev?`<p class="muted mlden" style="margin:0 0 8px;font-size:13px">Déjà envoyé à ${esc(prev.to)} le ${new Date(prev.ts).toLocaleDateString(LOC())} à ${hm(prev.ts)}.</p>`:''}
    <div class="mlprev" id="mld_prev" aria-label="Aperçu du message"></div>
    ${ok?'':`<p class="muted" style="margin:0 0 8px;font-size:13px">L’envoi automatique n’est pas encore activé. ${admin?'Vous pouvez l’activer dans <b>Paramètres › E-mails</b> (5 minutes). En attendant, ouvrez le message dans votre messagerie.':'Demandez à l’administrateur de l’activer. En attendant, ouvrez le message dans votre messagerie.'}</p>`}
    ${ok&&q.left<=Math.max(5,Math.round(q.q*.05))?`<p class="muted" style="margin:0 0 8px;font-size:13px">Quota du mois presque atteint : ${q.u} e-mail${q.u>1?'s':''} sur ${q.q}.</p>`:''}
@@ -11661,7 +11886,7 @@ function vSetMail(m){
    </ol>
    <p class="muted" style="font-size:13px;margin:8px 0 0">Bon à savoir : l’offre gratuite n’envoie pas de pièces jointes (le document est dans le corps du message) et limite chaque e-mail à 50 Ko. Pour que les messages n’arrivent pas en courrier indésirable, envoyez depuis une vraie boîte de votre domaine (réglages SPF/DKIM de votre hébergeur de messagerie).</p></div>
   <div class="card"><h3>Journal des envois</h3>
-   ${lg.length?lg.map(x=>`<div class="row"><span class="grow"><b>${esc(MM_KINDS[x.k]||x.k)}${x.ref?' · '+esc(x.ref):''}</b><span class="muted">${new Date(x.ts).toLocaleDateString('fr-FR')} ${hm(x.ts)} · ${x.to?esc(x.to):'adresse effacée'}${x.by?' · par '+esc(x.by):''}${x.ok?'':' · <b style="color:var(--bad)">échec : '+esc(x.err||'')+'</b>'}</span></span><span class="pill ${x.ok?'ok':'bad'}">${x.ok?'Envoyé':'Échec'}</span></div>`).join(''):'<p class="muted">Aucun e-mail envoyé pour le moment.</p>'}
+   ${lg.length?lg.map(x=>`<div class="row"><span class="grow"><b>${esc(MM_KINDS[x.k]||x.k)}${x.ref?' · '+esc(x.ref):''}</b><span class="muted">${new Date(x.ts).toLocaleDateString(LOC())} ${hm(x.ts)} · ${x.to?esc(x.to):'adresse effacée'}${x.by?' · par '+esc(x.by):''}${x.ok?'':' · <b style="color:var(--bad)">échec : '+esc(x.err||'')+'</b>'}</span></span><span class="pill ${x.ok?'ok':'bad'}">${x.ok?'Envoyé':'Échec'}</span></div>`).join(''):'<p class="muted">Aucun e-mail envoyé pour le moment.</p>'}
    ${(S.mlog||[]).length?'<div class="acts" style="margin-top:10px"><button class="btn" data-act="mm_purge">Vider le journal</button></div>':''}
    <p class="muted" style="font-size:13px;margin:8px 0 0">Le journal garde 12 mois (date, destinataire, type de document, auteur). Le contenu des messages n’est pas conservé.</p></div>`;
   try{rmPrev()}catch(e){console.warn(e)}
@@ -12303,7 +12528,7 @@ function tvChime(kind,snd){
 }
 function tvSay(txt,after){
   if(!window.speechSynthesis)return;
-  setTimeout(()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt),v=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang));u.lang='fr-FR';u.rate=.96;if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}},Math.round((after||0)*1000));
+  setTimeout(()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt),v=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang));u.lang=LOC();u.rate=.96;if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}},Math.round((after||0)*1000));
 }
 /* ---------- Paramètres › Écran TV ---------- */
 const TV_SND=[['carillon','Carillon'],['gong','Gong'],['bip','Bips'],['off','Aucun']];
@@ -12314,7 +12539,7 @@ function tvStat(){
   if(!t.on)return 'Désactivé : aucune donnée n’est envoyée.';
   if(!cloudOn())return '';
   if(TVS.err)return `<b style="color:var(--bad)">${esc(TVS.err)}</b>`;
-  return TVS.t?'Écran à jour : dernier envoi à '+new Date(TVS.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.':'Envoi en cours…';
+  return TVS.t?'Écran à jour : dernier envoi à '+new Date(TVS.t).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'})+'.':'Envoi en cours…';
 }
 function vSetTv(m){
   if(!isAdmin()){m.innerHTML='<div class="card"><p class="muted">Réservé à l’administrateur.</p></div>';return}
@@ -12592,10 +12817,10 @@ function brCard(){
   const body=c.mode==='text'
    ?`<div class="field" style="margin-top:12px"><label for="br_word">Mot affiché</label><input id="br_word" data-brw="1" maxlength="20" value="${esc(c.word)}" placeholder="Partie"></div>
      <p class="muted" style="font-size:13px;margin:0">Chaque départ est désigné par son heure (« ${esc(c.word)} de 14:20 ») et se termine à son heure de fin réelle : caisse, tickets, planning, réservation en ligne et écran TV. Idéal pour un laser game, un escape game, un salon…</p>`
-   :`<p class="muted" style="font-size:13px;margin:10px 0 8px">La couleur dépend de l’heure pleine où la session se termine. Rangez vos bracelets dans l’ordre de la journée : la 1<sup>re</sup> couleur sert à l’heure choisie ci-dessous, puis on passe à la suivante chaque heure.</p>
+   :`<p class="muted" style="font-size:13px;margin:10px 0 8px">La couleur dépend de l’heure pleine où la session se termine. Rangez vos bracelets dans l’ordre de la journée : la 1ʳᵉ couleur sert à l’heure choisie ci-dessous, puis on passe à la suivante chaque heure.</p>
      <div class="brx-l">${c.list.map((x,i)=>`<div class="brx"><span class="brx-n num">${i+1}</span><input type="color" value="${x[1]}" data-brc="hex" data-i="${i}" aria-label="Couleur ${i+1}"><input value="${esc(x[0])}" maxlength="20" data-brc="name" data-i="${i}" aria-label="Nom de la couleur ${i+1}"><button type="button" class="ix" data-brmv="-1" data-i="${i}" ${i?'':'disabled'} aria-label="Monter">${ic('mvup')}</button><button type="button" class="ix" data-brmv="1" data-i="${i}" ${i<c.list.length-1?'':'disabled'} aria-label="Descendre">${ic('mvdn')}</button><button type="button" class="ix" data-brdel="${i}" ${c.list.length>2?'':'disabled'} aria-label="Retirer">${ic('x')}</button></div>`).join('')}</div>
      <div class="acts" style="margin:8px 0 10px">${c.list.length<12?'<button type="button" class="btn" data-bradd="1">Ajouter une couleur</button>':''}<button type="button" class="btn" data-brreset="1">Couleurs d’origine</button></div>
-     <div class="field"><label for="br_h0">La 1<sup>re</sup> couleur sert aux sessions qui finissent à</label><select id="br_h0" data-brh0="1">${hs.map(h=>`<option value="${h}" ${(((c.h0%24)+24)%24||24)===h?'selected':''}>${h}h</option>`).join('')}</select></div>`;
+     <div class="field"><label for="br_h0">La 1ʳᵉ couleur sert aux sessions qui finissent à</label><select id="br_h0" data-brh0="1">${hs.map(h=>`<option value="${h}" ${(((c.h0%24)+24)%24||24)===h?'selected':''}>${h}h</option>`).join('')}</select></div>`;
   return `<div class="card" id="brcard"><h3>Repérage des sessions</h3>${seg}${body}<div class="lab" style="margin-top:12px">Aperçu</div><div class="brs" id="br_prev">${brPrev()}</div></div>`;
 }
 {const f0=vSetPark;vSetPark=function(m){f0(m);const cols=m.querySelector('.cols');(cols||m).insertAdjacentHTML('beforeend',brCard())};SUBS.ppark=vSetPark}
@@ -12972,7 +13197,7 @@ function walErr(e){
   if(s===401)return walRelay()?'code d’accès refusé par le relais : vérifiez-le dans Paramètres › Carte wallet':'clé refusée par WalletWallet : vérifiez-la dans Paramètres › Carte wallet';
   if(s===403)return 'cette carte appartient à un autre compte WalletWallet';
   if(s===404)return 'carte introuvable chez WalletWallet';
-  if(s===429){const d=e.body&&e.body.resetDate?new Date(e.body.resetDate).toLocaleDateString('fr-FR'):'';return 'limite mensuelle de cartes atteinte'+(d?' (remise à zéro le '+d+')':'')}
+  if(s===429){const d=e.body&&e.body.resetDate?new Date(e.body.resetDate).toLocaleDateString(LOC()):'';return 'limite mensuelle de cartes atteinte'+(d?' (remise à zéro le '+d+')':'')}
   if(s===400)return 'carte refusée par WalletWallet'+(t&&!/^http/.test(t)?' : '+t.slice(0,100):'');
   if(!s&&/Failed to fetch|NetworkError|Load failed/i.test(t))return 'service injoignable (connexion, ou appel bloqué par le navigateur)';
   return t.replace(/^http \d+\s*/,'').slice(0,120)||'erreur inconnue';
@@ -13363,7 +13588,7 @@ var SSKEY='lago-ent';
 var SS={ent:null,conn:null,busy:'',sig:''};
 function ssOn(){const c=cloudCfg();return !!(c&&c.m===1&&/^https:\/\//.test(c.w||'')&&/^c\/[a-z0-9]+$/.test(c.r||''))}
 const ssOwner=()=>{const c=cloudCfg();return !!(c&&c.o)};
-const ssEur=c=>(c/100).toLocaleString('fr-FR',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' €';
+const ssEur=c=>(c/100).toLocaleString(LOC(),{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' €';
 function ssEnt(){
   if(SS.ent)return SS.ent;
   try{const o=JSON.parse(localStorage.getItem(SSKEY)||'null'),c=cloudCfg();if(o&&c&&o.r===c.r&&o.e&&typeof o.e==='object'){SS.ent=o.e;return SS.ent}}catch(e){}
@@ -13458,7 +13683,7 @@ const SSPRES={
   gift:{h:'Vendez des cartes cadeaux, encaissez-les en caisse',
     pts:['Créez une carte en quelques secondes : code unique et montant au choix','Envoyez-la en PDF ou par e-mail','Le client la règle en caisse avec le moyen « Carte cadeau »','Solde, validité et historique suivis automatiquement'],
     who:'Fêtes de fin d’année, anniversaires, cadeaux d’entreprise.',
-    demo:()=>`<div class="sd-gcw"><div class="sd-gc"><small>${esc(S.settings.name||'Votre établissement')}</small><b class="num">CC-7K4M-92QX</b><strong>50 €</strong><span>Valable jusqu’au ${new Date(Date.now()+365*864e5).toLocaleDateString('fr-FR')}</span></div>
+    demo:()=>`<div class="sd-gcw"><div class="sd-gc"><small>${esc(S.settings.name||'Votre établissement')}</small><b class="num">CC-7K4M-92QX</b><strong>50 €</strong><span>Valable jusqu’au ${new Date(Date.now()+365*864e5).toLocaleDateString(LOC())}</span></div>
       <p class="sd-gl">Utilisée en caisse : −20 € · <b>solde 30 €</b></p></div>`},
   web:{h:'Vos clients réservent et paient eux-mêmes, à toute heure',
     pts:['Une page de réservation à vos couleurs, à placer sur votre site ou vos réseaux','Vos clients choisissent leur créneau et paient par carte, ou versent un acompte','Les réservations arrivent dans votre planning, le paiement est pointé tout seul','Commission de 2 % sur les paiements en ligne, en plus des frais Stripe ; aucune commission sur les paiements à l’accueil'],
@@ -13535,7 +13760,7 @@ async function ssConnLoad(redraw){
   }catch(e){}
 }
 function ssConnHtml(){
-  const p=payCfg(),own=ssOwner(),j=SS.conn||{},bps=j.bps||200,pct=(bps/100).toLocaleString('fr-FR')+' %';
+  const p=payCfg(),own=ssOwner(),j=SS.conn||{},bps=j.bps||200,pct=(bps/100).toLocaleString(LOC())+' %';
   let st,btn='';
   if(p.cn){st='<b style="color:var(--ok,#157347)">Compte Stripe connecté : vous pouvez encaisser en ligne.</b>'}
   else if(j.details){st='Stripe vérifie votre dossier. Dès qu’il est validé, l’encaissement s’ouvre tout seul.';btn='Reprendre sur Stripe'}
@@ -13851,8 +14076,8 @@ function fhDetail(mo,sid){
     if(e.z)return `<div class="fhr${now}">${dbox(ds)}<div class="mpb"><b>${e.m?'Maladie':'Pas travaillé'}</b><span class="muted">${p&&!p.lv?'Prévu '+hh(p.s)+'–'+hh(p.e)+' au planning':''}${e.n?(p&&!p.lv?' · ':'')+esc(e.n):''}${e.adm?' · modifié par l’administrateur':''}</span></div><b class="fht num">0 h</b>${btn}</div>`;
     return `<div class="fhr${now}">${dbox(ds)}<div class="mpb"><b>${esc(e.s)} – ${esc(e.e)}${diff?' <span class="pill warn">Modifié</span>':''}</b><span class="muted">${e.auto||e.a&&!diff?'Comme prévu · ':''}${fhPause(e.p)}${e.n?' · '+esc(e.n):''}${e.adm?' · modifié par l’administrateur':''}</span></div><b class="fht num">${fhFmt(fhDur(e))}</b>${btn}</div>`};
   const ban=!sh||!sh.st?'':sh.st==='ret'?`<div class="banner"><span><b>Corrections demandées.</b> ${esc(sh.note||'Vérifiez vos heures puis renvoyez-les.')}</span></div>`
-    :sh.st==='sent'?`<div class="banner"><span>Envoyé le ${new Date(sh.ts).toLocaleDateString('fr-FR')} à ${hm(sh.ts)} : en attente de validation.</span>${own||adm?`<div class="bacts"><button class="btn" data-act="fh_reopen">Reprendre la saisie</button></div>`:''}</div>`
-    :`<div class="banner ok"><span>Validé${sh.vby?' par '+esc(sh.vby):''} le ${new Date(sh.vts).toLocaleDateString('fr-FR')}.${adm?'':' Vos heures sont transmises pour la paie.'}</span>${adm?`<div class="bacts"><button class="btn" data-act="fh_reopen">Rouvrir</button></div>`:''}</div>`;
+    :sh.st==='sent'?`<div class="banner"><span>Envoyé le ${new Date(sh.ts).toLocaleDateString(LOC())} à ${hm(sh.ts)} : en attente de validation.</span>${own||adm?`<div class="bacts"><button class="btn" data-act="fh_reopen">Reprendre la saisie</button></div>`:''}</div>`
+    :`<div class="banner ok"><span>Validé${sh.vby?' par '+esc(sh.vby):''} le ${new Date(sh.vts).toLocaleDateString(LOC())}.${adm?'':' Vos heures sont transmises pour la paie.'}</span>${adm?`<div class="bacts"><button class="btn" data-act="fh_reopen">Rouvrir</button></div>`:''}</div>`;
   const wk=w=>{const mn=w.L.reduce((a,ds)=>a+fhDur(fhEff(sid,ds,sh)),0);return `<div class="mpw"><div class="mpwh"><b>Semaine ${fhWkLab(w.f)}</b><span class="pill ${mn?'':'warn'}">${mn?fhFmt(mn):'0 h'}</span></div>${w.L.map(row).join('')}</div>`};
   const fx=fhFix(sid),foot=own&&can&&!fx&&(!sh||!sh.st||sh.st==='ret')?`<div class="card" style="margin-top:6px"><h3>Fin du mois</h3><p class="muted" style="margin:-6px 0 12px">${x.mod?x.mod+' jour'+(x.mod>1?'s':'')+' modifié'+(x.mod>1?'s':'')+' par rapport au planning. ':'Aucune modification par rapport au planning. '}Si tout est correct, envoyez le mois : l’administrateur le vérifie et le valide pour la paie.</p><button class="btn primary" data-act="fh_send" ${x.days?'':'disabled'}>${'Envoyer mes heures de '+MOIS[+mo.slice(5)-1].toLowerCase()}</button></div>`:'';
   const adminBar=adm&&sh&&sh.st!=='ok'?`<div class="acts" style="margin:0 0 12px"><button class="btn primary" data-act="fh_ok" ${x.days?'':'disabled'}>Valider</button>${sh.st==='sent'?'<button class="btn" data-act="fh_ret">Demander une correction</button>':''}</div>`
@@ -14158,7 +14383,7 @@ function fhPdfTable(mo){
     {const s=big(tot),pw=tw(s,11,1)+22;rr(X[6]+(C[6][1]-pw)/2,cy-10,pw,20,10,WHITE);txC(X[6]+C[6][1]/2,t0,s,11,1,NAVY)}
     if(malT)txC(X[7]+C[7][1]/2,t0,malT+' j',9,0,LBLUE);if(cpT)txC(X[8]+C[8][1]/2,t0,fhN(cpT)+' j',9,0,LBLUE);
   }
-  const N=pages.length,when='le '+new Date().toLocaleDateString('fr-FR')+' à '+hm(Date.now());
+  const N=pages.length,when='le '+new Date().toLocaleDateString(LOC())+' à '+hm(Date.now());
   pages.forEach((p,i)=>{cur=p;const pg='Page '+(i+1)+' / '+N;tx(M,46,clip((co||'Lago')+'  ·  '+title,W-2*M-tw(pg,8,1)-24,8,0),8,0,MUT);txR(W-M,46,pg,8,1,MUT);
     /* marque Lago en bas de chaque page : « Document généré par [logo Lago] le … » */
     const t1='Document généré par',lh=15,xl=M+tw(t1,8,0)+6,ops=fhLagoOps(xl,24,lh,INK);
@@ -14328,7 +14553,7 @@ function vSetReg(m){
     <div class="field" style="margin-top:8px"><label for="reg_thanks">Message de remerciement (facultatif)</label><textarea id="reg_thanks" rows="2" maxlength="300" placeholder="Votre compte client est créé. À l’accueil, donnez simplement votre nom pour cumuler vos points.">${esc(r.thanks||'')}</textarea></div>
     <label class="check"><input type="checkbox" id="reg_welcome" ${r.welcome!==false?'checked':''}>Envoyer un e-mail de bienvenue au nouveau client</label>
     ${mailCfg()?'':'<p class="muted" style="font-size:13px;margin:4px 0 0">L’envoi d’e-mails n’est pas encore configuré : l’e-mail de bienvenue ne partira pas (Paramètres › E-mails).</p>'}</div>
-   <div class="card"><h3>Dernières inscriptions</h3>${list.slice(0,8).map(c=>`<button class="row rowbtn" data-act="client" data-id="${c.id}"><span class="avatar">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b><span class="muted">${esc(c.email||c.phone||'')} · ${c.rg?new Date(c.rg).toLocaleDateString('fr-FR'):''}</span></span>${c.optin?'<span class="pill ok">Offres acceptées</span>':''}</button>`).join('')||'<p class="muted">Aucune inscription pour le moment.</p>'}</div>`;
+   <div class="card"><h3>Dernières inscriptions</h3>${list.slice(0,8).map(c=>`<button class="row rowbtn" data-act="client" data-id="${c.id}"><span class="avatar">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b><span class="muted">${esc(c.email||c.phone||'')} · ${c.rg?new Date(c.rg).toLocaleDateString(LOC()):''}</span></span>${c.optin?'<span class="pill ok">Offres acceptées</span>':''}</button>`).join('')||'<p class="muted">Aucune inscription pour le moment.</p>'}</div>`;
 }
 TABS.params.push(['pinsc','Inscription clients']);SUBS.pinsc=vSetReg;
 document.addEventListener('change',async e=>{
@@ -14537,7 +14762,7 @@ function apiExamples(key){
 let API_INFO=null;
 async function apiLoadInfo(){
   if(!ssOn()||!cloudCfg().o||!apiCfg().sx)return;
-  try{API_INFO=await ssPost('apikey',{act:'info'});const sub=$('#sub');if(sub&&view==='params'&&tab.params==='papi'){const z=sub.querySelector('#api_last');if(z)z.textContent=API_INFO.last?'Dernière utilisation : '+new Date(API_INFO.last).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Pas encore utilisée.'}}catch(e){}
+  try{API_INFO=await ssPost('apikey',{act:'info'});const sub=$('#sub');if(sub&&view==='params'&&tab.params==='papi'){const z=sub.querySelector('#api_last');if(z)z.textContent=API_INFO.last?'Dernière utilisation : '+new Date(API_INFO.last).toLocaleString(LOC(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Pas encore utilisée.'}}catch(e){}
 }
 function vSetApi(m){
   if(!isAdmin()){m.innerHTML='<div class="card"><p class="muted">Réservé à l’administrateur.</p></div>';return}
@@ -14690,7 +14915,7 @@ clientDetail=(o=>function(id){
     const c=clientById(id),f=document.getElementById('cedit');
     if(!c||c.anon||!f||document.getElementById('ftech'))return;
     const last=S.sales.filter(x=>x.clientId===id&&x.ty!=='av'&&(x.lines||[]).some(l=>l.jumper)).sort((a,b)=>b.ts-a.ts).slice(0,4);
-    const hist=last.length?`<div class="lab" style="margin:6px 0 2px">Dernières prestations</div>`+last.map(x=>`<div class="row"><span class="grow"><b>${esc(x.lines.filter(l=>l.jumper).map(l=>l.name).join(' + '))}</b><span class="muted">${new Date(x.ts).toLocaleDateString('fr-FR')}${x.pr&&prName(x.pr)?' · '+esc(prName(x.pr)):''}</span></span></div>`).join(''):'';
+    const hist=last.length?`<div class="lab" style="margin:6px 0 2px">Dernières prestations</div>`+last.map(x=>`<div class="row"><span class="grow"><b>${esc(x.lines.filter(l=>l.jumper).map(l=>l.name).join(' + '))}</b><span class="muted">${new Date(x.ts).toLocaleDateString(LOC())}${x.pr&&prName(x.pr)?' · '+esc(prName(x.pr)):''}</span></span></div>`).join(''):'';
     const box=document.createElement('div');box.id='ftech';
     box.innerHTML=`<div class="field"><label for="eall">Allergies et tests de sensibilité</label><input id="eall" maxlength="200" value="${esc(c.all||'')}" placeholder="Ex. test PPD le 12/11, ammoniaque"></div>
       <div class="field"><label for="ehair">Cheveux</label><input id="ehair" maxlength="200" value="${esc(c.hair||'')}" placeholder="Longs, fins, colorés"></div>
@@ -14865,5 +15090,6 @@ vDay=(o=>function(m){o.apply(this,arguments);try{
   SIC['gestion:cadeaux']='card';SIC['gestion:promos']='ticket';SIC['clients:carnets']='card';SIC['params:ppark']='clock';
   order(MTL,['caisse','resa','clients','staff','controle','gestion','stats','params']);
 })();
+await i18nBoot();
 init();migrateSubs();migrateQ();migrateR();migrateT();migrateV();try{if(migrateM())save()}catch(e){}migrateImgs();migrateTiles();v61Init();hoursInit();try{if(evDemoFill())save()}catch(e){}applySettings();cart=newCart();chrome();route();bootGate();v108Boot();instBar();
 })();

@@ -1,0 +1,65 @@
+# Langues de Lago
+
+Lago peut être traduit dans n’importe quelle langue **sans toucher au code** : une langue = un fichier JSON.
+Langues disponibles : français (langue d’origine) et anglais.
+
+## Ajouter une langue (ex. espagnol)
+
+1. Copier `fr.json` en `es.json`, ou lancer `node i18n/outils/manquants.js es --json` (écrit `es.a-traduire.json`).
+2. Traduire **les valeurs** (jamais les clés). Les clés sont les textes français exacts.
+3. Ajouter la langue dans `langues.json` : `{"code":"es","nom":"Español"}`.
+4. Si le code n’est pas dans `LOCALES` (haut de `app.js`, ~ligne 107), l’ajouter (dates, nombres, devises).
+   L’arabe, l’hébreu, le persan et l’ourdou passent automatiquement en écriture droite→gauche.
+5. Monter la version (3 endroits : `sw.js`, `app.js`, `index.html`) et publier.
+
+Le sélecteur de langue (bouton de langue dans la barre du haut, à côté du thème, et lien sur l’écran de connexion) lit `langues.json` : rien d’autre à faire.
+Le choix est mémorisé sur l’appareil (`localStorage['lago-lang']`).
+
+## Format d’un fichier de langue
+
+```json
+{
+  "Ajouter au panier": "Add to cart",
+  "{0} jour{1} ouvré{2}": "{0} working day{1}",
+  "Bonjour {0}": "Hello {0}"
+}
+```
+
+- `{0}`, `{1}`… : valeurs variables (nombre, nom, date). Elles se recopient telles quelles ; l’ordre peut changer.
+- `jour{1}`, `séance{2}`… : marque du pluriel (un « s » ou rien). Dans la traduction, ne la placer qu’après un **nom**
+  (`day{1}` → day / days). Ne pas la mettre après un adjectif ou un participe : supprimer le marqueur.
+- Un texte non traduit s’affiche en français : on peut donc livrer une langue partielle.
+- Une clé = une seule traduction (« Valider » a donc la même traduction partout).
+
+## Outils (`i18n/outils/`)
+
+| Commande | Rôle |
+|---|---|
+| `node i18n/outils/extraire.js` | Relit `app.js` et régénère `fr.json` (catalogue de tous les textes). À relancer après toute modification de texte dans l’appli. Nécessite le module `typescript` (`NODE_PATH=$(npm root -g)`). |
+| `node i18n/outils/manquants.js <code> [--json]` | Liste les textes sans traduction dans `<code>.json`. |
+| `outils/supplement.json` | Textes à ajouter au catalogue quand l’extraction ne peut pas les deviner (textes construits dynamiquement). |
+
+## Comment ça marche
+
+Le moteur traduit l’écran **au vol** (nœuds de texte + `placeholder`, `title`, `aria-label`, `alt`, `data-tip`, `label`)
+et surveille les changements (MutationObserver). Il cherche d’abord le texte exact, puis les modèles à variables
+(`{0}`), puis découpe les phrases composées. `alert`, `confirm` et `prompt` passent aussi par la traduction.
+Revenir au français restaure les textes d’origine.
+
+Pour ajouter un texte dans l’appli : l’écrire en français, relancer `extraire.js`, traduire.
+
+## Ce qui reste en français (volontairement)
+
+- Documents fiscaux et juridiques : tickets scellés, mentions légales des tickets, attestation, duplicata,
+  journal fiscal, archives CSV/ZIP, exports comptables.
+- PDF générés, e-mails envoyés aux clients, consignes envoyées à l’IA.
+- Les données saisies : noms de clients, de produits, de salles, notes (jamais modifiées).
+- Pages publiques `reserver.html`, `payer.html`, `inscription.html` (pas encore traduites).
+
+## Garde-fous du moteur (à connaître si une phrase se traduit mal)
+
+- Un modèle très court (« {0} de {1} », « Table {0} ») ne s’applique que si la valeur ressemble à ce qu’il attend
+  (chiffre, majuscule, guillemet) : cela évite les faux positifs (« Anniversaire de Léo » ne devient pas « … of Léo »).
+- Un modèle qui commence et finit par une variable exige un nombre au début.
+- Pour vérifier une langue : `node` + Playwright, ouvrir l’appli avec `localStorage['lago-lang']='<code>'`
+  et parcourir les écrans ; le test d’aller-retour (chaque modèle rempli avec « 7 » ou « Zed ») détecte les modèles masqués.
