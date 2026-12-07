@@ -25,6 +25,13 @@ qui n'en avaient pas : cartes cadeaux, gâteaux d'anniversaire, boissons, cafés
 Ces règles passent **après** les autres : elles ne changent jamais l'image d'un produit montré sur le site. Les produits sans photo proche
 (pizzas, burgers, bières, acomptes…) gardent le repli sobre. Pour leur donner une photo, suivre « Ajouter une photo » ci-dessous.
 
+## Règles de repli (v150)
+
+Un troisième jeu de règles (second `TILE_RULES.push(...)`) ajoute des photos proches pour : les en-cas salés (chips, nuggets, nachos → frites), les sandwichs, paninis, croque-monsieur et menus enfant (→ hot-dog),
+les en-cas sucrés (cookie, muffin, barres, bonbons → gaufre), les milkshakes (→ glace), les salades et planches (→ plat), les soins capillaires (cire, gel, sérum… → pot de crème),
+les robes et manteaux (→ vêtement), les bijoux, montres, lunettes et casquettes (→ accessoire). Après ces règles il reste sans photo : pizzas, burgers, bières, vins, billard, fléchettes,
+baby-foot, karaoké, casiers, acomptes et quelques articles de boutique (bougies, plaids, mugs, livres…). Une vraie photo de chacun les ferait passer en photo exacte.
+
 ## Ajouter une photo
 
 1. Mettre le fichier `.webp` dans `tiles/` **et** dans `img/pos/` du site, avec le même nom.

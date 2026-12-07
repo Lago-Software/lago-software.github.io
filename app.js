@@ -657,6 +657,16 @@ TILE_RULES.push(
   ['trampoline-park-glace',/^(glace|conevanille|coupeglacee|dameblanche|bouledeglace)/],['trampoline-park-hot-dog',/^hot-?dog/],['bowling-frites',/^frites/],
   ['trampoline-park-gaufre',/^(gaufre|crepe|tarte|mousseauchocolat|cremebrulee|fondantauchocolat|tiramisu|profiteroles|cheesecake|pannacotta|ileflottante|saladedefruits|fruitdesaison|compote)/],
   ['chaussettes',/^chaussettes/],['t-shirt',/^t-?shirt/]);
+/* v150 : photos proches pour les en-cas, sandwichs, soins capillaires et accessoires (jamais pour pizzas, burgers, bières ou vins : pas de photo fidèle) */
+TILE_RULES.push(
+  ['institut-beaute-creme',/^(cire|gel(?!ule)|cremedecoiffage|crememodelante|serum|huilecapillaire|moussecoiffante|laque|spraythermo)/,'coiffeur'],
+  ['boutique-t-shirt',/^(robe|manteau|doudoune|blouson|combinaison|cardigan|gilet)/,'boutique'],['boutique-accessoire',/^(collier|bague|montre|pendentif|bracelet|boucles|lunettes|casquette|chapeau)/,'boutique'],
+  ['institut-beaute-creme',/^(cremesolaire|laitsolaire|stickl)/],['boutique-accessoire',/^sacetanche/],
+  ['restaurant-cafe-plat-du-jour',/^(saladecomposee|planche)/],
+  ['trampoline-park-hot-dog',/^(sandwich|panini|croque-?monsieur|menu(enfant|parc|partie))/],
+  ['bowling-frites',/^(chips|nuggets|nachos|beignets?d)/],
+  ['trampoline-park-gaufre',/^(cookie|muffin|brownie|barrechocolatee|barredecereales|bonbons?)/],
+  ['trampoline-park-glace',/^milkshake/]);
 const tileKey=(name,tid)=>{const n=String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\s.]/g,'');
   const tp=tid===undefined?((S&&S.settings&&S.settings.tpl&&S.settings.tpl.id)||''):String(tid||'');
   for(const [k,r,v] of TILE_RULES)if(r.test(n)&&(!v||(v==='parc'?(!tp||tp==='parc-trampoline'):tp===v)))return k;return ''};
@@ -5362,7 +5372,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v149';
+const LAGO_V='v150';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
