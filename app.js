@@ -3640,7 +3640,7 @@ const CART={
 };
 const CTX={visuel:['Avant l’ouverture','Faites le tour du parc : quelques minutes pour une journée en sécurité.'],mensuel:['Le grand check-up','Un contrôle complet des équipements, une fois par mois.'],maint:['L’atelier','Chaque réparation notée, rien n’est oublié.'],incident:['Rapport d’incident','Décrivez les faits simplement. Merci pour votre vigilance.'],ia:['Votre assistant','Posez vos questions sur le parc, en quelques mots.']};
 function cHero(k){const [t,s]=CTX[k]||['',''];let streak=0;if(k==='visuel'){for(let i=0;i<60;i++){const d=addDays(today(),-i-(S.checks[today()]&&S.checks[today()].done?0:1));if(S.checks[d]&&S.checks[d].done)streak++;else break}}
-  return `<div class="chero${heroImg(k)?' has-img':''}"${heroImg(k)?` style="background-image:url('${heroImg(k)}')"`:''}>${heroImg(k)?'':(tplTramp()?CART[k]||'':'')}<div><h2>${t}</h2><p>${s}</p></div>${k==='visuel'&&streak?`<div class="streak" title="Jours consécutifs avec contrôle validé"><b class="num">${streak}</b><span>jour${streak>1?'s':''} d’affilée</span></div>`:''}${heroCtl(k)}</div>`}
+  const hs=heroShow(k);return `<div class="chero${hs?' has-img':''}"${hs?` style="background-image:url('${hs}')"`:''}>${hs?'':(tplTramp()?CART[k]||'':'')}<div><h2>${t}</h2><p>${s}</p></div>${k==='visuel'&&streak?`<div class="streak" title="Jours consécutifs avec contrôle validé"><b class="num">${streak}</b><span>jour${streak>1?'s':''} d’affilée</span></div>`:''}${heroCtl(k)}</div>`}
 ['visuel','mensuel','maint','incident'].forEach(k=>{const f=SUBS[k];SUBS[k]=m=>{f(m);m.insertAdjacentHTML('afterbegin',cHero(k))}});
 const GICO={Zones:'<path d="M3 17h18M6 17l3-8h6l3 8" fill="none"/><circle cx="12" cy="5" r="2"/>',Airbags:'<circle cx="12" cy="12" r="7"/><path d="M12 9v6M9 12h6"/>',Accueil:'<path d="M12 3l7 3v5c0 4-3 7-7 8-4-1-7-4-7-8V6z"/><path d="M9 11.500l2 2 4-4"/>'};
 const gIcon=g=>{const k=Object.keys(GICO).find(x=>g.startsWith(x));return `<svg class="i" viewBox="0 0 24 24">${GICO[k]||GICO.Accueil}</svg>`};
@@ -5372,7 +5372,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v150';
+const LAGO_V='v151';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -8580,6 +8580,9 @@ function plEndInit(){
 
 /* -- 2. Image personnalisée en haut de « Avant l'ouverture » (et des autres rapports) ------------ */
 const heroImg=k=>(S.settings&&S.settings.heroImg&&S.settings.heroImg[k])||'';
+/* v150 : photos par défaut des en-têtes de contrôle (parc de trampolines) ; l'image choisie par l'équipe passe devant */
+const HERO_PHOTO={visuel:'heros/visuel.webp',mensuel:'heros/mensuel.webp',maint:'heros/maint.webp',incident:'heros/incident.webp'};
+const heroShow=k=>heroImg(k)||(tplTramp()&&HERO_PHOTO[k])||'';
 function heroCtl(k){
   if(!isAdmin())return '';
   const has=!!heroImg(k);

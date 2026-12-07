@@ -41,3 +41,9 @@ baby-foot, karaoké, casiers, acomptes et quelques articles de boutique (bougies
 4. Lancer `verif-site.py`.
 
 Une image personnelle ajoutée dans la fiche produit (ou retirée à la main) n'est jamais remplacée.
+
+## Photos des en-têtes de contrôle (v151)
+
+Les quatre en-têtes de l'onglet Contrôle (quotidien, mensuel, maintenance, incidents) affichent de vraies photos Unsplash (licence libre) rangées dans `heros/`
+(`visuel`, `mensuel`, `maint`, `incident`, `.webp`, environ 1000 px de large). Elles sont déclarées dans `HERO_PHOTO` (app.js) et ne s'appliquent qu'au modèle
+« parc de trampolines ». Une image choisie par l'équipe (bouton « Mon image ») passe toujours devant ; « Image d'origine » la retire.
