@@ -635,6 +635,7 @@ const TILE_RULES=[...TILE_RULES_V120,['jump-1h',/^(session|jump)1h$/],['jump-1h3
 /* v146 : tous les produits des modèles reçoivent une vraie photo quand une photo proche existe (règles de repli, évaluées après les règles précises ci-dessus : elles ne changent aucune image du site) */
 TILE_RULES.push(
   /* par métier d'abord */
+  ['laser-30',/^sessionnocturne/,'parc'],['escalade-entree',/^sessionninja/,'parc'],['trampoline-park-team-building',/^session1h,?groupe/,'parc'],['parc-entree',/^(pass\d*|carte\d+sessions|passfamille|abonnementmensuel)/,'parc'],
   ['jump-1h30',/^(session2h|sessionnocturne|sessionninja|sessiondodgeball|abonnementmensuel|sortiescolaire|centredeloisirs|evg|soireeprivee)/,'parc'],['jump-1h',/^(session|pass\d*|carte\d+sessions|passfamille)/,'parc'],['boutique-accessoire',/^sacdesport/,'parc'],['boutique-t-shirt',/^sweat/,'parc'],
   ['parc-entree',/^(entree|matinee|passfamille|centredeloisirs|sortiescolaire|abonnement|fete|privatisationduparc)/,'parc-indoor'],
   ['laser-30',/^(mission|abonnement)/,'laser-game'],['laser-pack4',/^(modeequipe|tournoi|packfamille)/,'laser-game'],['laser-blaster',/^casque(?!tte)/,'laser-game'],['laser-prive',/^(enterrement|soireevip)/,'laser-game'],['laser-20',/^(\d+parties|partie|sortiescolaire)/,'laser-game'],
@@ -5372,7 +5373,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v151';
+const LAGO_V='v152';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
