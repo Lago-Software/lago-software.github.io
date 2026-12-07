@@ -5362,7 +5362,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v147';
+const LAGO_V='v148';
 function gateShell(inner){gateShellBase(inner);gateStat()}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -7639,7 +7639,7 @@ document.addEventListener('change',e=>{
    Sécurisation   : clôtures et journal des événements scellés eux aussi, vérification d'intégrité.
    Conservation   : toutes les lignes sont conservées ; clôtures journalière, mensuelle, annuelle avec grand total et total perpétuel.
    Archivage      : export annuel en formats ouverts (CSV, JSON) avec notice en français, dans une archive ZIP. */
-const CF_V='1.0';
+const CF_V='1.1';  /* 1.x = version majeure 1 : l'attestation de l'éditeur reste valable pour toute version 1.x ; un changement de version majeure (2.0) exige une nouvelle attestation (BOI-TVA-DECLA-30-10-30 §380) */
 const CF_LG={raison:'Nom ou raison sociale',forme:'Forme juridique',adr:'Adresse',siret:'SIRET',tva:'N° de TVA intracommunautaire',mail:'E-mail de contact',franchise:'Franchise en base de TVA',editeur:'Éditeur du logiciel'};
 const CF_ED='Hugo Lehéricé';
 const cfEditor=()=>{const l=S.settings&&S.settings.legal;return(l&&l.editeur)||CF_ED};
@@ -7699,17 +7699,20 @@ const cfDocs=()=>S.sales.filter(cfSealed).sort((a,b)=>a.ts-b.ts||(a.rg<b.rg?-1:a
 
 /* --- tickets scellés --- */
 function cfCanon(s,ph){
-  return ['LT1',s.rg,s.sq,s.no,s.ts,s.ty||'S',s.total,s.disc||0,
+  /* LT2 (v148) : l'opérateur qui a enregistré le ticket entre dans l'empreinte ; LT1 : tickets plus anciens */
+  const v2=s.v===2;
+  return [v2?'LT2':'LT1',s.rg,s.sq,s.no,s.ts,s.ty||'S',s.total,s.disc||0,
     JSON.stringify(Object.keys(s.vat||{}).sort().map(r=>[r,s.vat[r].ttc,s.vat[r].tva])),
     JSON.stringify((s.lines||[]).map(l=>[l.pid,l.name,l.qty,l.price,l.rate,l.ttc])),
-    JSON.stringify((s.pay||[]).map(p=>[p.m,p.amt])),s.rf||'',s.mt||'',ph].join('|');
+    JSON.stringify((s.pay||[]).map(p=>[p.m,p.amt])),s.rf||'',s.mt||'',...(v2?[s.by||'']:[]),ph].join('|');
 }
+const cfWho=()=>String((typeof ME!=='undefined'&&ME&&ME.name)||'-').slice(0,60);
 function cfLast(rg){let b=null;S.sales.forEach(s=>{if(s.h&&s.rg===rg&&(!b||s.sq>b.sq))b=s});return b}
 function cfNo(r,s){return (s.ty==='av'?'AV':'C')+r.k+'-'+String(s.sq).padStart(4,'0')}
 function cfSealOne(s,keepNo){
   const r=cfReg(),last=cfLast(r.id);
   s.rg=r.id;s.sq=(last?last.sq:0)+1;
-  if(!keepNo)s.no=cfNo(r,s);
+  if(!keepNo){s.no=cfNo(r,s);s.v=2;s.by=cfWho()}
   s.h=cfSha(cfCanon(s,last?last.h:'GENESIS'));
   return s;
 }
@@ -7784,15 +7787,16 @@ function cfAgg(docs){
   a.ht=a.ttc-a.tva;return a;
 }
 function cfZCanon(z,ph){
-  return ['LZ1',z.id,z.ty,z.per,z.ts,z.sq,z.rg||'',z.n,z.na,z.ttc,z.tva,
+  const v2=z.v===2;
+  return [v2?'LZ2':'LZ1',z.id,z.ty,z.per,z.ts,z.sq,z.rg||'',z.n,z.na,z.ttc,z.tva,
     JSON.stringify(Object.keys(z.vat||{}).sort().map(r=>[r,z.vat[r].ttc,z.vat[r].tva])),
     JSON.stringify(Object.keys(z.pay||{}).sort().map(m=>[m,z.pay[m]])),
-    z.gt,z.ga,JSON.stringify(Object.keys(z.hw||{}).sort().map(r=>[r,z.hw[r]])),z.lh||'',z.ex==null?'':z.ex,z.cn==null?'':z.cn,ph].join('|');
+    z.gt,z.ga,JSON.stringify(Object.keys(z.hw||{}).sort().map(r=>[r,z.hw[r]])),z.lh||'',z.ex==null?'':z.ex,z.cn==null?'':z.cn,...(v2?[z.by||'']:[]),ph].join('|');
 }
 const cfZLast=ty=>S.zs.filter(z=>!ty||z.ty===ty).reduce((m,z)=>!m||z.sq>m.sq?z:m,null);
 const cfCovered=s=>(S.zs||[]).some(z=>z.ty==='J'&&z.per===ymd(s.ts)&&z.hw&&z.hw[s.rg]>=s.sq);
 function cfZPush(z){
-  const last=cfZLast();z.sq=(last?last.sq:0)+1;
+  const last=cfZLast();z.sq=(last?last.sq:0)+1;z.v=2;
   z.h=cfSha(cfZCanon(z,last?last.h:'GENESIS'));S.zs.push(z);
   cfLog('cloture',({J:'Clôture journalière',M:'Clôture mensuelle',A:'Clôture annuelle'})[z.ty]+' '+z.per+' : '+z.n+' ticket(s), '+eur(z.ttc)+(z.auto?' (automatique)':''));
   return z;
@@ -7983,15 +7987,15 @@ if (h === G.archive.sha256) ok('archive.json identique à l’empreinte horodat�
 else ko('archive.json ne correspond plus à l’empreinte notée dans signatures.json');
 
 // 2. Chaînes d'empreintes : chaque empreinte = SHA-256 du contenu + empreinte du maillon précédent
-const canonT = (s, p) => ['LT1', s.rg, s.sq, s.no, s.ts, s.ty || 'S', s.total, s.disc || 0,
+const canonT = (s, p) => [s.v === 2 ? 'LT2' : 'LT1', s.rg, s.sq, s.no, s.ts, s.ty || 'S', s.total, s.disc || 0,
   JSON.stringify(Object.keys(s.vat || {}).sort().map((r) => [r, s.vat[r].ttc, s.vat[r].tva])),
   JSON.stringify((s.lines || []).map((l) => [l.pid, l.name, l.qty, l.price, l.rate, l.ttc])),
-  JSON.stringify((s.pay || []).map((q) => [q.m, q.amt])), s.rf || '', s.mt || '', p].join('|');
-const canonZ = (z, p) => ['LZ1', z.id, z.ty, z.per, z.ts, z.sq, z.rg || '', z.n, z.na, z.ttc, z.tva,
+  JSON.stringify((s.pay || []).map((q) => [q.m, q.amt])), s.rf || '', s.mt || '', ...(s.v === 2 ? [s.by || ''] : []), p].join('|');
+const canonZ = (z, p) => [z.v === 2 ? 'LZ2' : 'LZ1', z.id, z.ty, z.per, z.ts, z.sq, z.rg || '', z.n, z.na, z.ttc, z.tva,
   JSON.stringify(Object.keys(z.vat || {}).sort().map((r) => [r, z.vat[r].ttc, z.vat[r].tva])),
   JSON.stringify(Object.keys(z.pay || {}).sort().map((m) => [m, z.pay[m]])),
   z.gt, z.ga, JSON.stringify(Object.keys(z.hw || {}).sort().map((r) => [r, z.hw[r]])), z.lh || '',
-  z.ex == null ? '' : z.ex, z.cn == null ? '' : z.cn, p].join('|');
+  z.ex == null ? '' : z.ex, z.cn == null ? '' : z.cn, ...(z.v === 2 ? [z.by || ''] : []), p].join('|');
 const canonJ = (e, p) => ['LJ1', e.sq, e.ts, e.t, e.x, e.by, e.rg, p].join('|');
 function chaine(nom, liste, canon, groupe) {
   const g = {};
@@ -8103,6 +8107,7 @@ function cfVerify(){
       if(s.sq!==i+1)iss.push({k:'bad',x:'Caisse '+(S.regs[rg]?S.regs[rg].k:rg)+' : numéro manquant avant '+s.no+' (attendu '+(i+1)+', trouvé '+s.sq+')'});
       if(cfSha(cfCanon(s,prev?prev.h:'GENESIS'))!==s.h)iss.push({k:'bad',x:s.no+' : empreinte invalide, ticket modifié ou chaîne rompue'});else ok++;
       if(nos[s.no])iss.push({k:'bad',x:'Numéro en double : '+s.no});nos[s.no]=1;
+      if(prev&&s.ts<prev.ts-60000)iss.push({k:'warn',x:s.no+' : horodatage antérieur à celui du ticket précédent (l’horloge de l’appareil a été reculée ?)'});
       prev=s;
     });
   });
@@ -8143,7 +8148,9 @@ function showReceipt(s,isNew){
   try{cfReceiptFix(s,isNew)}catch(e){}
 }
 function cfReceiptFix(s,isNew){
-  const m=document.querySelector('#modal .modal'),r=m&&m.querySelector('.receipt');if(!r||!cfSealed(s))return;
+  const m=document.querySelector('#modal .modal'),r=m&&m.querySelector('.receipt');
+  if(r&&s&&s.demo&&!s.h){r.insertAdjacentHTML('afterbegin','<div class="cfdup cfdemo">TICKET DE DÉMONSTRATION<small>Données fictives · sans valeur fiscale · exclu des clôtures et de l’archive</small></div>');return}
+  if(!r||!cfSealed(s))return;
   const av=s.ty==='av',first=r.querySelector('.c');
   if(first){const lg=cfLegalLines();if(lg.length)first.insertAdjacentHTML('afterend',lg.map(x=>'<div class="c cfleg1">'+esc(x)+'</div>').join(''))}
   if(av){
@@ -8280,16 +8287,16 @@ function cfZip(files){
 function cfArchiveFiles(year){
   const inY=ts=>String(new Date(ts).getFullYear())===String(year);
   const docs=cfDocs().filter(s=>inY(s.ts)),zs=S.zs.filter(z=>z.per.startsWith(String(year))),js=S.jrn.filter(e=>inY(e.ts));
-  const tk=[['numero','type','date','heure','caisse','ticket_origine','motif','article','quantite','prix_unitaire_ttc','taux_tva','total_ligne_ttc','tva_ligne','total_ligne_ht','remise_ticket','total_ticket_ttc','reglements','empreinte_sha256']];
+  const tk=[['numero','type','date','heure','caisse','ticket_origine','motif','article','quantite','prix_unitaire_ttc','taux_tva','total_ligne_ttc','tva_ligne','total_ligne_ht','remise_ticket','total_ticket_ttc','reglements','operateur','empreinte_sha256']];
   docs.forEach(s=>{
     const reg=S.regs&&S.regs[s.rg]?S.regs[s.rg].k:s.rg,pay=(s.pay||[]).map(p=>(METHODS[p.m]||p.m)+' '+cfM(p.amt)).join(' + ');
     (s.lines.length?s.lines:[{name:'',qty:0,price:0,rate:'',ttc:0}]).forEach(l=>{
       const tv=l.ttc-Math.round(l.ttc/(1+(+l.rate||0)/100));
-      tk.push([s.no,s.ty==='av'?'avoir':'ticket',new Date(s.ts).toLocaleDateString('fr-FR'),hm(s.ts),reg,s.rf||'',s.mt||'',l.name,l.qty,cfM(l.price),String(l.rate).replace('.',','),cfM(l.ttc),cfM(tv),cfM(l.ttc-tv),cfM(s.disc),cfM(s.total),pay,s.h]);
+      tk.push([s.no,s.ty==='av'?'avoir':'ticket',new Date(s.ts).toLocaleDateString('fr-FR'),hm(s.ts),reg,s.rf||'',s.mt||'',l.name,l.qty,cfM(l.price),String(l.rate).replace('.',','),cfM(l.ttc),cfM(tv),cfM(l.ttc-tv),cfM(s.disc),cfM(s.total),pay,s.by||'',s.h]);
     });
   });
-  const zr=[['id','type','periode','date_heure','tickets','avoirs','total_ttc','total_ht','tva','tva_par_taux','reglements','grand_total_periode','grand_total_perpetuel','cumul_absolu_perpetuel','especes_attendues','especes_comptees','empreinte_sha256']];
-  zs.slice().sort((a,b)=>a.sq-b.sq).forEach(z=>zr.push([z.id,z.ty,z.per,new Date(z.ts).toLocaleString('fr-FR'),z.n,z.na,cfM(z.ttc),cfM(z.ttc-z.tva),cfM(z.tva),Object.entries(z.vat||{}).map(([r,v])=>r+'% : '+cfM(v.tva)).join(' | '),Object.entries(z.pay||{}).map(([m,v])=>(METHODS[m]||m)+' '+cfM(v)).join(' | '),cfM(z.ttc),cfM(z.gt),cfM(z.ga),z.ex==null?'':cfM(z.ex),z.cn==null?'':cfM(z.cn),z.h]));
+  const zr=[['id','type','periode','date_heure','tickets','avoirs','total_ttc','total_ht','tva','tva_par_taux','reglements','grand_total_periode','grand_total_perpetuel','cumul_absolu_perpetuel','especes_attendues','especes_comptees','operateur','empreinte_sha256']];
+  zs.slice().sort((a,b)=>a.sq-b.sq).forEach(z=>zr.push([z.id,z.ty,z.per,new Date(z.ts).toLocaleString('fr-FR'),z.n,z.na,cfM(z.ttc),cfM(z.ttc-z.tva),cfM(z.tva),Object.entries(z.vat||{}).map(([r,v])=>r+'% : '+cfM(v.tva)).join(' | '),Object.entries(z.pay||{}).map(([m,v])=>(METHODS[m]||m)+' '+cfM(v)).join(' | '),cfM(z.ttc),cfM(z.gt),cfM(z.ga),z.ex==null?'':cfM(z.ex),z.cn==null?'':cfM(z.cn),z.by||'',z.h]));
   const jr=[['numero','date_heure','type','detail','utilisateur','empreinte_sha256']];
   js.slice().sort((a,b)=>a.sq-b.sq).forEach(e=>jr.push([e.sq,new Date(e.ts).toLocaleString('fr-FR'),CF_T[e.t]||e.t,e.x,e.by,e.h]));
   const lg=(S.settings&&S.settings.legal)||{};
@@ -8306,8 +8313,8 @@ function cfArchiveFiles(year){
 '- archive.json : les mêmes données au format JSON, complètes (lignes, TVA, règlements, empreintes).\r\n\r\n'+
 'VÉRIFIER L\'INTÉGRITÉ\r\n'+
 'Chaque ticket porte une empreinte SHA-256 calculée sur ses données et sur l\'empreinte du ticket précédent de la même caisse (chaînage).\r\n'+
-'Texte haché d\'un ticket, séparé par des barres verticales : LT1|caisse|numéro d\'ordre|numéro|horodatage (ms)|S ou av|total TTC (centimes)|remise (centimes)|TVA par taux (JSON)|lignes (JSON)|règlements (JSON)|ticket d\'origine|motif|empreinte précédente (GENESIS pour le premier).\r\n'+
-'Les clôtures et le journal sont chaînés de la même façon (préfixes LZ1 et LJ1). Toute modification, suppression ou insertion rompt la chaîne.\r\n'+
+'Texte haché d\'un ticket, séparé par des barres verticales : LT2|caisse|numéro d\'ordre|numéro|horodatage (ms)|S ou av|total TTC (centimes)|remise (centimes)|TVA par taux (JSON)|lignes (JSON)|règlements (JSON)|ticket d\'origine|motif|opérateur|empreinte précédente (GENESIS pour le premier). Les tickets plus anciens portent le préfixe LT1 et n\'ont pas le champ « opérateur ».\r\n'+
+'Les clôtures et le journal sont chaînés de la même façon (préfixes LZ2, ou LZ1 pour les plus anciennes, et LJ1). Toute modification, suppression ou insertion rompt la chaîne.\r\n'+
 'Dans l\'application : Paramètres > Conformité > « Vérifier l\'intégrité ».\r\n\r\n'+
 'LEXIQUE\r\n'+
 'Montants en centimes dans archive.json, en euros dans les fichiers CSV. Un avoir a des montants négatifs et annule le ticket indiqué dans « ticket_origine ». Le grand total perpétuel ne repart jamais à zéro.\r\n';
@@ -8333,9 +8340,10 @@ function cfAttPdf(){
     w.sec('Volet 1 - à remplir par l’éditeur');
     w.kv('Représentant légal',ed);w.kv('Raison sociale de l’éditeur',lg.editeur?ed:ed+' (en nom propre)');
     w.kv('Logiciel','Lago (logiciel de gestion et de caisse pour parcs de loisirs)');
-    w.kv('Version',LAGO_V+' (module de conformité '+CF_V+')');w.kv('Numéro de licence','Sans objet');
+    w.kv('Version majeure','1 (module de conformité 1.x)');w.kv('Version à la date de l’attestation',LAGO_V+' (module '+CF_V+')');w.kv('Numéro de licence','Sans objet');
     w.kv('Périmètre','Logiciel entier, dont les fonctionnalités de caisse');
     w.kv('Date de mise sur le marché','............');
+    w.p('Les mises à jour qui ne modifient pas les fonctions de conformité (versions mineures, numérotées vNNN) restent couvertes par cette attestation tant que le module de conformité porte le numéro 1.x. Un changement de version majeure du module (2.0 et suivantes) donne lieu à une nouvelle attestation.',9);
     w.gap(6);
     w.p('Je soussigné(e), représentant légal de l’éditeur, atteste que le logiciel désigné ci-dessus satisfait aux conditions d’inaltérabilité, de sécurisation, de conservation et d’archivage des données en vue du contrôle de l’administration fiscale, prévues au 3° bis du I de l’article 286 du code général des impôts.');
     w.p('Fonctionnalités couvertes : enregistrement des ventes et des règlements, annulations par avoir, duplicata, clôtures journalière, mensuelle et annuelle, journal des événements, archivage annuel.',9);
