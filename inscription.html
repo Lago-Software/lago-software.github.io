@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Créer mon compte client</title>
+<script src="i18n/pub.js"></script>
 <style>
 :root{--brand:#31ACF0;--accent:#F76300;--bi:#0E1A3A;--bt:#2276B2;--ai:#0E1A3A;--ink:#0E1A3A;--mut:#5A6785;--line:#DDE3F0;--mist:#F3F6FC;--ok:#12995A;--bad:#D6342C;--bg:#fff;--r:14px}
 *{box-sizing:border-box}
@@ -64,7 +65,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const b64u=b=>{const a=new Uint8Array(b);let s='';for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const unb64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const s=atob(t),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a};
-const eur=c=>(c/100).toLocaleString('fr-FR',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' €';
+const eur=c=>(c/100).toLocaleString((window.__LOC||'fr-FR'),{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' €';
 const app=$('#app'),QS=new URLSearchParams(location.search);
 const KIOSK=QS.get('borne')==='1';
 let CP=null,DB='',K='',CFG=null,REG={};

@@ -149,7 +149,7 @@ function i18nBuild(dict){
           else if(strict)src+='((?:\\d[^\\s]{0,10})?)';
           else if(contains&&!seen&&letters<10)src+='((?:\\d[\\d\\s.,:h€%/-]{0,12})?)';
           else if(parts[i+1]&&parts[i+1].trim()==='.'&&/^\{\d+\}$/.test(parts[i+2]||''))src+='([\\s\\S]*)';
-          else if(prefixShort&&i===parts.length-2)src+='((?:[\\dA-ZÀ-Ý«“‘#(+±-]|n°)[\\s\\S]*?)';
+          else if(prefixShort&&i===parts.length-2)src+='((?:[\\dA-ZÀ-Ý«“‘#(+±-]|n°|[\\w.+-]+@)[\\s\\S]*?)';
           else src+='([\\s\\S]*?)';
         });
         return new RegExp(src+'$');
@@ -213,7 +213,8 @@ function i18nLookup(key,d){
   const D=I18N.map;let v=D.get(key);if(v!==undefined)return v;
   const b=key.slice(0,1).toLowerCase();
   const list=I18N.pats.get(b)||I18N.pats.get('');
-  const sub=(p,m)=>p.v.replace(/\{(\d+)\}/g,(x,n)=>{const i=p.nums.indexOf(+n);return i<0?x:i18nArg(m[i+1],d)});
+  /* {N} = valeur ; {N|singulier|pluriel} = forme au singulier si la valeur est vide ou 1 (marque de pluriel « s » ou nombre), sinon au pluriel */
+  const sub=(p,m)=>p.v.replace(/\{(\d+)(?:\|([^|{}]*)\|([^|{}]*))?\}/g,(x,n,a1,b1)=>{const i=p.nums.indexOf(+n);if(i<0)return x;if(a1!==undefined){const g=i18nNorm(m[i+1]).trim();return g===''||g==='1'?a1:b1}return i18nArg(m[i+1],d)});
   if(list){
     for(const p of list){const m=p.re.exec(key);if(m)return sub(p,m)}
     for(const p of list){if(!p.re2)continue;const m=p.re2.exec(key);if(m)return sub(p,m)}

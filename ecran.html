@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://*.firebasedatabase.app https://*.firebaseio.com; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.firebasedatabase.app https://*.firebaseio.com; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#EEF3F9">
@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <title>Lago · Écran TV</title>
+<script src="i18n/pub.js" data-sel="0" data-auto="0"></script>
 <style>
 @font-face{font-family:'Lago Display';font-weight:600 800;font-style:normal;font-display:swap;src:url(fonts/display-700.woff) format('woff')}
 @font-face{font-family:'Lago Sans';font-weight:400 500;font-style:normal;font-display:swap;src:url(fonts/body-400.woff) format('woff')}
@@ -668,7 +669,7 @@ function stClass(){
 }
 function topBar(M,mid){
   const P=M.P,D=DATA,st=stClass(),dk=document.body.classList.contains('th-dark');
-  let date=P.date.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:P.tz});date=date.charAt(0).toUpperCase()+date.slice(1);
+  let date=P.date.toLocaleDateString((window.__LOC||'fr-FR'),{weekday:'long',day:'numeric',month:'long',timeZone:P.tz});date=date.charAt(0).toUpperCase()+date.slice(1);
   const brand=LOGO?`${logoTag('')}${D.ln&&D.n?`<div class="nm">${esc(D.n)}</div>`:''}`:`<div class="nm">${esc(D.n||'Bienvenue')}</div>`;
   return`<header class="card ctop"><div class="brand">${brand}</div>${mid}<div class="clk"><div class="hm num">${X('hm',0,hm(Math.floor(P.s/60)))}<i>${X('ss',0,pad(P.s%60))}</i></div><div class="dt"><span><i class="st ${st[0]}" title="${esc(st[1])}" aria-label="${esc(st[1])}"></i>${esc(date)}</span><div class="by">Propulsé par <img src="${dk?LOGO_D:LOGO_L}" alt="lago"></div></div></div></header>`;
 }
@@ -820,8 +821,8 @@ let VOX=null;
 function say(txt,after){
   if(!SND.on||!DATA||!DATA.ui.voice||!window.speechSynthesis)return;
   setTimeout(()=>{try{
-    const v=speechSynthesis.getVoices(),u=new SpeechSynthesisUtterance(txt);u.lang='fr-FR';u.rate=.96;
-    VOX=VOX||v.find(x=>/^fr(-|_)FR/i.test(x.lang)&&/google|natural|neural|amélie|thomas/i.test(x.name))||v.find(x=>/^fr/i.test(x.lang))||null;
+    const v=speechSynthesis.getVoices(),u=new SpeechSynthesisUtterance(txt);u.lang=(window.__LOC||'fr-FR');u.rate=.96;
+    VOX=VOX||v.find(x=>x.lang&&x.lang.replace('_','-').slice(0,2)===u.lang.slice(0,2)&&/google|natural|neural|amélie|thomas/i.test(x.name))||v.find(x=>x.lang&&x.lang.slice(0,2)===u.lang.slice(0,2))||null;
     if(VOX)u.voice=VOX;speechSynthesis.speak(u);
   }catch(e){}},Math.round((after||0)*1000));
 }

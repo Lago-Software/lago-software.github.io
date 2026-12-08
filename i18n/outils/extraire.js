@@ -5,10 +5,11 @@ const fs=require('fs'),path=require('path'),cp=require('child_process');
 const ts=require(path.join(cp.execSync('npm root -g').toString().trim(),'typescript'));
 const root=path.join(__dirname,'..','..');
 const src=fs.readFileSync(path.join(root,'app.js'),'utf8');
-const sf=ts.createSourceFile('app.js',src,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
+let sf=ts.createSourceFile('app.js',src,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
+let curPub=false;const pubSet=new Set();
 const out=new Map(); // texte -> {n, ex}
 /* le moteur de traduction lui-même (entre ces deux repères dans app.js) n'est pas à traduire */
-const L0=(src.slice(0,src.indexOf('langues : moteur de traduction')).match(/\n/g)||[]).length+1,L1=(src.slice(0,src.indexOf('/*i18n:fin*/')).match(/\n/g)||[]).length+1;
+let L0=(src.slice(0,src.indexOf('langues : moteur de traduction')).match(/\n/g)||[]).length+1,L1=(src.slice(0,src.indexOf('/*i18n:fin*/')).match(/\n/g)||[]).length+1;
 const ENT={'&nbsp;':' ','&middot;':'·','&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'",'&apos;':"'",'&hellip;':'…','&euro;':'€','&times;':'×','&rarr;':'→','&larr;':'←','&ndash;':'–','&mdash;':'—','&laquo;':'«','&raquo;':'»','&eacute;':'é','&egrave;':'è','&agrave;':'à'};
 const dec=s=>s.replace(/&[#\w]+;/g,m=>ENT[m]||m);
 const M0='\u0001',M1='\u0002';
@@ -18,6 +19,8 @@ function add(t,line,kind){
   const bare=t.replace(/\{\d+\}/g,'').trim();
   if(!hasWord(t))return;
   if(/^&\w+;$/.test(t)||/^[a-z]{2}-[A-Z]{2}$/.test(t)||t==='use strict'||/^[A-Z]{2,6}$/.test(t)||/^[\w\/.-]+\.(xml|json|csv|png|jpg|svg|js|css|html|txt|pdf|zip)$/i.test(t))return;
+  /* jetons techniques : iCalendar, attributs HTML, couleurs, polices, algorithmes, paramètres d'URL */
+  if(/^(BEGIN|END|DTSTART|DTEND|DTSTAMP|UID|VERSION|PRODID|SUMMARY|LOCATION|DESCRIPTION)[:;]/.test(t)||/^(aria-[a-z-]+|class|href|role|data-[a-z-]+)=/.test(t)||/^(img\[|meta\[|RSA-|AES-|SHA-|color-mix|linear-gradient|box-shadow|var\(|rgba?\(|system-ui|ui-rounded|"Iowan|Europe\/|locale=|client_reference_id=|http \{|\{0\}&)/.test(t)||/^(Unidentified|Enter|NOM-DE-LA-BASE|RES-X+|RES-7KQ4M2)/.test(t)||/^[A-Z0-9]{24,}$/.test(t))return;
   // un seul mot minuscule sans accent = très probablement un identifiant
   if(/^[a-z0-9_\-:.#\/]+$/.test(bare)&&!/\s/.test(t))return;
   if(/^[a-z][a-zA-Z0-9]*$/.test(bare)&&!/\s/.test(t)&&bare.length<14)return;
@@ -26,6 +29,7 @@ function add(t,line,kind){
   if(/^[\w\-]+(\s*[,;|]\s*[\w\-]+)+$/.test(bare)&&!/[À-ÿ]/.test(t)&&t===t.toLowerCase())return;
   /* « {0}Envoyer » : l'icône ou la balise qui précède n'est pas du texte → le libellé seul (le même pour tous les écrans) */
   const hd=/^(\{\d+\})+(?=[A-ZÀ-Ý«“‘])/.exec(t);if(hd){const r=t.slice(hd[0].length);if(!/\{\d+\}/.test(r)&&hasWord(r))t=r}
+  if(curPub)pubSet.add(t);
   const e=out.get(t);if(e){e.n++}else out.set(t,{n:1,ex:line,kind});
 }
 function fromHtml(str,line){
@@ -76,11 +80,24 @@ function visit(n){
   ts.forEachChild(n,visit);
 }
 visit(sf);
+/* pages publiques (réservation, paiement, inscription, écran client) : même catalogue, repérées dans pub-fr.json */
+const PAGES=['reserver.html','payer.html','inscription.html','ecran.html'];
+const L0b=L0,L1b=L1;L0=0;L1=-1;curPub=true;
+for(const pg of PAGES){
+  let h;try{h=fs.readFileSync(path.join(root,pg),'utf8')}catch(e){continue}
+  (h.match(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/g)||[]).forEach(sc=>{
+    const body=sc.replace(/^<script[^>]*>/,'').replace(/<\/script>$/,'');
+    sf=ts.createSourceFile(pg,body,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);visit(sf)});
+  fromHtml(h.replace(/<script[\s\S]*?<\/script>/g,'').replace(/<style[\s\S]*?<\/style>/g,''),0);
+}
+curPub=false;L0=L0b;L1=L1b;
 // index.html : texte statique
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script[\s\S]*?<\/script>/g,'').replace(/<style[\s\S]*?<\/style>/g,'');
 fromHtml(html,0);
 /* textes que l'analyse du code ne peut pas voir (assemblés à l'exécution) : i18n/outils/supplement.json */
+try{JSON.parse(fs.readFileSync(path.join(root,'i18n','outils','supplement-pub.json'),'utf8')).forEach(t=>{pubSet.add(t);if(!out.has(t))out.set(t,{n:1,ex:0,kind:'supplément pages'})})}catch(e){}
 try{JSON.parse(fs.readFileSync(path.join(root,'i18n','outils','supplement.json'),'utf8')).forEach(t=>{if(!out.has(t))out.set(t,{n:1,ex:0,kind:'supplément'})})}catch(e){}
+fs.writeFileSync(path.join(root,'i18n','pub-fr.json'),JSON.stringify([...pubSet].sort((a,b)=>a.localeCompare(b,'fr')),null,1));
 const list=[...out.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr')).map(([t,v])=>({t,n:v.n,l:v.ex,k:v.kind}));
 fs.mkdirSync(path.join(root,'i18n'),{recursive:true});
 fs.writeFileSync(path.join(root,'i18n','fr.json'),JSON.stringify(list.map(x=>x.t),null,1));
