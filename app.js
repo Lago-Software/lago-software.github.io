@@ -231,6 +231,17 @@ function tr(s){
   if(r===undefined){r=i18nLookup(key);if(I18N.cache.size>6000)I18N.cache.clear();I18N.cache.set(key,r)}
   return r===null?s:m[1]+r+m[3];
 }
+/* traduction « exacte » : seulement si le texte entier est dans le dictionnaire (valeurs saisies, listes de choix) ; jamais de motif ni de découpe */
+function trx(s){
+  if(I18N.lang==='fr'||s==null||!I18N.map)return s;
+  const t=String(s),m=/^(\s*)([\s\S]*?)(\s*)$/.exec(t);if(!m[2])return t;
+  const v=I18N.map.get(i18nNorm(m[2]));
+  return v===undefined||/\{\d/.test(v)?t:m[1]+v+m[3];
+}
+/* texte avec une donnée saisie (nom, motif, adresse) : pd() la met à l'abri, trq() traduit le libellé autour puis la remet en place */
+const TRD=[];
+const pd=v=>{TRD.push(String(v==null?'':v));return '\uE000'+(TRD.length-1)+'\uE001'};
+const trq=s=>{const r=tr(s).replace(/\uE000(\d+)\uE001/g,(m,i)=>TRD[+i]!==undefined?TRD[+i]:'');TRD.length=0;return r};
 /* vrai si le texte de l'élément est « fr » (ou sa traduction) : pour le code qui retrouve un titre à l'écran */
 const isT=(el,fr)=>{const t=(el.textContent||'').trim();return t===fr||t===tr(fr)};
 function i18nText(n){
@@ -2611,10 +2622,14 @@ async function ask(q){
 const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,278,222,556,333,1000,556,556,333,1000,667,333,1000,278,611,278,278,222,222,333,333,350,556,1000,333,1000,500,333,944,278,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500],HWB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,278,278,556,500,1000,556,556,333,1000,667,333,1000,278,611,278,278,278,278,500,500,350,556,1000,333,1000,556,333,944,278,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
 function pdfBuild(title,sub,foot,fn,o){
   o=o||{};const V2=!!o.v2;
+  /* langue : titres et libellés passent par tr() ; o.fr = document figé en français (fiscal, juridique) ; les valeurs saisies : seulement si le texte entier est connu (XV, ex. « Oui », type d’incident) */
+  const X=o.fr?(s=>s):(s=>{if(typeof s!=='string'||!s)return s;if(s.charCodeAt(0)===0x2060)return s.slice(1);const m=/^(\d+\.\s)([\s\S]+)$/.exec(s);return m?m[1]+tr(m[2]):tr(s)}),
+    XV=o.fr?(s=>s):trx;
+  title=X(title);sub=X(sub);foot=X(foot);if(o.badge)o.badge=[X(o.badge[0]),o.badge[1]];
   const W=595,H=842,M=V2?40:42,pages=[],imgs=[],pim={};let cur,y;
   const st=S.settings,LG=st.logoJ?{bin:atob(st.logoJ.split(',')[1]),w:st.logoW,h:st.logoH}:null;
-  const MAP={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','…':'...','•':'-','→':'->','€':'\x80','œ':'\x9c','Œ':'\x8c'};
-  const encRaw=s=>String(s==null?'':s).replace(/ /g,' ').replace(/[’‘“”–—…•→€œŒ]/g,c=>MAP[c]).replace(/[^\x09\x20-\xff]/g,'?').replace(/\t/g,' ');
+  const MAP={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','…':'...','•':'-','→':'->','€':'\x80','œ':'\x9c','Œ':'\x8c','„':'"','‚':',','‹':'<','›':'>','−':'-'};
+  const encRaw=s=>String(s==null?'':s).replace(/ /g,' ').replace(/[’‘“”–—…•→€œŒ„‚‹›−]/g,c=>MAP[c]).replace(/[^\x09\x20-\xff]/g,'?').replace(/\t/g,' ');
   const enc=s=>encRaw(s).replace(/[\\()]/g,'\\$&');
   const op=(x,yy,s,sz,b,col)=>{cur.push(`${col||'0.1 0.14 0.25'} rg BT /F${b===2?3:b?2:1} ${sz} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${enc(s)}) Tj ET`)};
   const rect=(x,yy,w,h,col)=>cur.push(`${col} rg ${x} ${yy} ${w} ${h} re f`);
@@ -2640,8 +2655,8 @@ function pdfBuild(title,sub,foot,fn,o){
     rect(0,H-9,W,9,NAVY);rect(0,H-9,132,9,ORG);
     if(first){
       if(LG){const hh=34,ww=Math.min(150,hh*LG.w/LG.h),ih=ww*LG.h/LG.w;cur.push(`q ${ww.toFixed(1)} 0 0 ${ih.toFixed(1)} ${M} ${(H-30-ih).toFixed(1)} cm /Im1 Do Q`)}
-      else op(M,H-47,clip(st.name||'We Fly',W-2*M-Math.max(tw(foot,8,0),o.ref?tw('Réf. '+o.ref,8,1):0)-24,18,1),18,1,BLUE);
-      opR(W-M,H-46,foot,8,0,MUT);if(o.ref)opR(W-M,H-58,'Réf. '+o.ref,8,1,MUT);
+      else op(M,H-47,clip(st.name||'We Fly',W-2*M-Math.max(tw(foot,8,0),o.ref?tw(X('Réf.')+' '+o.ref,8,1):0)-24,18,1),18,1,BLUE);
+      opR(W-M,H-46,foot,8,0,MUT);if(o.ref)opR(W-M,H-58,X('Réf.')+' '+o.ref,8,1,MUT);
       const bw=o.badge?tw(o.badge[0],9.5,1)+30:0,aw=W-2*M-30-14-bw-(bw?14:0);let ts=21;while(ts>16&&tw(title,ts,1)>aw)ts-=.5;const tl=wrapT(title,aw,ts,1).slice(0,2);
       const pt=H-72,b0=pt-14-ts*.8,ph=14+ts*.8+(tl.length-1)*(ts+4)+(sub?21:0)+13;
       rr(M,pt-ph,W-2*M,ph,14,'0.953 0.967 0.996',HAIR,.8);rr(M+13,pt-ph+13,4.5,ph-26,2.2,ORG);
@@ -2680,7 +2695,7 @@ function pdfBuild(title,sub,foot,fn,o){
         tiles.forEach((t,i)=>{const x=M+i*(tl+g),T=TONE[t[2]]||TONE.mute,ns=String(t[0]);rr(x,y-h,tl,h,10,T.bg,T.bd,.8);op(x+16,y-h/2-8,ns,24,1,T.fg);op(x+16+tw(ns,24,1)+9,y-h/2-3.5,t[1],9.5,1,T.fg)});y-=h+10},
       chk:(l,s,note,val)=>{
         const k=(s==='C'||s==='ok')?'ok':(s==='NC'||s==='ko')?'bad':s==='SO'?'mute':'none',T=TONE[k==='none'?'mute':k],RED='0.84 0.2 0.2';
-        const lab=k==='ok'?'Conforme':k==='bad'?'Non conforme':k==='mute'?'Sans objet':'Non renseigné',pw=tw('Non conforme',8.5,1)+22,px=W-M-pw-4;
+        const lab=X(k==='ok'?'Conforme':k==='bad'?'Non conforme':k==='mute'?'Sans objet':'Non renseigné'),pw=Math.max(...['Conforme','Non conforme','Sans objet','Non renseigné'].map(t=>tw(X(t),8.5,1)))+22,px=W-M-pw-4;
         const vw=val?tw(val,10.5,1)+14:0,lw=px-12-vw-(M+34),ls=wrapT(l,lw,11,0),ns=note?wrapT(note,px-12-(M+34),9.5,0):[];
         const pd=7.5*D,n0=pd*2+ls.length*13.5+(ns.length?4+ns.length*12:0),h=Math.max(28*D,n0);need(h);const ty=y-(pd+(h-n0)/2+9.5),cy=ty+3.5;
         if(k==='bad'){rect(M,y-h,CW,h,'0.995 0.957 0.957');rect(M,y-h,3,h,RED)}
@@ -2715,7 +2730,7 @@ function pdfBuild(title,sub,foot,fn,o){
         const n=list.length,g=14,bw=(CW-g*(n-1))/n,h=80;need(h+8);y-=4;
         list.forEach((s,i)=>{const x=M+i*(bw+g);rr(x,y-h,bw,h,10,null,'0.80 0.84 0.91',.9);op(x+14,y-18,s[0],8,0,MUT);
           if(s[1])op(x+14,y-34,s[1],11,1,INK);if(s[2])op(x+14,y-47,s[2],8.5,0,MUT);
-          rect(x+14,y-h+22,bw-28,.7,'0.62 0.67 0.76');op(x+14,y-h+10,'Signature',7.5,0,MUT)});
+          rect(x+14,y-h+22,bw-28,.7,'0.62 0.67 0.76');op(x+14,y-h+10,X('Signature'),7.5,0,MUT)});
         y-=h+8},
       seal:list=>{
         const n=list.length,g=12,bw=(CW-g*(n-1))/n,h=52;need(h+10);y-=6;
@@ -2733,17 +2748,24 @@ function pdfBuild(title,sub,foot,fn,o){
     gap:n=>{y-=n},
     img:(u,iw,ih,lab)=>{np();const mw=W-2*M,mh=H-200,k=Math.min(mw/iw,mh/ih),dw=iw*k,dh=ih*k;if(lab)op(M,H-110,lab,10,1,'0.35 0.4 0.5');const ix=imgs.push({bin:atob(u.split(',')[1]),w:iw,h:ih})-1;pim[pages.length-1]=ix;cur.push(`q ${dw.toFixed(1)} 0 0 ${dh.toFixed(1)} ${(M+(mw-dw)/2).toFixed(1)} ${(H-122-dh).toFixed(1)} cm /Ix${ix} Do Q`);y=62},
     sec:t=>{need(34);rect(M,y-6,W-2*M,20,'0.93 0.95 0.99');rect(M,y-6,4,20,'1 0.48 0.1');op(M+12,y,t,11,1);y-=26},
-    kv:(l,v)=>{const ls=wrap(v||'-',W-2*M-160,10);need(ls.length*14+4);op(M,y,l,10,1,'0.35 0.4 0.5');ls.forEach((x,i)=>op(M+160,y-i*14,x,10,0));y-=ls.length*14+4},
+    kv:(l,v)=>{const ls=wrap(v||'-',W-2*M-160,10);need(ls.length*14+4);const lsz=Math.max(7.5,Math.min(10,10*150/Math.max(1,tw(l,10,1))));op(M,y,clip(l,152,lsz,1),lsz,1,'0.35 0.4 0.5');ls.forEach((x,i)=>op(M+160,y-i*14,x,10,0));y-=ls.length*14+4},
     p:(t,sz=10)=>{wrap(t,W-2*M,sz).forEach(l=>{need(sz+5);op(M,y,l,sz,0);y-=sz+4})},
     row:(l,st)=>{const ls=wrap(l,W-2*M-70,10);need(ls.length*13+6);ls.forEach((x,i)=>op(M,y-i*13,x,10,0));const col=st==='NC'?'0.85 0.2 0.2':st==='C'?'0.1 0.55 0.3':'0.45 0.5 0.6';op(W-M-30,y,st||'-',10,1,col);y-=ls.length*13+3;rect(M,y+1,W-2*M,.5,'0.9 0.92 0.96');y-=3},
-    sig:(l,v)=>{need(60);y-=6;op(M,y,l,10,1,'0.35 0.4 0.5');op(M,y-14,v||'',10,0);rect(M,y-40,220,.8,'0.5 0.55 0.65');op(M,y-52,'Signature',8,0,'0.5 0.55 0.65');y-=64}
+    sig:(l,v)=>{need(60);y-=6;op(M,y,l,10,1,'0.35 0.4 0.5');op(M,y-14,v||'',10,0);rect(M,y-40,220,.8,'0.5 0.55 0.65');op(M,y-52,X('Signature'),8,0,'0.5 0.55 0.65');y-=64}
   };
-  const renderAt=d=>{D=d;pages.length=0;imgs.length=0;for(const q in pim)delete pim[q];np();fn(w)};
-  if(V2){const tries=[1.3,1.2,1.1,1,.92,.85,.78];renderAt(tries[tries.length-1]);const nMin=pages.length;for(const d of tries){if(nMin>1&&d>1)continue;renderAt(d);if(pages.length<=nMin)break}}else{np();fn(w)}
+  /* enveloppe de traduction : chaque méthode traduit ses libellés avant de dessiner */
+  const XI=a=>(a||[]).map(it=>Array.isArray(it)?[X(it[0]),XV(it[1]),typeof it[2]==='string'?X(it[2]):it[2]]:it),
+    WR={sec:a=>[X(a[0]),X(a[1])],kv:a=>[X(a[0]),XV(a[1])],meta:a=>[XI(a[0]),a[1]],fields:a=>[XI(a[0]),a[1]],
+      sum:a=>[(a[0]||[]).map(t=>[t[0],X(t[1]),t[2]])],chk:a=>[X(a[0]),a[1],a[2],a[3]],row:a=>[X(a[0]),a[1]],box:a=>[X(a[0]),XV(a[1]),a[2]],
+      p:a=>[X(a[0]),a[1]],chips:a=>[X(a[0]),(a[1]||[]).map(XV)],scale:a=>[X(a[0]),a[1],a[2]],sig:a=>[X(a[0]),a[1]],
+      sigs:a=>[(a[0]||[]).map(q=>[X(q[0]),XV(q[1]),X(q[2])])],seal:a=>[(a[0]||[]).map(q=>[X(q[0]),XV(q[1]),X(q[2]),q[3]])],img:a=>[a[0],a[1],a[2],X(a[3])]},
+    wx={};Object.keys(w).forEach(k=>{wx[k]=!o.fr&&WR[k]?(...a)=>w[k](...WR[k](a)):w[k]});
+  const renderAt=d=>{D=d;pages.length=0;imgs.length=0;for(const q in pim)delete pim[q];np();fn(wx)};
+  if(V2){const tries=[1.3,1.2,1.1,1,.92,.85,.78];renderAt(tries[tries.length-1]);const nMin=pages.length;for(const d of tries){if(nMin>1&&d>1)continue;renderAt(d);if(pages.length<=nMin)break}}else{np();fn(wx)}
   const N=pages.length;
-  if(V2){const gen='Document généré par Lago le '+new Date().toLocaleDateString(LOC())+' à '+hm(Date.now());
-    pages.forEach((p,i)=>{cur=p;rect(M,52,W-2*M,.7,HAIR);const pg='Page '+(i+1)+' / '+N;op(M,38,clip((st.name||'We Fly')+'  ·  '+foot,W-2*M-tw(pg,8,1)-24,8,0),8,0,MUT);opR(W-M,38,pg,8,1,MUT);op(M,26,gen,7.5,0,'0.58 0.62 0.7')})}
-  else pages.forEach((p,i)=>{cur=p;rect(M,40,W-2*M,.8,'0.85 0.88 0.93');op(M,28,(st.name||'WE FLY').toUpperCase()+' / '+foot,8,0,'0.5 0.55 0.65');const t='Page '+(i+1)+'/'+N;op(W-M-t.length*4.4,28,t,8,0,'0.5 0.55 0.65')});
+  if(V2){const gen=X('Document généré par Lago le '+new Date().toLocaleDateString(LOC())+' à '+hm(Date.now()));
+    pages.forEach((p,i)=>{cur=p;rect(M,52,W-2*M,.7,HAIR);const pg=X('Page')+' '+(i+1)+' / '+N;op(M,38,clip((st.name||'We Fly')+'  ·  '+foot,W-2*M-tw(pg,8,1)-24,8,0),8,0,MUT);opR(W-M,38,pg,8,1,MUT);op(M,26,gen,7.5,0,'0.58 0.62 0.7')})}
+  else pages.forEach((p,i)=>{cur=p;rect(M,40,W-2*M,.8,'0.85 0.88 0.93');op(M,28,(st.name||'WE FLY').toUpperCase()+' / '+foot,8,0,'0.5 0.55 0.65');const t=X('Page')+' '+(i+1)+'/'+N;op(W-M-t.length*4.4,28,t,8,0,'0.5 0.55 0.65')});
   let out='%PDF-1.4\n',off=[];const add=s=>{off.push(out.length);out+=(off.length)+' 0 obj\n'+s+'\nendobj\n'};
   const P0=6,kids=pages.map((_,i)=>(P0+i*2)+' 0 R').join(' ');
   add('<< /Type /Catalog /Pages 2 0 R >>');add(`<< /Type /Pages /Kids [${kids}] /Count ${N} >>`);
@@ -2764,7 +2786,7 @@ function pdfFor(k,id){
     const its=CHECKS.flatMap(g=>g.items.map(i=>c.items[i[0]])),nOk=its.filter(a=>a&&a.s==='ok').length,nKo=its.filter(a=>a&&a.s==='ko').length,nNo=its.length-nOk-nKo;
     const badge=!c.done?['EN COURS','mute']:nKo?[nKo>1?nKo+' ANOMALIES':'1 ANOMALIE','bad']:['CONFORME','ok'];
     return['Contrôle visuel quotidien-'+day,pdfBuild('CONTRÔLE VISUEL QUOTIDIEN',pdfLong(day),'REGISTRE DES CONTRÔLES QUOTIDIENS',w=>{
-      w.meta([['Réalisé par',by||'-'],['Statut',c.done?'Validé à '+hm(c.ts):'En cours'],...(!hasPress()?[]:c.press2!==undefined?[['Pression airbag tour de saut',c.press||'','hPa'],['Pression airbag trampolines',c.press2||'','hPa']]:[['Pression relevée',c.press||'','hPa']])]);
+      w.meta([['Réalisé par',by||'-'],['Statut',tr(c.done?'Validé à '+hm(c.ts):'En cours')],...(!hasPress()?[]:c.press2!==undefined?[['Pression airbag tour de saut',c.press||'','hPa'],['Pression airbag trampolines',c.press2||'','hPa']]:[['Pression relevée',c.press||'','hPa']])]);
       w.sum([[nOk,nOk>1?'conformes':'conforme','ok'],[nKo,nKo>1?'non conformes':'non conforme',nKo?'bad':'mute'],[nNo,nNo>1?'non renseignés':'non renseigné','mute']]);
       CHECKS.forEach(g=>{w.sec(g.g,pdfN(g.items.length,'point'));g.items.forEach(([kk,l])=>{const a=c.items[kk];w.chk(l,a?(a.s==='ok'?'C':'NC'):'-',a&&a.s==='ko'?a.note:'')})});
       if(c.note&&String(c.note).trim()){w.sec('Note du contrôleur');w.box('',String(c.note).trim())}
@@ -2782,7 +2804,7 @@ function pdfFor(k,id){
       w.seal([['Rédigé par',sname(r.writer||r.by),r.signed?'Signé électroniquement le '+new Date(r.signed).toLocaleDateString(LOC()):'Non signé',r.signed?'ok':'mute']])},{v2:1,badge,ref:'CM-'+String(ctl.mon).replace(/-/g,'')})]}
   const d=k==='inc'?S.incidents.find(x=>x.id===id):k==='incdraft'?ctl.inc:k==='mnt'?S.maint.find(x=>x.id===id):ctl.mnt;if(!d)return null;
   if(k==='inc'||k==='incdraft')return['Rapport incident-'+d.date,pdfBuild('RAPPORT D’INCIDENT',pdfLong(d.date)+'  ·  '+(d.time||''),'RAPPORT D’INCIDENT',w=>{
-    w.meta([['Lieu',S.settings.name],['Date et heure',dfr(d.date)+' à '+d.time],['Rédigé par',sname(d.writer)]]);
+    w.meta([['Lieu',S.settings.name],['Date et heure',dfr(d.date)+' '+tr('à '+d.time)],['Rédigé par',sname(d.writer)]]);
     {const nt=(d.types||[]).length+(d.autre?1:0),ns=(d.secours||[]).length,pn=d.pain==null||d.pain===''?null:+d.pain;
       w.sum([...(pn==null?[]:[[pn+'/10','de douleur',pn>=7?'bad':pn>=4?'warn':'ok']]),[nt,nt>1?'types d’incident':'type d’incident','blue'],[ns,ns>1?'gestes de secours':'geste de secours',ns?'ok':'mute']])}
     w.sec('Personne concernée');w.fields([['Type',d.who],['Nom',d.nom],['Prénom',d.prenom],['Date de naissance',dfr(d.naiss)],['Téléphone',d.tel]],3);
@@ -2794,13 +2816,13 @@ function pdfFor(k,id){
     w.meta([['Date',dfr(d.date)],['Équipement',mntEq(d)],['Nature de l’intervention',d.type],['Technicien',d.tech]]);
     w.sec('Intervention');w.box('Problème constaté',d.pb,'bad');w.box('Action réalisée',d.action,'ok');
     w.fields([['Pièces remplacées',d.pieces],['Temps passé',d.min?d.min+' min':'']],2);
-    w.seal([['Intervention réalisée par',d.tech||'-',d.statut==='Terminé'?'Intervention terminée':'Statut : '+String(d.statut||'à faire').toLowerCase(),d.statut==='Terminé'?'ok':'mute']])},{v2:1,badge:[String(d.statut||'À faire').toUpperCase(),d.statut==='Terminé'?'ok':d.statut==='En cours'?'warn':'mute'],ref:'MNT-'+String(d.date||'').replace(/-/g,'')+'-'+String(d.id||'').slice(-3).toUpperCase()})];
+    w.seal([['Intervention réalisée par',d.tech||'-',d.statut==='Terminé'?'Intervention terminée':'Statut : '+String(d.statut||'à faire').toLowerCase(),d.statut==='Terminé'?'ok':'mute']])},{v2:1,badge:[tr(String(d.statut||'À faire')).toUpperCase(),d.statut==='Terminé'?'ok':d.statut==='En cours'?'warn':'mute'],ref:'MNT-'+String(d.date||'').replace(/-/g,'')+'-'+String(d.id||'').slice(-3).toUpperCase()})];
 }
 async function doPdf(k,id){
   const r=pdfFor(k,id);if(!r){toast('Rien à exporter');return}
   if(!DL&&window.claude&&claude.use){try{DL=await claude.use('downloads')}catch(e){}}
   if(!DL){toast('L’export PDF n’est pas disponible dans cet affichage');return}
-  try{await DL.save({filename:r[0].replace(/[^\w\-\u00C0-\u00FF ]/g,'')+'.pdf',data:new Blob([r[1]],{type:'application/pdf'})});toast('PDF enregistré')}
+  try{await DL.save({filename:tr(r[0]).replace(/[^\w\-\u00C0-\u00FF ]/g,'')+'.pdf',data:new Blob([r[1]],{type:'application/pdf'})});toast('PDF enregistré')}
   catch(e){toast(e.code==='declined'?'Export annulé':e.code==='rate_limited'?'Une demande est déjà ouverte':'Export impossible')}
 }
 
@@ -4094,11 +4116,11 @@ document.addEventListener('change',e=>{
 function pdfPlanning(p){
   const bytes=pdfBuild('Planning de l’équipe',p.name+(p.from?' · '+prange(p):''),'Planning équipe',w=>{
     w.sec('Heures par semaine');
-    S.staff.forEach(s=>{const h=planHours(p,s.id);w.kv(s.name,plHn(h.w)+' h'+(h.g?' + '+plHn(h.g)+' h de gestion':''))});
+    S.staff.forEach(s=>{const h=planHours(p,s.id);w.kv(s.name,plHn(h.w)+' h'+(h.g?' '+tr('+ '+plHn(h.g)+' h de gestion'):''))});
     for(let d=0;d<7;d++){
-      w.sec(DAYN[d]+(nrows(p,d)>5?' (nocturne)':''));
+      w.sec(tr(DAYN[d])+(nrows(p,d)>5?' '+tr('(nocturne)'):''));
       for(let i=0;i<nrows(p,d);i++){const c=(p.cells[d]||{})[i]||{},wl=S.staff.filter(s=>c[s.id]==='w'&&plLen(plTmplSeg(p,d,i,s.id))>0).map(s=>fname(s)+plTag(p,d,i,s.id)),gl=S.staff.filter(s=>c[s.id]==='g').map(fname);
-        w.kv(PSL[i],(wl.join(', ')||'-')+(gl.length?'   |   Gestion : '+gl.join(', '):''))}
+        w.kv(PSL[i],(wl.join(', ')||'-')+(gl.length?'   '+tr('| Gestion : '+gl.join(', ')):''))}
     }
   });
   saveBytes('Planning-'+p.name.replace(/\s+/g,'-')+'.pdf',bytes,'application/pdf');
@@ -4163,7 +4185,7 @@ document.addEventListener('click',e=>{
       w.sec('Résumé');w.kv('Heures sur 4 semaines',plHn(W.reduce((a,x)=>a+x.h,0))+' h');w.kv('Jours travaillés',String(W.reduce((a,x)=>a+x.wd,0)));w.kv('Jours de congé',String(W.reduce((a,x)=>a+x.lvd,0)));
       W.forEach(x=>{w.sec('Semaine du '+fdd(x.f,{day:'numeric',month:'long'})+' - '+plHn(x.h)+' h');
         if(!x.items.length)w.p('Aucun jour de travail prévu.');
-        x.items.forEach(i=>i.lv?w.row(fShort(i.ds)+(i.to!==i.ds?' au '+fShort(i.to):'')+' : congé payé','CP'):w.row(fShort(i.ds)+' : '+i.span+(i.hg?' (dont '+plHn(i.hg)+' h de gestion)':'')+(i.mates&&i.mates.length?'  -  avec '+i.mates.join(', '):''),plHn(i.hw+i.hg)+' h'))})
+        x.items.forEach(i=>i.lv?w.row((i.to!==i.ds?(I18N.lang==='fr'?fShort(i.ds)+' au '+fShort(i.to):tr('Du '+fShort(i.ds)+' au '+fShort(i.to))):fShort(i.ds))+' : '+tr('congé payé'),tr('CP')):w.row(fShort(i.ds)+' : '+i.span+(i.hg?' '+tr('(dont '+plHn(i.hg)+' h de gestion)'):'')+(i.mates&&i.mates.length?'  '+tr('- avec '+i.mates.join(', ')):''),plHn(i.hw+i.hg)+' h'))})
     });
     saveBytes('Planning-'+fname(s)+'-'+today()+'.pdf',bytes,'application/pdf');
   }
@@ -4503,7 +4525,7 @@ function giftPdf(g){
   const bytes=pdfBuild('Carte cadeau',S.settings.name,'Carte cadeau',w=>{
     w.sec('Votre carte cadeau');w.kv('Code',g.code);w.kv('Montant',eurP(g.amt));if(g.exp)w.kv('Valable jusqu’au',new Date(g.exp+'T12:00').toLocaleDateString(LOC()));
     if(g.to)w.kv('Pour',g.to);if(g.from)w.kv('De la part de',g.from);
-    if(g.msg){w.sec('Message');w.p(g.msg)}
+    if(g.msg){w.sec('Message');w.p('\u2060'+g.msg)}
     w.sec('Utilisation');w.p('Présentez ce code en caisse pour régler tout ou partie de votre venue. Le solde restant reste utilisable jusqu’à la date de validité.');
   });
   saveBytes('Carte-cadeau-'+g.code+'.pdf',bytes,'application/pdf');
@@ -4620,7 +4642,7 @@ function wvPdf(w){
     if((w.kids||[]).length){p.sec('Mineurs sous responsabilité');w.kids.forEach(k=>p.kv(k.name,'né(e) le '+new Date(k.birth+'T12:00').toLocaleDateString(LOC())))}
     p.sec('Texte accepté');p.p(w.text||WV_DEF);
     p.sec('Signature électronique');p.p('Signée le '+new Date(w.ts).toLocaleString(LOC())+' sur '+S.settings.name+'. Valable jusqu’au '+new Date(w.exp+'T12:00').toLocaleDateString(LOC())+'.');
-  });
+  },{fr:1});
   saveBytes('Decharge-'+w.name.replace(/\s+/g,'-')+'.pdf',bytes,'application/pdf');
 }
 SUBS.decharges=vWaivers;  /* v107 : l’onglet « Décharges » n’est plus proposé */
@@ -5605,7 +5627,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v157';
+const LAGO_V='v158';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -8432,7 +8454,7 @@ function cfTicketPdf(s){
     w.sec('Règlement');
     (s.pay||[]).forEach(p=>w.kv(METHODS[p.m]||p.m,eur(p.amt)));
     w.gap(6);w.p((av?'Avoir':'Ticket')+' n° '+s.no+' · Lago '+LAGO_V+' · empreinte '+s.h,8);
-  });
+  },{fr:1});
   saveBytes('duplicata-'+s.no+'.pdf',bytes,'application/pdf');
 }
 
@@ -8604,7 +8626,7 @@ function cfAttPdf(){
     w.p('Je soussigné(e), représentant légal de l’entreprise, déclare utiliser le logiciel désigné ci-dessus pour enregistrer les règlements de mes clients particuliers depuis la date indiquée.');
     w.p('Fait à ............, le '+d,10);w.sig('Signature de l’entreprise utilisatrice','');
     w.gap(4);w.p('Rappel : établir une fausse attestation est un délit (article 441-1 du code pénal : 3 ans d’emprisonnement et 45 000 euros d’amende), de même que son usage.',8);
-  });
+  },{fr:1});
   saveBytes('attestation-editeur-lago-'+LAGO_V+'.pdf',bytes,'application/pdf');
 }
 
@@ -10190,7 +10212,7 @@ function cnRegPdf(){
     w.p('Accès, rectification, effacement, opposition, limitation et portabilité : réponse sous un mois. Réclamation possible auprès de la CNIL (cnil.fr).',10);
     w.sec('Violations de données');
     w.p('Une violation présentant un risque pour les personnes est notifiée à la CNIL dans les 72 heures. Le registre des violations est tenu dans Lago (Paramètres › Données personnelles).',10);
-  });
+  },{fr:1});
   saveBytes('registre-rgpd-'+ymd(Date.now())+'.pdf',bytes,'application/pdf');
 }
 function cnNoticePdf(){
@@ -10207,7 +10229,7 @@ function cnNoticePdf(){
     w.sec('Une difficulté ?');
     w.p('Vous pouvez adresser une réclamation à la CNIL (cnil.fr, Commission nationale de l’informatique et des libertés).',11);
     w.gap(8);w.p('Vos données ne sont jamais vendues et ne sont transmises à aucun annonceur.',10);
-  });
+  },{fr:1});
   saveBytes('information-rgpd-affichage.pdf',bytes,'application/pdf');
 }
 /* ---------- droits des personnes ---------- */
@@ -11549,7 +11571,7 @@ async function mlSend(o){
 /* ---------- documents ---------- */
 const mlCap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
 const mlFmtD=ts=>new Date(ts).toLocaleDateString(LOC(),{day:'numeric',month:'long',year:'numeric'});
-const mlHello=n=>{n=String(n||'').trim();return n?'Bonjour '+firstName(n)+',':'Bonjour,'};
+const mlHello=n=>{n=String(n||'').trim();return n?trq('Bonjour '+pd(firstName(n))+','):tr('Bonjour')+','};
 const mlRate=r=>String(r).replace('.',',');
 const ML_HEX=/^#[0-9a-fA-F]{6}$/,ML_URL=/^https:\/\/[^\s"'<>]{4,300}$/i;
 function mlRender(d){
@@ -11569,10 +11591,10 @@ function mlRender(d){
     }
     else if(p.t==='small'){h+=`<p style="${F}margin:0 0 12px;font-size:12.5px;line-height:1.5;color:#6b7280">${nl(p.x)}</p>`;t.push(String(p.x))}
     else if(p.t==='tk'){
-      h+=`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 16px;border:1px solid #d9dee8;border-radius:12px;border-collapse:separate;overflow:hidden"><tr><td style="background:${brand};padding:6px 16px;${F}font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${ink}">${esc(p.k||'Billet')}</td></tr>`+
+      h+=`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 16px;border:1px solid #d9dee8;border-radius:12px;border-collapse:separate;overflow:hidden"><tr><td style="background:${brand};padding:6px 16px;${F}font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${ink}">${esc(tr(p.k||'Billet'))}</td></tr>`+
         `<tr><td style="padding:14px 16px 10px;${F}"><div style="font-size:22px;line-height:1.2;font-weight:800;color:#111">${esc(p.d)}</div><div style="font-size:30px;line-height:1.2;font-weight:800;color:#111;margin-top:2px">${esc(p.h)}</div><div style="font-size:14px;color:#374151;margin-top:4px">${esc(p.s||'')}</div></td></tr>`+
-        (p.c?`<tr><td style="padding:12px 16px 14px;border-top:2px dashed #c9d0dc;background:#f8f9fb;text-align:center"><div style="${F}font-size:12px;color:#6b7280">${esc(p.cl||'Code de réservation')}</div><div style="font-family:Menlo,Consolas,monospace;font-size:26px;letter-spacing:2px;font-weight:700;color:#111;word-break:break-all;margin-top:2px">${esc(p.c)}</div>${p.cs?`<div style="${F}font-size:12.5px;color:#6b7280;margin-top:2px">${esc(p.cs)}</div>`:''}</td></tr>`:'')+`</table>`;
-      t.push([p.d+' à '+p.h,p.s,p.c?(p.cl||'Code de réservation')+' : '+p.c:''].filter(Boolean).join('\n'));
+        (p.c?`<tr><td style="padding:12px 16px 14px;border-top:2px dashed #c9d0dc;background:#f8f9fb;text-align:center"><div style="${F}font-size:12px;color:#6b7280">${esc(p.cl||tr('Code de réservation'))}</div><div style="font-family:Menlo,Consolas,monospace;font-size:26px;letter-spacing:2px;font-weight:700;color:#111;word-break:break-all;margin-top:2px">${esc(p.c)}</div>${p.cs?`<div style="${F}font-size:12.5px;color:#6b7280;margin-top:2px">${esc(p.cs)}</div>`:''}</td></tr>`:'')+`</table>`;
+      t.push([p.d+' '+tr('à '+p.h),p.s,p.c?(p.cl||tr('Code de réservation'))+(I18N.lang==='fr'?' : ':': ')+p.c:''].filter(Boolean).join('\n'));
     }
     else if(p.t==='btn'){
       if(ML_URL.test(String(p.l||''))){h+=`<div style="margin:2px 0 14px"><a href="${esc(p.l)}" target="_blank" rel="noopener" style="${F}display:inline-block;padding:11px 18px;background:${brand};color:${ink};border-radius:8px;text-decoration:none;font-size:14px;font-weight:700">${esc(p.x)}</a></div>`;t.push(p.x+' : '+p.l)}
@@ -11580,7 +11602,7 @@ function mlRender(d){
     else if(p.t==='big'){h+=`<div style="margin:6px 0 16px;padding:16px;border:2px dashed ${brand};border-radius:10px;text-align:center"><div style="font-family:Menlo,Consolas,monospace;font-size:26px;letter-spacing:2px;font-weight:700;color:#111;word-break:break-all">${esc(p.x)}</div>${p.s?`<div style="${F}font-size:13px;color:#6b7280;margin-top:4px">${esc(p.s)}</div>`:''}</div>`;t.push(String(p.x)+(p.s?' ('+p.s+')':''))}
     else if(p.t==='rows'){
       h+=`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;border-collapse:collapse">`+p.r.slice(0,80).map(r=>`<tr><td style="${F}padding:6px 0;border-bottom:1px solid #e6e9ef;font-size:14px;color:${r[2]?'#111':'#374151'};${r[2]?'font-weight:700;':''}">${esc(r[0])}</td><td align="right" style="${F}padding:6px 0 6px 12px;border-bottom:1px solid #e6e9ef;font-size:14px;white-space:nowrap;color:#111;${r[2]?'font-weight:700;':''}">${esc(r[1])}</td></tr>`).join('')+`</table>`;
-      t.push(p.r.map(r=>r[0]+' : '+r[1]).join('\n'));
+      t.push(p.r.map(r=>r[0]+(I18N.lang==='fr'?' : ':': ')+r[1]).join('\n'));
     }
   });
   const foot=[];
@@ -11600,41 +11622,41 @@ function mlRender(d){
 function mlTicketDoc(s){
   const av=s.ty==='av',cl=s.clientId?clientById(s.clientId):null,nm=S.settings.name||'Lago',P=[];
   P.push({t:'p',x:mlHello(cl&&!cl.anon?cl.name:'')});
-  P.push({t:'p',x:av?'Voici l’avoir établi le '+mlFmtD(s.ts)+' sur le ticket '+s.rf+'.':'Merci de votre visite ! Voici le ticket de votre achat du '+mlFmtD(s.ts)+' à '+hm(s.ts)+'.'});
-  if(av&&s.mt)P.push({t:'box',x:'Motif : '+s.mt});
-  if(s.slot){const sp=String(s.slot).split('|'),st=+sp[1],dur=s.dur||60,b=bracelet(st,dur);P.push({t:'box',x:'Créneau : '+fm(st)+' à '+fm(st+dur)+' le '+new Date(sp[0]+'T12:00').toLocaleDateString(LOC())+'\n'+b.label+', '+b.valid})}
+  P.push({t:'p',x:tr(av?'Voici l’avoir établi le '+mlFmtD(s.ts)+' sur le ticket '+s.rf+'.':'Merci de votre visite ! Voici le ticket de votre achat du '+mlFmtD(s.ts)+' à '+hm(s.ts)+'.')});
+  if(av&&s.mt)P.push({t:'box',x:trq('Motif : '+pd(s.mt))});
+  if(s.slot){const sp=String(s.slot).split('|'),st=+sp[1],dur=s.dur||60,b=bracelet(st,dur);P.push({t:'box',x:tr('Créneau : '+fm(st)+' à '+fm(st+dur)+' le '+new Date(sp[0]+'T12:00').toLocaleDateString(LOC())+'\n'+b.label+', '+b.valid)})}
   P.push({t:'rows',r:(s.lines||[]).map(l=>[Math.abs(l.qty)+' × '+l.name,eur(Math.abs(l.price*l.qty))])});
   const R=[];
-  if(s.disc)R.push(['Remise'+(s.discLabel?' '+s.discLabel:''),'− '+eur(Math.abs(s.disc))]);
-  R.push([av?'Montant de l’avoir':'TOTAL TTC',eur(Math.abs(s.total)),true]);
-  Object.entries(s.vat||{}).forEach(([r,v])=>R.push(['dont TVA '+mlRate(r)+' %',eur(Math.abs(v.tva))]));
+  if(s.disc)R.push([tr('Remise'+(s.discLabel?' '+s.discLabel:'')),'− '+eur(Math.abs(s.disc))]);
+  R.push([tr(av?'Montant de l’avoir':'TOTAL TTC'),eur(Math.abs(s.total)),true]);
+  Object.entries(s.vat||{}).forEach(([r,v])=>R.push([tr('dont TVA '+mlRate(r)+' %'),eur(Math.abs(v.tva))]));
   P.push({t:'rows',r:R});
-  if((s.pay||[]).length){P.push({t:'h',x:av?'Règlements concernés':'Règlement'});P.push({t:'rows',r:s.pay.map(p=>[METHODS[p.m]||p.m,eur(Math.abs(p.amt))])})}
-  if(!av&&s.change)P.push({t:'small',x:'Monnaie rendue : '+eur(s.change)});
-  if(s.passUse)P.push({t:'box',x:'Carnet '+s.passUse.code+' : '+s.passUse.k+' séance'+(s.passUse.k>1?'s':'')+' utilisée'+(s.passUse.k>1?'s':'')});
-  (s.newPasses||[]).forEach(cd=>P.push({t:'box',x:'Votre carnet de séances : '+cd+'\nPrésentez ce code à l’accueil à chaque venue.'}));
-  if(!av&&s.pts&&cl)P.push({t:'box',x:'Fidélité : +'+s.pts+' point'+(s.pts>1?'s':'')+' sur cet achat · total '+(cl.pts||0)+' point'+((cl.pts||0)>1?'s':'')});
+  if((s.pay||[]).length){P.push({t:'h',x:tr(av?'Règlements concernés':'Règlement')});P.push({t:'rows',r:s.pay.map(p=>[tr(METHODS[p.m]||p.m),eur(Math.abs(p.amt))])})}
+  if(!av&&s.change)P.push({t:'small',x:tr('Monnaie rendue : '+eur(s.change))});
+  if(s.passUse)P.push({t:'box',x:tr('Carnet '+s.passUse.code+' : '+s.passUse.k+' séance'+(s.passUse.k>1?'s':'')+' utilisée'+(s.passUse.k>1?'s':''))});
+  (s.newPasses||[]).forEach(cd=>P.push({t:'box',x:tr('Votre carnet de séances : '+cd+'\nPrésentez ce code à l’accueil à chaque venue.')}));
+  if(!av&&s.pts&&cl)P.push({t:'box',x:tr('Fidélité : +'+s.pts+' point'+(s.pts>1?'s':'')+' sur cet achat · total '+(cl.pts||0)+' point'+((cl.pts||0)>1?'s':''))});
   if(!av&&S.settings.ticketMsg)P.push({t:'p',x:S.settings.ticketMsg});
-  if(!av&&s.jumpers>0&&s.no)P.push({t:'small',x:'Gardez ce message : le numéro de ticket '+s.no+' permet de retrouver votre venue.'});
-  P.push({t:'small',x:(av?'Avoir':'Ticket')+' n° '+s.no+(s.h?' · Lago '+LAGO_V+' · empreinte '+String(s.h).slice(0,16):'')});
-  const title=(av?'Avoir ':'Ticket ')+s.no;
-  return{kind:av?'avoir':'ticket',ref:s.no,to:cl&&!cl.anon?String(cl.email||''):'',toName:cl&&!cl.anon?cl.name:'',cid:cl?cl.id:'',title,pre:title+' · '+eur(Math.abs(s.total)),subject:nm+' : votre '+(av?'avoir':'ticket')+' '+s.no,parts:P};
+  if(!av&&s.jumpers>0&&s.no)P.push({t:'small',x:tr('Gardez ce message : le numéro de ticket '+s.no+' permet de retrouver votre venue.')});
+  P.push({t:'small',x:tr(av?'Avoir':'Ticket')+' '+tr('n°')+' '+s.no+(s.h?' · Lago '+LAGO_V+' · '+tr('empreinte')+' '+String(s.h).slice(0,16):'')});
+  const title=tr((av?'Avoir ':'Ticket ')+s.no);
+  return{kind:av?'avoir':'ticket',ref:s.no,to:cl&&!cl.anon?String(cl.email||''):'',toName:cl&&!cl.anon?cl.name:'',cid:cl?cl.id:'',title,pre:title+' · '+eur(Math.abs(s.total)),subject:nm+' : '+tr('votre '+(av?'avoir':'ticket')+' '+s.no),parts:P};
 }
 function mlGiftDoc(g){
   const nm=S.settings.name||'Lago',st=giftState(g),P=[];
   P.push({t:'p',x:mlHello(g.to)});
-  P.push({t:'p',x:g.from?g.from+' vous offre une carte cadeau '+nm+'.':'Voici votre carte cadeau '+nm+'.'});
-  P.push({t:'big',x:g.code,s:'Montant : '+eurP(g.amt)+(g.bal!==g.amt?' · solde '+eurP(g.bal):'')});
-  const R=[['Montant',eurP(g.amt)]];
-  if(g.bal!==g.amt)R.push(['Solde actuel',eurP(g.bal),true]);
-  if(g.exp)R.push(['Valable jusqu’au',new Date(g.exp+'T12:00').toLocaleDateString(LOC())]);
-  if(g.to)R.push(['Pour',g.to]);
-  if(g.from)R.push(['De la part de',g.from]);
+  P.push({t:'p',x:trq(g.from?pd(g.from)+' vous offre une carte cadeau '+pd(nm)+'.':'Voici votre carte cadeau '+pd(nm)+'.')});
+  P.push({t:'big',x:g.code,s:tr('Montant : '+eurP(g.amt)+(g.bal!==g.amt?' · solde '+eurP(g.bal):''))});
+  const R=[[tr('Montant'),eurP(g.amt)]];
+  if(g.bal!==g.amt)R.push([tr('Solde actuel'),eurP(g.bal),true]);
+  if(g.exp)R.push([tr('Valable jusqu’au'),new Date(g.exp+'T12:00').toLocaleDateString(LOC())]);
+  if(g.to)R.push([tr('Pour'),g.to]);
+  if(g.from)R.push([tr('De la part de'),g.from]);
   P.push({t:'rows',r:R});
   if(g.msg)P.push({t:'box',x:g.msg});
-  if(st!=='ok')P.push({t:'box',x:'Attention : cette carte n’est plus utilisable ('+(GSL[st]?GSL[st][0].toLowerCase():st)+').'});
-  P.push({t:'p',x:'Présentez ce code en caisse pour régler tout ou partie de votre venue. Le solde restant reste utilisable jusqu’à la date de validité.'});
-  return{kind:'gift',ref:g.code,to:'',toName:g.to||'',cid:'',title:'Votre carte cadeau',pre:'Carte cadeau '+eurP(g.amt),subject:nm+' : votre carte cadeau',parts:P};
+  if(st!=='ok')P.push({t:'box',x:tr('Attention : cette carte n’est plus utilisable ('+(GSL[st]?tr(GSL[st][0]).toLowerCase():st)+').')});
+  P.push({t:'p',x:tr('Présentez ce code en caisse pour régler tout ou partie de votre venue. Le solde restant reste utilisable jusqu’à la date de validité.')});
+  return{kind:'gift',ref:g.code,to:'',toName:g.to||'',cid:'',title:tr('Votre carte cadeau'),pre:tr('Carte cadeau '+eurP(g.amt)),subject:nm+' : '+tr('votre carte cadeau'),parts:P};
 }
 /* ---------- billet de réservation : textes et apparence réglables (Paramètres › E-mails) ---------- */
 const RM_DEF={sub:'Votre réservation {ref} – {parc}',title:'Votre réservation {ref}',intro:'Votre réservation est confirmée. À très vite !',info:'',after:'',color:'',logo:'',prices:true,route:true,btnT:'',btnL:''};
@@ -11655,36 +11677,36 @@ function mlFill(t,b){
 function mlResaDoc(b,o){
   const nm=S.settings.name||'Lago',P=[],w=S.settings.web||{},C=rmCfg(o),F=x=>mlFill(x,b),left=Math.max(0,(b.total||0)-(b.paid?b.paid.a:0));
   P.push({t:'p',x:mlHello(b.name)});
-  if(C.intro.trim())P.push({t:'p',x:F(C.intro)});
-  P.push({t:'tk',k:'Billet de réservation',d:mlCap(dlong(b.date)),h:fm(b.start),s:b.people+' personne'+(b.people>1?'s':''),c:b.ref,cs:'À présenter à l’accueil'});
+  if(C.intro.trim())P.push({t:'p',x:F(tr(C.intro))});
+  P.push({t:'tk',k:tr('Billet de réservation'),d:mlCap(dlong(b.date)),h:fm(b.start),s:tr(b.people+' personne'+(b.people>1?'s':'')),c:b.ref,cs:tr('À présenter à l’accueil')});
   if(C.prices){
     P.push({t:'rows',r:(b.items||[]).map(x=>[x.q+' × '+x.n,eur(x.q*x.price)])});
-    const R=[[b.paid?'Total de la réservation':'Total à régler sur place',eur(b.total||0),true]];
-    if(b.paid){R.push(['Payé en ligne','− '+eur(b.paid.a)]);R.push(['Reste à régler sur place',eur(left),true])}
+    const R=[[tr(b.paid?'Total de la réservation':'Total à régler sur place'),eur(b.total||0),true]];
+    if(b.paid){R.push([tr('Payé en ligne'),'− '+eur(b.paid.a)]);R.push([tr('Reste à régler sur place'),eur(left),true])}
     P.push({t:'rows',r:R});
   }else{
     P.push({t:'rows',r:(b.items||[]).map(x=>[x.q+' × '+x.n,''])});
-    if(b.paid)P.push({t:'rows',r:[['Payé en ligne','− '+eur(b.paid.a)],['Reste à régler sur place',eur(left),true]]});
+    if(b.paid)P.push({t:'rows',r:[[tr('Payé en ligne'),'− '+eur(b.paid.a)],[tr('Reste à régler sur place'),eur(left),true]]});
   }
-  if(b.note)P.push({t:'small',x:'Votre message : '+b.note});
+  if(b.note)P.push({t:'small',x:trq('Votre message : '+pd(b.note))});
   const inf=(C.info.trim()||w.info||'').trim();
-  if(inf)P.push({t:'h',x:'Informations pratiques'},{t:'p',x:F(inf)});
+  if(inf)P.push({t:'h',x:tr('Informations pratiques')},{t:'p',x:F(inf)});
   if(S.settings.addr){
-    P.push({t:'small',x:'Adresse : '+S.settings.addr});
-    if(C.route)P.push({t:'btn',x:'Itinéraire',l:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(S.settings.addr)});
+    P.push({t:'small',x:trq('Adresse : '+pd(S.settings.addr))});
+    if(C.route)P.push({t:'btn',x:tr('Itinéraire'),l:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(S.settings.addr)});
   }
   if(C.btnT.trim()&&C.btnL)P.push({t:'btn',x:C.btnT.trim(),l:C.btnL});
-  if(C.after.trim())P.push({t:'p',x:F(C.after)});
-  const title=F(C.title).trim()||'Réservation '+b.ref,subject=F(C.sub).replace(/[\r\n\t]+/g,' ').trim()||'Votre réservation '+b.ref+' – '+nm;
+  if(C.after.trim())P.push({t:'p',x:F(tr(C.after))});
+  const title=F(tr(C.title)).trim()||trq('Réservation '+pd(b.ref)),subject=F(tr(C.sub)).replace(/[\r\n\t]+/g,' ').trim()||trq('Votre réservation '+pd(b.ref))+' – '+nm;
   const brand=C.color||(ML_HEX.test(String(S.settings.brand||''))?S.settings.brand:'#31ACF0');
-  return{kind:'resa',ref:b.ref,to:String(b.mail||''),toName:b.name||'',cid:b.clientId||'',title,pre:mlCap(dlong(b.date))+' à '+fm(b.start),subject,brand,logo:C.logo,parts:P};
+  return{kind:'resa',ref:b.ref,to:String(b.mail||''),toName:b.name||'',cid:b.clientId||'',title,pre:mlCap(dlong(b.date))+' '+tr('à '+fm(b.start)),subject,brand,logo:C.logo,parts:P};
 }
 function rmSample(){return{id:'smp',ref:(S.settings.web&&S.settings.web.pre||'RES').slice(0,4)+'-7KQ4M2',date:today(),start:14*60+30,people:4,items:[{q:3,n:'Session 1 h',price:1400},{q:1,n:'Accompagnateur',price:200}],total:4400,paid:null,name:'Camille Martin',mail:'',note:''}}
 function mlResetMsg(a,to,code){
-  const nm=S.settings.name||'Lago',d={title:'Votre code de connexion',pre:'Code : '+rstShow(code),subject:nm+' : votre code de connexion',parts:[
-    {t:'p',x:mlHello(a.name)},{t:'p',x:'Voici le code pour choisir un nouveau mot de passe :'},
-    {t:'big',x:rstShow(code),s:'valable '+RST_MIN+' minutes'},
-    {t:'small',x:'Identifiant : '+a.ident+'\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.'}]};
+  const nm=S.settings.name||'Lago',d={title:tr('Votre code de connexion'),pre:tr('Code : '+rstShow(code)),subject:nm+' : '+tr('votre code de connexion'),parts:[
+    {t:'p',x:mlHello(a.name)},{t:'p',x:tr('Voici le code pour choisir un nouveau mot de passe :')},
+    {t:'big',x:rstShow(code),s:tr('valable '+RST_MIN+' minutes')},
+    {t:'small',x:trq('Identifiant : '+pd(a.ident)+'\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.')}]};
   const r=mlRender(d);
   return{to,toName:a.name,subject:r.subject,html:r.html,kind:'mdp',ref:'',extra:{code:rstShow(code),minutes:RST_MIN,login:a.ident}};
 }
@@ -12112,7 +12134,7 @@ function evPdf(list,ds){
       w.sec(`${ft(e.arr)} · ${e.title}`);w.kv('Salle / horaire',`${ROOMS[e.room]||''}, ${ft(e.h)} à ${ft(evEnd(e))}`);if(cl)w.kv('Client',cl.name+(cl.phone?' · '+cl.phone:''));
       w.kv('Enfants / adultes',e.kids+' / '+e.adults);w.kv('Table',e.table||'à choisir');w.kv('Goûter',ft(e.tea));w.kv('Gâteau',CAKES[e.cake]);w.kv('Chaussettes',String(e.socks));
       w.kv('Équipe',e.staff.map(sname).join(', ')||'à affecter');if(e.notes)w.kv('Notes',e.notes);
-      if(e.list.length){w.p('Invités',10);e.list.forEach(g=>w.row(g.n+(g.age?' ('+g.age+' ans)':'')+(g.note?' : '+g.note:''),g.in?'OK':' '))}
+      if(e.list.length){w.p('Invités',10);e.list.forEach(g=>w.row(g.n+(g.age?' ('+tr(g.age+' ans')+')':'')+(g.note?' : '+g.note:''),g.in?'OK':' '))}
       w.gap(6)});
     if(!list.length)w.p('Aucun événement.')});
 }
@@ -12321,11 +12343,11 @@ function csePdf(c,kind,mo){
     w.kv('Période de validité',(c.from?'du '+dfr(c.from):'à compter de la signature')+(c.to?' au '+dfr(c.to):', sans date de fin'));
     w.sec('Mode d’emploi');w.p('1. Le bénéficiaire présente la carte partenaire (QR code) ou donne le code '+c.code+' à l’accueil ou en caisse.');w.p('2. La remise s’applique automatiquement sur le ticket. Un seul code partenaire par ticket.');w.p('3. Le CSE reçoit sur demande un relevé mensuel des tickets concernés.');
     if(c.notes){w.sec('Conditions particulières');w.p(c.notes)}
-    w.gap(10);w.sig('Pour '+nm+' (date et signature)','');w.sig('Pour le CSE '+c.name+' (date et signature)','')});
+    w.gap(10);w.sig('Pour '+nm+' (date et signature)','');w.sig('Pour le CSE '+c.name+' (date et signature)','')},{fr:1});
   const L=cseSales(c).filter(s=>dkey(new Date(s.ts)).slice(0,7)===mo).sort((a,b)=>a.ts-b.ts),sm=cseSum(L);
   return pdfBuild('Relevé CSE · '+mo,c.name,'RELEVE CSE',w=>{
     w.sec('Synthèse');w.kv('CSE',c.name);w.kv('Mois',mo);w.kv('Tickets',String(sm.n));w.kv('Montant encaissé TTC',eurP(sm.ca));w.kv('Remises accordées',eurP(sm.rem));
-    w.sec('Détail');if(!L.length)w.p('Aucun ticket sur ce mois.');L.forEach(s=>w.row(`${dfr(dkey(new Date(s.ts)))} · ${s.no||''} · ${eurP(s.total||0)} (remise ${eurP(s.promo.amt)})`,' '))});
+    w.sec('Détail');if(!L.length)w.p('Aucun ticket sur ce mois.');L.forEach(s=>w.row(`${dfr(dkey(new Date(s.ts)))} · ${s.no||''} · ${eurP(s.total||0)} (remise ${eurP(s.promo.amt)})`,' '))},{fr:1});
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act^="cse_"]');if(!b)return;const a=b.dataset.act,d=b.dataset,c=d.id?cseL().find(x=>x.id===d.id):null;
@@ -13297,9 +13319,9 @@ cnAnon=(o=>function(c){const id=c&&c.wid,r=o.apply(this,arguments);if(id){c.wid=
 /* envoi du lien au client */
 function walMsg(c){const nm=S.settings.name||'Lago';return 'Bonjour '+firstName(c.name)+', voici votre carte de fidélité '+nm+' à ajouter à votre téléphone (Apple Wallet ou Google Wallet) : '+c.wurl}
 async function walMail(c){
-  const doc=mlRender({subject:'Votre carte de fidélité '+(S.settings.name||''),title:'Votre carte de fidélité',pre:'Ajoutez-la à votre téléphone',parts:[
-    {t:'p',x:mlHello(c.name)},{t:'p',x:'Voici votre carte de fidélité. Ouvrez ce lien depuis votre téléphone pour l’ajouter à Apple Wallet ou à Google Wallet : vos points s’y mettront à jour tout seuls.'},
-    {t:'box',x:c.wurl},{t:'small',x:'Présentez le code de la carte en caisse avant de payer.'}]});
+  const doc=mlRender({subject:tr('Votre carte de fidélité')+' '+(S.settings.name||''),title:tr('Votre carte de fidélité'),pre:tr('Ajoutez-la à votre téléphone'),parts:[
+    {t:'p',x:mlHello(c.name)},{t:'p',x:tr('Voici votre carte de fidélité. Ouvrez ce lien depuis votre téléphone pour l’ajouter à Apple Wallet ou à Google Wallet : vos points s’y mettront à jour tout seuls.')},
+    {t:'box',x:c.wurl},{t:'small',x:tr('Présentez le code de la carte en caisse avant de payer.')}]});
   return mlSend({to:c.email,toName:c.name,subject:doc.subject,html:doc.html,kind:'wallet',ref:c.name});
 }
 ML_KIND.wallet='Carte wallet';
@@ -14414,7 +14436,7 @@ function fhPdf(k){
         w.sec('Semaine '+fhWkLab(f)+' - '+fhFmt(L.reduce((a,ds)=>a+fhDur(fhEff(sid,ds,x.sh)),0)));
         L.forEach(ds=>{const d=fhEff(sid,ds,x.sh);w.row(d.z?fShort(ds)+' : '+(d.m?'maladie':'pas travaillé')+(d.n?' ('+d.n+')':''):fShort(ds)+' : '+d.s+' - '+d.e+', '+fhPause(d.p)+(d.n?' ('+d.n+')':''),d.z?'0 h':fhFmt(fhDur(d)))})});
       w.sec('Signatures');w.p('Employé : ______________________        Employeur : ______________________');
-    });
+    },{fr:1});
     saveBytes('Heures-'+fname(s)+'-'+mo+'.pdf',bytes,'application/pdf');return;
   }
   const bytes=fhPdfTable(mo);
@@ -14461,16 +14483,16 @@ function regOut(){
 ML_KIND.palier='Palier de fidélité';ML_KIND.bienvenue='Bienvenue';
 async function palierSend(cl,p){
   const nm=S.settings.name||'';
-  const doc=mlRender({subject:palierMail(cl,p).subject,title:'Palier '+p.name+' atteint',pre:eur(p.amt)+' offerts',parts:[
-    {t:'p',x:mlHello(cl.name)},{t:'p',x:'Merci pour votre fidélité chez '+nm+'. Vous avez atteint '+p.pts+' points.'},
-    {t:'big',x:eur(p.amt)+' offerts',s:'à utiliser lors de votre prochain passage'},{t:'p',x:'Donnez simplement votre nom en caisse.'},{t:'small',x:'À très vite !'}]});
+  const doc=mlRender({subject:palierMail(cl,p).subject,title:trq('Palier '+pd(p.name)+' atteint'),pre:tr(eur(p.amt)+' offerts'),parts:[
+    {t:'p',x:mlHello(cl.name)},{t:'p',x:trq('Merci pour votre fidélité chez '+pd(nm)+'. Vous avez atteint '+p.pts+' points.')},
+    {t:'big',x:tr(eur(p.amt)+' offerts'),s:tr('à utiliser lors de votre prochain passage')},{t:'p',x:tr('Donnez simplement votre nom en caisse.')},{t:'small',x:tr('À très vite !')}]});
   return mlSend({to:cl.email,toName:cl.name,subject:doc.subject,html:doc.html,kind:'palier',ref:cl.name});
 }
 async function regWelcome(c){
-  const nm=S.settings.name||'',P=[{t:'p',x:mlHello(c.name)},{t:'p',x:'Votre compte client'+(nm?' chez '+nm:'')+' est créé. À l’accueil, donnez simplement votre nom : on vous reconnaît.'}];
-  try{if(Array.isArray(PAL)&&!noPos()&&+S.settings.ppe>0){const ppe=+S.settings.ppe;P.push({t:'box',x:['1 € dépensé = '+String(ppe).replace('.',',')+' point'+(ppe>1?'s':'')].concat(PAL.map(p=>p.pts+' points = '+eur(p.amt)+' offerts')).join('\n')})}}catch(e){}
-  P.push({t:'small',x:'À très vite !'});
-  const doc=mlRender({subject:'Bienvenue'+(nm?' chez '+nm:''),title:'Bienvenue, '+firstName(c.name)+' !',pre:'Votre compte client est créé',parts:P});
+  const nm=S.settings.name||'',P=[{t:'p',x:mlHello(c.name)},{t:'p',x:trq('Votre compte client'+(nm?' chez '+pd(nm):'')+' est créé. À l’accueil, donnez simplement votre nom : on vous reconnaît.')}];
+  try{if(Array.isArray(PAL)&&!noPos()&&+S.settings.ppe>0){const ppe=+S.settings.ppe;P.push({t:'box',x:[tr('1 € dépensé = '+String(ppe).replace('.',',')+' point'+(ppe>1?'s':''))].concat(PAL.map(p=>tr(p.pts+' points = '+eur(p.amt)+' offerts'))).join('\n')})}}catch(e){}
+  P.push({t:'small',x:tr('À très vite !')});
+  const doc=mlRender({subject:trq('Bienvenue'+(nm?' chez '+pd(nm):'')),title:trq('Bienvenue, '+pd(firstName(c.name))+' !'),pre:tr('Votre compte client est créé'),parts:P});
   return mlSend({to:c.email,toName:c.name,subject:doc.subject,html:doc.html,kind:'bienvenue',ref:c.name});
 }
 const regIds=()=>Array.isArray(S.regIds)?S.regIds:(S.regIds=[]);

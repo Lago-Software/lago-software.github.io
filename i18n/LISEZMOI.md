@@ -58,9 +58,21 @@ Pour ajouter un texte dans l’appli : l’écrire en français, relancer `extra
 
 - Documents fiscaux et juridiques : tickets scellés, mentions légales des tickets, attestation, duplicata,
   journal fiscal, archives CSV/ZIP, exports comptables.
-- PDF générés, e-mails envoyés aux clients, consignes envoyées à l’IA (en cours de traduction pour les documents non fiscaux).
+- Documents juridiques et RH : décharge de responsabilité, registre et information RGPD, convention et relevé CSE,
+  feuilles d’heures et récapitulatif de paie (PDF construits avec l’option `{fr:1}` de `pdfBuild`).
+- Consignes envoyées à l’IA et corps du brouillon d’e-mail de devis (`mailto:`).
 - Les données saisies : noms de clients, de produits, de salles, notes (jamais modifiées).
 - L’écran TV (`ecran.html`) suit la langue de l’appli ; il ne détecte pas la langue du navigateur.
+
+## PDF et e-mails non fiscaux
+
+Les PDF (contrôles quotidien et mensuel, incident, maintenance, devis, carte cadeau, plannings, déroulé d’événement) et les e-mails
+(ticket / avoir, carte cadeau, billet de réservation, code de connexion, carte de fidélité, palier, bienvenue) suivent la langue choisie.
+- `pdfBuild(titre, sous-titre, pied, fn, options)` traduit titre, libellés et pied de page avec `tr()` ; les valeurs saisies ne passent que par
+  `trx()` (traduction « exacte » : texte entier connu du dictionnaire, jamais de motif ni de découpe). `{fr:1}` fige un document en français.
+- Dans les e-mails, `trq('Libellé '+pd(donnée))` traduit le libellé autour d’une donnée saisie (nom, motif, adresse) qui reste intacte.
+- Les textes assemblés à l’exécution se déclarent dans `outils/supplement.json`. Pour ajouter plusieurs textes avec leurs traductions :
+  `python3 i18n/outils/traduction/ajouter.py nouveaux.json` (`{"texte français": {"en":"…","es":"…",…}}`), puis `extraire.js`.
 
 ## Pages publiques
 

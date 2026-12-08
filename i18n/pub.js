@@ -131,6 +131,17 @@ function tr(s){
   if(r===undefined){r=i18nLookup(key);if(I18N.cache.size>6000)I18N.cache.clear();I18N.cache.set(key,r)}
   return r===null?s:m[1]+r+m[3];
 }
+/* traduction « exacte » : seulement si le texte entier est dans le dictionnaire (valeurs saisies, listes de choix) ; jamais de motif ni de découpe */
+function trx(s){
+  if(I18N.lang==='fr'||s==null||!I18N.map)return s;
+  const t=String(s),m=/^(\s*)([\s\S]*?)(\s*)$/.exec(t);if(!m[2])return t;
+  const v=I18N.map.get(i18nNorm(m[2]));
+  return v===undefined||/\{\d/.test(v)?t:m[1]+v+m[3];
+}
+/* texte avec une donnée saisie (nom, motif, adresse) : pd() la met à l'abri, trq() traduit le libellé autour puis la remet en place */
+const TRD=[];
+const pd=v=>{TRD.push(String(v==null?'':v));return '\uE000'+(TRD.length-1)+'\uE001'};
+const trq=s=>{const r=tr(s).replace(/\uE000(\d+)\uE001/g,(m,i)=>TRD[+i]!==undefined?TRD[+i]:'');TRD.length=0;return r};
 /* vrai si le texte de l'élément est « fr » (ou sa traduction) : pour le code qui retrouve un titre à l'écran */
 const isT=(el,fr)=>{const t=(el.textContent||'').trim();return t===fr||t===tr(fr)};
 function i18nText(n){
