@@ -1,4 +1,7 @@
 [
  {"code":"fr","nom":"Français"},
- {"code":"en","nom":"English"}
+ {"code":"en","nom":"English"},
+ {"code":"es","nom":"Español"},
+ {"code":"de","nom":"Deutsch"},
+ {"code":"it","nom":"Italiano"}
 ]

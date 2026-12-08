@@ -1,7 +1,7 @@
 # Langues de Lago
 
 Lago peut être traduit dans n’importe quelle langue **sans toucher au code** : une langue = un fichier JSON.
-Langues disponibles : français (langue d’origine) et anglais.
+Langues disponibles : français (langue d’origine), anglais, espagnol, allemand et italien. Portugais et néerlandais : en cours (`pt.json`, `nl.json` partiels, pas encore proposés dans `langues.json`).
 
 ## Ajouter une langue (ex. espagnol)
 
@@ -28,6 +28,9 @@ Le choix est mémorisé sur l’appareil (`localStorage['lago-lang']`).
 - `{0}`, `{1}`… : valeurs variables (nombre, nom, date). Elles se recopient telles quelles ; l’ordre peut changer.
 - `jour{1}`, `séance{2}`… : marque du pluriel (un « s » ou rien). Dans la traduction, ne la placer qu’après un **nom**
   (`day{1}` → day / days). Ne pas la mettre après un adjectif ou un participe : supprimer le marqueur.
+- **Pluriel / accord** : `{N|singulier|pluriel}` choisit selon la valeur n° N (vide ou « 1 » → singulier, sinon pluriel ;
+  une alternative peut être vide : `{1||s}`). Exemples : es `plaza{1||s}`, de `{0} {1|Platz|Plätze}`, it `post{1|o|i}`.
+  Pour qu’une variable reste référencée dans un mot invariable : `{1||}`.
 - Un texte non traduit s’affiche en français : on peut donc livrer une langue partielle.
 - Une clé = une seule traduction (« Valider » a donc la même traduction partout).
 
@@ -38,6 +41,9 @@ Le choix est mémorisé sur l’appareil (`localStorage['lago-lang']`).
 | `node i18n/outils/extraire.js` | Relit `app.js` et régénère `fr.json` (catalogue de tous les textes). À relancer après toute modification de texte dans l’appli. Nécessite le module `typescript` (`NODE_PATH=$(npm root -g)`). |
 | `node i18n/outils/manquants.js <code> [--json]` | Liste les textes sans traduction dans `<code>.json`. |
 | `outils/supplement.json` | Textes à ajouter au catalogue quand l’extraction ne peut pas les deviner (textes construits dynamiquement). |
+| `outils/supplement-pub.json` | Idem pour les pages publiques. |
+| `node i18n/outils/pub.js` | Génère `pub.js` (moteur autonome des pages publiques) et `pub/<code>.json` (dictionnaires réduits) à partir de `pub-fr.json` et des langues de `langues.json`. À relancer après tout changement de texte ou de traduction. |
+| `outils/traduction/` | Outils de traduction par lots de 200 : `show.py N` (affiche le lot N), `merge.py <code>` (valide les variables `{n}` et fusionne dans `<code>.json`), `status.py` (avancement), `work.json` (liste ordonnée des 6 221 textes), `CONSIGNES.md` (glossaire et règles). Les lots à fusionner sont des fichiers `id|traduction` dans `/tmp/i18nwork/L/<code>/NNN.txt` (variable `LAGO_TXT` pour changer de dossier). |
 
 ## Comment ça marche
 
@@ -52,9 +58,14 @@ Pour ajouter un texte dans l’appli : l’écrire en français, relancer `extra
 
 - Documents fiscaux et juridiques : tickets scellés, mentions légales des tickets, attestation, duplicata,
   journal fiscal, archives CSV/ZIP, exports comptables.
-- PDF générés, e-mails envoyés aux clients, consignes envoyées à l’IA.
+- PDF générés, e-mails envoyés aux clients, consignes envoyées à l’IA (en cours de traduction pour les documents non fiscaux).
 - Les données saisies : noms de clients, de produits, de salles, notes (jamais modifiées).
-- Pages publiques `reserver.html`, `payer.html`, `inscription.html` (pas encore traduites).
+- L’écran TV (`ecran.html`) suit la langue de l’appli ; il ne détecte pas la langue du navigateur.
+
+## Pages publiques
+
+`reserver.html`, `payer.html`, `inscription.html` et `ecran.html` chargent `i18n/pub.js` : la langue est détectée d’après le navigateur
+(ou choisie avec le bouton 🌐), les dates, nombres et le paiement Stripe suivent la langue, le fichier agenda (.ics) aussi.
 
 ## Garde-fous du moteur (à connaître si une phrase se traduit mal)
 
