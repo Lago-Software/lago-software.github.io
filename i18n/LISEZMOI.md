@@ -1,7 +1,7 @@
 # Langues de Lago
 
 Lago peut être traduit dans n’importe quelle langue **sans toucher au code** : une langue = un fichier JSON.
-Langues disponibles : français (langue d’origine), anglais, espagnol, allemand et italien. Portugais et néerlandais : en cours (`pt.json`, `nl.json` partiels, pas encore proposés dans `langues.json`).
+Langues disponibles : français (langue d’origine), anglais, espagnol, allemand, italien, portugais (Portugal) et néerlandais — chacune complète (6 247 textes).
 
 ## Ajouter une langue (ex. espagnol)
 
@@ -43,7 +43,7 @@ Le choix est mémorisé sur l’appareil (`localStorage['lago-lang']`).
 | `outils/supplement.json` | Textes à ajouter au catalogue quand l’extraction ne peut pas les deviner (textes construits dynamiquement). |
 | `outils/supplement-pub.json` | Idem pour les pages publiques. |
 | `node i18n/outils/pub.js` | Génère `pub.js` (moteur autonome des pages publiques) et `pub/<code>.json` (dictionnaires réduits) à partir de `pub-fr.json` et des langues de `langues.json`. À relancer après tout changement de texte ou de traduction. |
-| `outils/traduction/` | Outils de traduction par lots de 200 : `show.py N` (affiche le lot N), `merge.py <code>` (valide les variables `{n}` et fusionne dans `<code>.json`), `status.py` (avancement), `work.json` (liste ordonnée des 6 221 textes), `CONSIGNES.md` (glossaire et règles). Les lots à fusionner sont des fichiers `id|traduction` dans `/tmp/i18nwork/L/<code>/NNN.txt` (variable `LAGO_TXT` pour changer de dossier). |
+| `outils/traduction/` | Outils de traduction par lots de 200 : `show.py N` (affiche le lot N), `merge.py <code>` (valide les variables `{n}` et fusionne dans `<code>.json`), `status.py` (avancement), `work.json` (liste ordonnée des 6 247 textes), `CONSIGNES.md` (glossaire et règles). Les lots à fusionner sont des fichiers `id|traduction` dans `/tmp/i18nwork/L/<code>/NNN.txt` (variable `LAGO_TXT` pour changer de dossier). |
 
 ## Comment ça marche
 
