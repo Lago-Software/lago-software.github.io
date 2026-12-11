@@ -2627,6 +2627,8 @@ async function ask(q){
 /* ---- générateur PDF (sans bibliothèque) ---- */
 /* largeurs des caractères Helvetica (milliemes d'em, codes 32 à 255) : sert à centrer, aligner à droite et couper les lignes au bon endroit */
 const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,278,222,556,333,1000,556,556,333,1000,667,333,1000,278,611,278,278,222,222,333,333,350,556,1000,333,1000,500,333,944,278,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500],HWB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,278,278,556,500,1000,556,556,333,1000,667,333,1000,278,611,278,278,278,278,500,500,350,556,1000,333,1000,556,333,944,278,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
+/* PDF (Helvetica, WinAnsi) : lettres latines hors Latin-1 (polonais, tchèque, roumain, turc…) ramenées à la lettre de base ; les autres écritures restent « ? » */
+function pdfLat(c){const m={'ł':'l','Ł':'L','đ':'d','Đ':'D','ı':'i','İ':'I','ħ':'h','Ħ':'H','ŧ':'t','Ŧ':'T'};if(m[c])return m[c];const d=c.normalize('NFD').replace(/[\u0300-\u036f]/g,'');return d&&/^[\x20-\xff]+$/.test(d)?d:'?'}
 function pdfBuild(title,sub,foot,fn,o){
   o=o||{};const V2=!!o.v2;
   /* langue : titres et libellés passent par tr() ; o.fr = document figé en français (fiscal, juridique) ; les valeurs saisies : seulement si le texte entier est connu (XV, ex. « Oui », type d’incident) */
@@ -2636,7 +2638,7 @@ function pdfBuild(title,sub,foot,fn,o){
   const W=595,H=842,M=V2?40:42,pages=[],imgs=[],pim={};let cur,y;
   const st=S.settings,LG=st.logoJ?{bin:atob(st.logoJ.split(',')[1]),w:st.logoW,h:st.logoH}:null;
   const MAP={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','…':'...','•':'-','→':'->','€':'\x80','œ':'\x9c','Œ':'\x8c','„':'"','‚':',','‹':'<','›':'>','−':'-'};
-  const encRaw=s=>String(s==null?'':s).replace(/ /g,' ').replace(/[’‘“”–—…•→€œŒ„‚‹›−]/g,c=>MAP[c]).replace(/[^\x09\x20-\xff]/g,'?').replace(/\t/g,' ');
+  const encRaw=s=>String(s==null?'':s).replace(/ /g,' ').replace(/[’‘“”–—…•→€œŒ„‚‹›−]/g,c=>MAP[c]).replace(/[^\x00-\xff]/g,pdfLat).replace(/[^\x09\x20-\xff]/g,'?').replace(/\t/g,' ');
   const enc=s=>encRaw(s).replace(/[\\()]/g,'\\$&');
   const op=(x,yy,s,sz,b,col)=>{cur.push(`${col||'0.1 0.14 0.25'} rg BT /F${b===2?3:b?2:1} ${sz} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${enc(s)}) Tj ET`)};
   const rect=(x,yy,w,h,col)=>cur.push(`${col} rg ${x} ${yy} ${w} ${h} re f`);
@@ -5634,7 +5636,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v163';
+const LAGO_V='v164';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -14338,7 +14340,7 @@ function fhPdfTable(mo){
   const R=fhPayRows(mo),W=842,H=595,M=34,st=S.settings,pages=[];let cur,y;
   const LG=/^data:image\/jpe?g;base64,/.test(st.logoJ||'')&&st.logoW&&st.logoH?{bin:atob(st.logoJ.split(',')[1]),w:st.logoW,h:st.logoH}:null;
   const MP={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','…':'...','•':'-','→':'->','€':'\x80','œ':'\x9c','Œ':'\x8c'};
-  const E=s=>String(s==null?'':s).replace(/[’‘“”–—…•→€œŒ]/g,c=>MP[c]).replace(/[^\x09\x20-\xff]/g,'?').replace(/\t/g,' ');
+  const E=s=>String(s==null?'':s).replace(/[’‘“”–—…•→€œŒ]/g,c=>MP[c]).replace(/[^\x00-\xff]/g,pdfLat).replace(/[^\x09\x20-\xff]/g,'?').replace(/\t/g,' ');
   const tw=(s,sz,b,cs)=>{const e=E(s),T=b===1?HWB:HW;let t=0;for(let i=0;i<e.length;i++){const v=T[e.charCodeAt(i)-32];t+=v===undefined?556:v}return t*sz/1000+(cs||0)*e.length};
   const f2=n=>(+n).toFixed(2);
   const INK='0.039 0.122 0.302',NAVY='0.063 0.184 0.306',NAVY2='0.098 0.255 0.420',NAVYB='0.17 0.36 0.56',BLUE='0.192 0.675 0.941',BLUET='0.125 0.431 0.659',LBLUE='0.62 0.83 0.96',ORG='0.969 0.388 0',ORGT='0.722 0.290 0',ORGL='1 0.620 0.318',MUT='0.337 0.404 0.522',HAIR='0.87 0.90 0.945',SOFTB='0.839 0.933 0.984',SOFTO='1 0.922 0.867',BG='0.957 0.973 0.992',WHITE='1 1 1',GREY='0.74 0.78 0.86',SHAD='0.885 0.915 0.955',TRACK='0.90 0.93 0.965',CHIP='0.945 0.961 0.985';
