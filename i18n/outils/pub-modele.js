@@ -9,12 +9,14 @@ var SC=document.currentScript,SEL=!(SC&&SC.getAttribute('data-sel')==='0'),AUTO=
 var LIST=[['fr','Français'],['en','English']];
 function stored(){try{return localStorage.getItem('lago-lang-pub')||''}catch(e){return ''}}
 function qlang(){try{return new URLSearchParams(location.search).get('lang')||''}catch(e){return ''}}
+var ALIAS={no:'nb',nn:'nb',iw:'he'};
+function norm(c){c=String(c||'').toLowerCase().slice(0,2);return ALIAS[c]||c}
 function pick(list){
   var ok=function(c){return c&&list.some(function(l){return l[0]===c})};
-  var q=qlang().toLowerCase().slice(0,2);if(ok(q))return q;
+  var q=norm(qlang());if(ok(q))return q;
   var s=stored();if(ok(s))return s;
   if(AUTO){var nl=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'fr']);
-    for(var i=0;i<nl.length;i++){var c=String(nl[i]).toLowerCase().slice(0,2);if(ok(c))return c}}
+    for(var i=0;i<nl.length;i++){var c=norm(nl[i]);if(ok(c))return c}}
   return 'fr';
 }
 async function load(lang){
@@ -61,7 +63,7 @@ async function boot(){
   if(document.body)button();else document.addEventListener('DOMContentLoaded',button);
 }
 /* langue connue tout de suite (formats de dates et de montants), avant même le chargement du dictionnaire */
-(function(){var q=qlang().toLowerCase().slice(0,2),s=stored(),c=q||s;if(!c&&AUTO)c=String((navigator.language||'fr')).toLowerCase().slice(0,2);
+(function(){var q=norm(qlang()),s=stored(),c=q||s;if(!c&&AUTO)c=norm(navigator.language||'fr');
   window.__LOC=LOCALES[c]&&c!=='fr'?LOCALES[c]:'fr-FR';
   if(c&&c!=='fr'){document.documentElement.classList.add('i18n-wait');var st=document.createElement('style');st.textContent='html.i18n-wait body{visibility:hidden}';document.head.appendChild(st);setTimeout(function(){document.documentElement.classList.remove('i18n-wait')},4000)}})();
 window.tr=tr;window.I18N=I18N;

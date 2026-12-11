@@ -318,7 +318,7 @@ async function i18nBoot(){
 /* alert / confirm / prompt : messages traduits */
 (()=>{for(const k of ['alert','confirm','prompt']){const f=window[k];if(typeof f!=='function')continue;window[k]=function(m,...r){return f.call(window,tr(m),...r)}}})();
 async function i18nList(){
-  try{const r=await fetch('i18n/langues.json');if(r.ok){const l=await r.json();if(Array.isArray(l)&&l.length)I18N.list=l.map(x=>[x.code||x[0],x.nom||x[1]])}}catch(e){}
+  try{const r=await fetch('i18n/langues.json');if(r.ok){const l=await r.json();if(Array.isArray(l)&&l.length)I18N.list=l.filter(x=>!x.pub).map(x=>[x.code||x[0],x.nom||x[1]])}}catch(e){}
   return I18N.list;
 }
 const langLabel=()=>{const x=I18N.list.find(l=>l[0]===I18N.lang);return x?x[1]:I18N.lang};
@@ -5627,7 +5627,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v159';
+const LAGO_V='v160';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
