@@ -5637,7 +5637,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v170';
+const LAGO_V='v171';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -15504,7 +15504,7 @@ function vBulletins(m){
   if(!ME){m.innerHTML=head('Bulletins de paie')+'<div class="card"><p class="muted">Connectez-vous pour voir vos bulletins.</p></div>';return}
   const adm=isAdmin();
   if(adm&&BUV.sel&&!buStaffAccs().some(a=>a.id===BUV.sel))BUV.sel='';
-  if(adm&&!BUV.sel){m.innerHTML=head('Bulletins de paie')+buAdminList();return}
+  if(adm&&!BUV.sel){m.innerHTML=head('Bulletins de paie',`<button class="btn primary" data-act="bu_batch">${ic('plus')}Déposer plusieurs bulletins</button>`)+buAdminList();return}
   const acc=adm?accs().find(a=>a.id===BUV.sel):ME;
   m.innerHTML=head(adm?'Bulletins · '+esc(acc.name):'Mes bulletins de paie',adm?`<button class="btn" data-act="bu_back">${ic('left')}Tous les employés</button>`:'')+buDetail(acc,adm);
 }
@@ -15565,39 +15565,114 @@ document.addEventListener('submit',async e=>{
   }catch(x){err('Impossible de déverrouiller sur cet appareil.')}
   finally{if(btn.isConnected)btn.disabled=false}
 });
+const buE=m=>Object.assign(new Error(m),{bu:1});
+/* chiffre un fichier pour un employé et l’ajoute à la liste (sans enregistrer : l’appelant appelle save()) */
+async function buPut(acc,ym,f){
+  if(!acc||!acc.bk||!acc.bk.pub)throw buE('Cet employé n’a pas encore activé ses bulletins.');
+  if(!/^\d{4}-\d{2}$/.test(ym||''))throw buE('Choisissez le mois.');
+  if(!f)throw buE('Choisissez un fichier.');
+  let mime=f.type||'';const ext=(f.name.split('.').pop()||'').toLowerCase();
+  if(!mime){mime=ext==='pdf'?'application/pdf':ext==='png'?'image/png':/^jpe?g$/.test(ext)?'image/jpeg':''}
+  if(!/^(application\/pdf|image\/(jpeg|png))$/.test(mime))throw buE('Format non accepté : choisissez un PDF, un JPG ou un PNG.');
+  let blob=f,name=f.name.slice(0,80);
+  if(mime!=='application/pdf'&&f.size>BU_MAX/2){
+    blob=await buShrink(f,1800,.82);if(blob&&blob.size>BU_MAX)blob=await buShrink(f,1400,.7);
+    if(!blob)throw buE('Image illisible.');
+    mime='image/jpeg';name=name.replace(/\.[^.]+$/,'')+'.jpg';
+  }
+  if(blob.size>BU_MAX)throw buE('Fichier trop lourd ('+buKo(blob.size)+'). Maximum : '+buKo(BU_MAX)+'.');
+  const used=buAll().reduce((n,b)=>n+(b.size||0),0);
+  if(used+blob.size>BU_TOT)throw buE('Espace plein. Supprimez d’anciens bulletins avant d’en ajouter.');
+  const buf=await blob.arrayBuffer(),enc=await buEncrypt(acc,buf);
+  const L=buAll();for(let i=L.length-1;i>=0;i--){if(L[i].acc===acc.id&&L[i].ym===ym&&L[i].lost)L.splice(i,1)}
+  L.push({id:uid(),acc:acc.id,ym,name,mime,size:buf.byteLength,iv:enc.iv,k:enc.k,ct:enc.ct,ts:Date.now()});
+}
 document.addEventListener('submit',async e=>{
   if(e.target.id!=='buadd')return;e.preventDefault();
   if(!isAdmin())return;
   const acc=accs().find(a=>a.id===BUV.sel),err=t=>{const x=$('#buerr');if(x)x.textContent=t},btn=e.target.querySelector('button[type=submit]');
   const ym=$('#bum').value,f=$('#buf').files[0];BUV.ym=ym;
-  if(!acc||!acc.bk||!acc.bk.pub){err('Cet employé n’a pas encore activé ses bulletins.');return}
-  if(!/^\d{4}-\d{2}$/.test(ym)){err('Choisissez le mois.');return}
-  if(!f){err('Choisissez un fichier.');return}
-  let mime=f.type||'';const ext=(f.name.split('.').pop()||'').toLowerCase();
-  if(!mime){mime=ext==='pdf'?'application/pdf':ext==='png'?'image/png':/^jpe?g$/.test(ext)?'image/jpeg':''}
-  if(!/^(application\/pdf|image\/(jpeg|png))$/.test(mime)){err('Format non accepté : choisissez un PDF, un JPG ou un PNG.');return}
   btn.disabled=true;err('Chiffrement en cours…');
-  try{
-    let blob=f,name=f.name.slice(0,80);
-    if(mime!=='application/pdf'&&f.size>BU_MAX/2){
-      blob=await buShrink(f,1800,.82);if(blob&&blob.size>BU_MAX)blob=await buShrink(f,1400,.7);
-      if(!blob){err('Image illisible.');return}
-      mime='image/jpeg';name=name.replace(/\.[^.]+$/,'')+'.jpg';
-    }
-    if(blob.size>BU_MAX){err('Fichier trop lourd ('+buKo(blob.size)+'). Maximum : '+buKo(BU_MAX)+'.');return}
-    const used=buAll().reduce((n,b)=>n+(b.size||0),0);
-    if(used+blob.size>BU_TOT){err('Espace plein. Supprimez d’anciens bulletins avant d’en ajouter.');return}
-    const buf=await blob.arrayBuffer(),enc=await buEncrypt(acc,buf);
-    const L=buAll();for(let i=L.length-1;i>=0;i--){if(L[i].acc===acc.id&&L[i].ym===ym&&L[i].lost)L.splice(i,1)}
-    L.push({id:uid(),acc:acc.id,ym,name,mime,size:buf.byteLength,iv:enc.iv,k:enc.k,ct:enc.ct,ts:Date.now()});
-    save();toast('Bulletin déposé');buRender();
-  }catch(x){err('Échec du chiffrement : '+String(x&&x.message||x).slice(0,80))}
+  try{await buPut(acc,ym,f);save();toast('Bulletin déposé');buRender()}
+  catch(x){err(x&&x.bu?x.message:'Échec du chiffrement : '+String(x&&x.message||x).slice(0,80))}
   finally{if(btn.isConnected)btn.disabled=false}
+});
+/* ---- dépôt en lot : l’employé et le mois sont reconnus grâce au nom du fichier ---- */
+const buNorm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const BU_MOIS=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
+function buGuessAcc(fname,L){
+  const t=' '+buNorm(fname.replace(/\.[^.]+$/,''))+' ',flat=t.replace(/ /g,'');
+  let best=null,bs=0,tie=false;
+  for(const a of L){
+    const w=buNorm(a.name).split(' ').filter(x=>x.length>1);if(!w.length)continue;
+    const hit=x=>t.includes(' '+x+' ')||(x.length>3&&flat.includes(x));
+    if(!w.every(hit))continue;
+    const sc=w.filter(x=>t.includes(' '+x+' ')).length*10+w.length;
+    if(sc>bs){best=a;bs=sc;tie=false}else if(sc===bs)tie=true;
+  }
+  return best&&!tie?best:null;
+}
+function buGuessYm(fname){
+  const raw=fname.replace(/\.[^.]+$/,''),n=buNorm(raw);let m;
+  if((m=/(?:^|\D)(20\d{2})[-_. ]?(0[1-9]|1[0-2])(?!\d)/.exec(raw)))return m[1]+'-'+m[2];
+  if((m=/(?:^|\D)(0[1-9]|1[0-2])[-_. ]?(20\d{2})(?!\d)/.exec(raw)))return m[2]+'-'+m[1];
+  for(let i=0;i<12;i++){if((m=new RegExp('(?:^| )'+BU_MOIS[i]+' (20\\d{2})(?: |$)').exec(n)))return m[1]+'-'+String(i+1).padStart(2,'0')}
+  return '';
+}
+const BB={rows:[]};
+function buBatchOpen(){
+  BB.rows=[];
+  showModal(`${mh('Déposer plusieurs bulletins')}<form id="bubatch"><p class="muted" style="font-size:13px;margin:0 0 12px">Sélectionnez d’un coup tous les bulletins du mois (par exemple les PDF téléchargés depuis mySilae). Lago reconnaît l’employé et le mois grâce au nom du fichier. Vérifiez, corrigez si besoin, puis déposez.</p>
+   <div class="two"><div class="field"><label for="bbm">Mois par défaut</label><input type="month" id="bbm" value="${buPrevMonth()}"></div>
+   <div class="field"><label for="bbf">Fichiers (PDF, JPG ou PNG)</label><input type="file" id="bbf" multiple accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"></div></div>
+   <div id="bblist"></div><div class="acts"><button class="btn primary" type="submit" id="bbgo" disabled>Chiffrer et déposer</button></div></form>`);
+}
+function buBatchRow(f,defYm){
+  const g=buGuessAcc(f.name,buStaffAccs()),ym=buGuessYm(f.name),r={f,acc:'',ym:ym||defYm,auto:!ym,on:true,note:''};
+  if(g){if(g.bk&&g.bk.pub)r.acc=g.id;else{r.note=g.name+' doit d’abord se connecter une fois à Lago.';r.on=false}}
+  else{r.note='Employé non reconnu : choisissez-le dans la liste.';r.on=false}
+  if(r.acc&&buMine(r.acc).some(b=>b.ym===r.ym&&!b.lost))r.on=false;
+  return r;
+}
+function buBatchList(){
+  const el=$('#bblist');if(!el)return;const L=buStaffAccs();
+  el.innerHTML=BB.rows.map((r,i)=>{
+    const opts='<option value="">Choisir l’employé…</option>'+L.map(a=>{const ok=a.bk&&a.bk.pub;return `<option value="${a.id}" ${r.acc===a.id?'selected':''} ${ok?'':'disabled'}>${esc(a.name)}${ok?'':' (doit se connecter une fois)'}</option>`}).join('');
+    const dup=!r.done&&r.acc&&/^\d{4}-\d{2}$/.test(r.ym)&&buMine(r.acc).some(b=>b.ym===r.ym&&!b.lost);
+    const note=r.msg||r.note||(dup?'Déjà déposé pour ce mois : cochez pour en ajouter un autre.':'');
+    return `<div class="bbr" data-i="${i}"><label class="wchk bbn"><input type="checkbox" data-bb="on" ${r.on?'checked':''} ${r.done?'disabled':''}> <span title="${esc(r.f.name)}">${esc(r.f.name)}</span></label><select data-bb="acc" aria-label="Employé" ${r.done?'disabled':''}>${opts}</select><input type="month" data-bb="ym" value="${esc(r.ym)}" aria-label="Mois" ${r.done?'disabled':''}>${note?`<small class="bbs${r.bad?' bad':''}">${esc(note)}</small>`:''}</div>`}).join('');
+  const n=BB.rows.filter(r=>r.on&&r.acc&&/^\d{4}-\d{2}$/.test(r.ym)&&!r.done).length,b=$('#bbgo');
+  if(b){b.disabled=!n;b.textContent=n?'Chiffrer et déposer ('+n+')':'Chiffrer et déposer'}
+}
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t||!t.id&&!t.dataset)return;
+  if(t.id==='bbf'){BB.rows=[...t.files].map(f=>buBatchRow(f,$('#bbm').value||buPrevMonth()));buBatchList();return}
+  if(t.id==='bbm'){BB.rows.forEach(r=>{if(r.auto&&!r.done)r.ym=t.value});buBatchList();return}
+  const row=t.closest&&t.closest('.bbr');if(!row||!t.dataset.bb)return;const r=BB.rows[+row.dataset.i];if(!r)return;
+  if(t.dataset.bb==='on')r.on=t.checked;
+  else if(t.dataset.bb==='acc'){r.acc=t.value;r.on=!!t.value;r.note=''}
+  else if(t.dataset.bb==='ym'){r.ym=t.value;r.auto=false}
+  buBatchList();
+});
+document.addEventListener('submit',async e=>{
+  if(e.target.id!=='bubatch')return;e.preventDefault();
+  if(!isAdmin())return;
+  const todo=BB.rows.filter(r=>r.on&&r.acc&&/^\d{4}-\d{2}$/.test(r.ym)&&!r.done);if(!todo.length)return;
+  const btn=$('#bbgo');if(btn)btn.disabled=true;let ok=0;
+  for(const r of todo){
+    r.msg='Chiffrement…';r.bad=false;buBatchList();
+    try{await buPut(accs().find(a=>a.id===r.acc),r.ym,r.f);r.done=true;r.on=false;r.msg='Déposé';ok++}
+    catch(x){r.bad=true;r.msg=x&&x.bu?x.message:'Échec : '+String(x&&x.message||x).slice(0,60)}
+    buBatchList();
+  }
+  if(ok){save();toast(ok+(ok>1?' bulletins déposés':' bulletin déposé'))}
+  buRender();
 });
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="bu_"]');if(!b||!ME)return;const a=b.dataset.act;
   if(a==='bu_pick'&&isAdmin()){BUV.sel=b.dataset.id;buRender();window.scrollTo(0,0)}
   else if(a==='bu_back'&&isAdmin()){BUV.sel='';buRender()}
+  else if(a==='bu_batch'&&isAdmin()){buBatchOpen()}
   else if(a==='bu_del'&&isAdmin()){
     const it=buAll().find(x=>x.id===b.dataset.id);if(!it)return;
     askYes('Supprimer le bulletin de '+buLab(it.ym)+' ?',()=>{const L=buAll(),i=L.findIndex(x=>x.id===it.id);if(i>=0){L.splice(i,1);save();buRender();toast('Bulletin supprimé')}},'Supprimer');
@@ -15627,7 +15702,8 @@ MTL.push(['Bulletins','doc','bulletins','',[]]);
 .bun{flex:1 1 180px;display:flex;flex-direction:column;min-width:0}.bun small{color:var(--muted,#5A6B8C);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bus small{color:var(--muted,#5A6B8C)}.bua{display:flex;gap:6px}
 .pill.bu-warn{background:#FDECEA;color:#B3261E}
-.bupv{max-width:100%;max-height:70vh;display:block;margin:0 auto 14px;border-radius:8px}`;document.head.appendChild(st)}
+.bupv{max-width:100%;max-height:70vh;display:block;margin:0 auto 14px;border-radius:8px}
+.bbr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line,#E3E8F2)}.bbn{flex:1 1 100%;min-width:0}.bbn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;max-width:calc(100% - 30px);vertical-align:middle}.bbr select{flex:1 1 170px;min-width:0}.bbr input[type=month]{flex:0 1 175px;min-width:150px}.bbs{flex:1 1 100%;color:var(--muted,#5A6B8C)}.bbs.bad{color:#B3261E}`;document.head.appendChild(st)}
 
 /* ---------- v137 : noms, ordre et rangement des menus (une seule source, appliquée après tous les ajouts) ---------- */
 (function menusV137(){

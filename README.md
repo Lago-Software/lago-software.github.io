@@ -38,6 +38,8 @@ Mise en ligne : GitHub Pages publie automatiquement ce dépôt à chaque modific
 
 Menu **Bulletins** (après le chat) : chaque employé ne voit que **ses** bulletins. L’administrateur ouvre un employé, choisit le mois et dépose le fichier (PDF, JPG ou PNG, 800 Ko max. ; les grosses photos sont réduites). Il voit « Nouveau », « Vu le … » ou « À renvoyer », mais **ne peut pas lire** le contenu.
 
+**Dépôt en lot** (bouton « Déposer plusieurs bulletins », liste des employés) : on sélectionne d’un coup tous les fichiers du mois (par exemple les PDF téléchargés depuis mySilae). L’employé est reconnu grâce au nom du fichier (prénom et nom, dans n’importe quel ordre) et le mois grâce à `202611`, `2026-11`, `11-2026` ou « novembre 2026 » (sinon le mois par défaut). Un aperçu permet de corriger avant le dépôt ; un employé jamais connecté ou un mois déjà déposé n’est pas coché.
+
 - Chiffrement dans l’appareil : chaque compte a une paire de clés RSA (créée à sa première connexion avec son mot de passe). La clé privée est protégée par le mot de passe (PBKDF2 + AES-GCM) ; chaque bulletin est chiffré en AES-GCM avec une clé aléatoire, elle-même chiffrée avec la clé publique de l’employé. Les autres appareils et comptes ne reçoivent que des données illisibles.
 - Session « mémorisée » (sans mot de passe saisi) : le mot de passe est demandé une fois pour ouvrir les bulletins.
 - Changement de mot de passe par l’employé : ses bulletins restent lisibles. Réinitialisation par l’administrateur ou par code e-mail : l’ancien secret est perdu, les anciens bulletins passent en « À renvoyer » et l’administrateur les dépose de nouveau (un nouveau dépôt du même mois remplace l’ancien).
