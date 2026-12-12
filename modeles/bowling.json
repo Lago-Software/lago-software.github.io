@@ -4,6 +4,28 @@
   "label": "Bowling",
   "resume": "Parties, location de chaussures, bar, anniversaires et soirées d’entreprise.",
   "settings": {
+    "pistes": {
+      "n": 10,
+      "pm": 6,
+      "pp": 4,
+      "bt": 10,
+      "d": [
+        0,
+        20,
+        25,
+        30,
+        35,
+        40,
+        45
+      ],
+      "g": [
+        1,
+        2,
+        3
+      ],
+      "adj": "pref",
+      "off": []
+    },
     "catNames": [
       "Parties",
       "Bar et snack",
@@ -143,6 +165,28 @@
     ]
   },
   "products": [
+    {
+      "name": "Partie de bowling, par joueur",
+      "cat": "park",
+      "price": 5.5,
+      "tva": 10,
+      "scat": "Jeu",
+      "jumper": true,
+      "dur": 45,
+      "pj": true,
+      "art": "quille"
+    },
+    {
+      "name": "Partie enfant (– 12 ans), par joueur",
+      "cat": "park",
+      "price": 4.5,
+      "tva": 10,
+      "scat": "Jeu",
+      "jumper": true,
+      "dur": 45,
+      "pj": true,
+      "art": "quille"
+    },
     {
       "name": "Partie 1 h par joueur",
       "cat": "park",

@@ -19,6 +19,21 @@ Les données sont partagées en direct entre les appareils via Firebase Realtime
 
 Mise en ligne : GitHub Pages publie automatiquement ce dépôt à chaque modification de `main` (dossier racine, pas de build) sur https://lago-software.github.io/
 
+## Réservation en ligne : bowling et site du client
+
+**Mode « Pistes » (bowling)** : Paramètres › Établissement › Pistes (bowling). La durée d’occupation dépend du nombre de joueurs par piste (durées réglables, temps de chaussage inclus). Lago recalcule les créneaux libres piste par piste, place les groupes sur des pistes côte à côte quand c’est possible, et empêche la double réservation de la même piste même si deux clients réservent en même temps. Le planning des pistes (Réservations › Pistes) montre les réservations en ligne, manuelles et les blocages (ligues, maintenance). Le modèle « Bowling » active ce mode.
+
+**Réservation et paiement sur le site du client** : une seule ligne à coller (Paramètres › Réservation en ligne › Installer sur votre site) :
+
+```html
+<script src="https://lago-software.github.io/embed.js" data-lago="…" async></script>
+```
+
+- par défaut, la réservation (et le paiement en ligne si activé) s’affiche dans la page, à l’endroit du code ;
+- `data-mode="popup"` : un bouton « Réserver » flottant ouvre la réservation dans une fenêtre (`data-label`, `data-color` pour le texte et la couleur) ;
+- tout lien `href="#reserver"` ou élément `data-lago-open` ouvre aussi la fenêtre ;
+- à la fin d’une réservation, la page reçoit l’événement `lago:booked` (suivi des conversions).
+
 ## Mises à jour
 
 L'appli installée se met à jour toute seule : elle compare son numéro de version à celui de `sw.js` au démarrage, à chaque retour au premier plan et toutes les 10 minutes. Si rien n'est en cours (ticket vide, aucune fenêtre ouverte), elle se recharge sans rien perdre ; sinon une bannière propose « Mettre à jour ». « Mon compte » permet aussi de lancer la vérification à la main, et on peut tirer l'écran vers le bas pour actualiser.

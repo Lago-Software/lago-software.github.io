@@ -37,6 +37,14 @@ h2{margin:0 0 4px;font-size:19px}
 .sess small{display:block;color:var(--mut);font-size:13.5px;margin-top:2px}
 .sess .pr{font-weight:800;font-size:17px;white-space:nowrap}
 .chip{display:inline-block;font-size:12.5px;font-weight:700;color:var(--bt);background:color-mix(in srgb,var(--brand) 10%,#fff);border-radius:20px;padding:2px 9px;margin-right:6px}
+.pgs{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.pgb{min-width:56px;height:46px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:18px;font-weight:800;color:var(--ink)}
+.pgb.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 10%,#fff);color:var(--bt)}
+.pls{display:grid;gap:8px;margin-top:8px}
+.plb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;text-align:left;border:1.5px solid var(--line);border-radius:12px;background:#fff;padding:10px 12px;font:inherit;color:var(--ink)}
+.plb span{color:var(--mut);font-size:13.5px;flex:1}.plb em{font-style:normal;font-size:12px;font-weight:700;color:var(--bt);background:color-mix(in srgb,var(--brand) 10%,#fff);border-radius:20px;padding:2px 9px}
+.plb.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 6%,#fff)}
+.sm{display:block;color:var(--mut);font-size:13px;margin-top:2px}
 .row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
 .row .t{flex:1;min-width:0}.row .t b{display:block}.row .t small{color:var(--mut);font-size:13.5px}
@@ -265,7 +273,7 @@ const durL=d=>d<60?d+' min':(d%60?Math.floor(d/60)+' h '+pad(d%60):(d/60)+' h');
 const BR0=[['Bleu','#1D4FD7'],['Orange','#FF7A1A'],['Vert','#1FA463'],['Rose','#E8548F'],['Jaune','#F2C200'],['Violet','#7A4FD0']];
 const app=$('#app');
 let CP=null,DB='',K='',CFG=null,BASE={},WEB={},PAY=null,RAW='';
-const st={step:1,lines:{},date:'',start:null,f:{name:'',mail:'',phone:'',note:'',cgv:false,opt:false},t0:Date.now(),busy:false,err:'',days:[],done:null};
+const st={step:1,lines:{},date:'',start:null,f:{name:'',mail:'',phone:'',note:'',cgv:false,opt:false},t0:Date.now(),busy:false,err:'',days:[],done:null,games:0,ppl:0};
 const url=p=>DB+'/pub/'+K+'/'+p+'.json';
 const get=async p=>{const r=await fetch(url(p),{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);return r.json()};
 const arr=x=>Array.isArray(x)?x:(x&&typeof x==='object'?Object.keys(x).reduce((a,k)=>(a[+k]=x[k],a),[]):[]);
@@ -285,14 +293,61 @@ const adds=()=>(CFG.adds||[]);
 const q=id=>st.lines[id]||0;
 const sessLines=()=>prods().filter(p=>q(p.id)>0);
 const people=()=>sessLines().reduce((a,p)=>a+q(p.id),0);
-const total=()=>[...prods(),...adds()].reduce((a,p)=>a+q(p.id)*p.p,0);
+const PI=()=>CFG&&CFG.pi?CFG.pi:null;
+const G=()=>PI()?(PI().g.includes(st.games)?st.games:PI().g[0]):1;
+const total=()=>prods().reduce((a,p)=>a+q(p.id)*p.p*G(),0)+adds().reduce((a,p)=>a+q(p.id)*p.p,0);
+/* ---- bowling : réservation par pistes (même moteur que Lago) ---- */
+function piPlan(c,N,g,want,step){
+  N=Math.floor(+N);g=Math.max(1,Math.floor(+g)||1);if(!(N>=1))return null;
+  const k=Math.max(1,Math.min(c.pm,Math.floor(+want)||c.pp)),act=c.n-(c.off||[]).length;
+  let L=Math.ceil(N/k);L=Math.max(Math.ceil(N/c.pm),Math.min(L,N));
+  if(L>act)return null;
+  const ppl=Math.ceil(N/L),raw=g*(+arr(c.d)[ppl]||+arr(c.d)[arr(c.d).length-1]||30)+(+c.bt||0);
+  return{L,ppl,g,raw,dur:Math.ceil(raw/step)*step};
+}
+function piFind(c,L,m0,dur,step,busy){
+  const ms=[];for(let m=m0;m<m0+dur;m+=step)ms.push(m);
+  const off=arr(c.off),free=[];for(let k=0;k<c.n;k++)if(!off.includes(k)&&ms.every(m=>!busy(k,m)))free.push(k);
+  if(free.length<L)return null;
+  if(L===1){let best=free[0],bs=-1;free.forEach(k=>{const s=(busy(k,m0-step)?1:0)+(busy(k,m0+dur)?1:0);if(s>bs){bs=s;best=k}});return{lanes:[best],split:false,free:free.length}}
+  const set=new Set(free);
+  for(let a=c.n-L;a>=0;a--){let all=true;for(let k=a;k<a+L;k++)if(!set.has(k)){all=false;break}if(all)return{lanes:Array.from({length:L},(_,i)=>a+i),split:false,free:free.length}}
+  if(c.adj==='req')return null;
+  let bi=0,bsp=1e9;for(let i=0;i+L<=free.length;i++){const sp=free[i+L-1]-free[i];if(sp<bsp){bsp=sp;bi=i}}
+  return{lanes:free.slice(bi,bi+L),split:true,free:free.length};
+}
+const plan=()=>{const c=PI(),n=c?people():0;return n?piPlan(c,n,G(),st.ppl,STP()):null};
+function laneBusy(ds){
+  const b=BASE[ds];
+  return (k,m)=>{
+    if(!b||b.x)return true;
+    const row=b.p&&b.p[k];if(row&&row.charAt(Math.round((m-b.o)/STP()))==='1')return true;
+    return cnt(WEB[ds],'p'+k+'_'+(m/UN()))>0;
+  };
+}
+function piStartOk(ds,start){
+  const b=BASE[ds],c=PI(),pl=plan();
+  if(!b||b.x||!pl)return{ok:false,left:0};
+  if(start<b.o||start+pl.dur>b.c)return{ok:false,left:0};
+  const n0=now();if(ds===n0.d&&start<n0.m+(+CFG.lead||0))return{ok:false,left:0};
+  const f=piFind(c,pl.L,start,pl.dur,STP(),laneBusy(ds));
+  if(!f)return{ok:false,left:0};
+  return{ok:true,left:f.free-pl.L,split:f.split,lanes:f.lanes};
+}
+function piTxt(pl){return pl?`<b>${pl.L} piste${pl.L>1?'s':''}</b>${pl.L>1?(PI().adj==='req'?' côte à côte':' (côte à côte si possible)'):''} · ${pl.ppl} joueur${pl.ppl>1?'s':''} par piste · ${pl.g} partie${pl.g>1?'s':''} · durée ${durL(pl.dur)}`:''}
+function piLanesTxt(l){
+  const a=l.slice().sort((x,y)=>x-y),out=[];let i=0;
+  while(i<a.length){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;out.push(j>i?(j>i+1?(a[i]+1)+' à '+(a[j]+1):(a[i]+1)+' et '+(a[j]+1)):String(a[i]+1));i=j+1}
+  return (a.length>1?'Pistes ':'Piste ')+out.join(', ');
+}
 /* places occupées par la sélection sur le créneau q (en minutes) : une ligne compte tant que la session dure */
 const need=(start,m)=>sessLines().reduce((a,p)=>a+(m<start+p.dur?q(p.id):0),0);
 const longest=()=>sessLines().reduce((a,p)=>Math.max(a,p.dur),0);
-function lastSlot(start){return start+longest()}
-function slotsFor(ds,start){const o=[];for(let m=start;m<lastSlot(start);m+=STP()){const n=need(start,m);if(n)o.push([m/UN(),n,m])}return o}
+function lastSlot(start){if(PI()){const pl=plan();return start+(pl?pl.dur:0)}return start+longest()}
+function slotsFor(ds,start){if(PI())return [];const o=[];for(let m=start;m<lastSlot(start);m+=STP()){const n=need(start,m);if(n)o.push([m/UN(),n,m])}return o}
 function freeAt(ds,m){const b=BASE[ds];if(!b||b.x)return -1;const i=(m-b.o)/STP(),base=+arr(b.l)[i]||0,w=cnt(WEB[ds],m/UN());return Math.min(CFG.cap-base-w,CFG.wcap-w)}
 function startOk(ds,start){
+  if(PI())return piStartOk(ds,start);
   const b=BASE[ds];if(!b||b.x||!sessLines().length)return{ok:false,left:0};
   if(start<b.o||lastSlot(start)>b.c)return{ok:false,left:0};
   const n0=now();if(ds===n0.d&&start<n0.m+(+CFG.lead||0))return{ok:false,left:0};
@@ -317,9 +372,18 @@ function shell(inner,bar){
 const barHtml=(label,dis,act)=>`<div class="bar"><div class="in"><div class="sum"><b>${total()?eur(total()):'—'}</b>${people()?people()+' participant'+(people()>1?'s':''):'Choisissez votre session'}${st.step>1&&st.date&&st.start!=null?' · '+esc(dlong(st.date))+' '+fm(st.start):''}</div>${st.step>1?'<button class="btn ghost" data-a="back" type="button">Retour</button>':''}<button class="btn ${st.step===4?'acc':''}" data-a="${act}" type="button" ${dis?'disabled':''}>${label}</button></div></div>`;
 function v1(){
   const P=prods(),A=adds();
-  const sess=P.map(p=>{const n=q(p.id);return `<div class="sess ${n?'on':''}" role="group" aria-label="${esc(p.n)}"><div class="t"><b>${esc(p.n)}</b><span class="chip">${durL(p.dur)}</span>${p.d?`<small>${esc(p.d)}</small>`:''}</div><div class="pr">${eur(p.p)}</div><div class="stp"><button type="button" data-a="dec" data-id="${esc(p.id)}" aria-label="Retirer un ${esc(p.n)}" ${n?'':'disabled'}>−</button><output aria-live="polite">${n}</output><button type="button" data-a="inc" data-id="${esc(p.id)}" aria-label="Ajouter un ${esc(p.n)}" ${people()>=CFG.max?'disabled':''}>+</button></div></div>`}).join('');
+  const sess=P.map(p=>{const n=q(p.id);return `<div class="sess ${n?'on':''}" role="group" aria-label="${esc(p.n)}"><div class="t"><b>${esc(p.n)}</b><span class="chip">${PI()?'par joueur et par partie':durL(p.dur)}</span>${p.d?`<small>${esc(p.d)}</small>`:''}</div><div class="pr">${eur(p.p)}</div><div class="stp"><button type="button" data-a="dec" data-id="${esc(p.id)}" aria-label="Retirer un ${esc(p.n)}" ${n?'':'disabled'}>−</button><output aria-live="polite">${n}</output><button type="button" data-a="inc" data-id="${esc(p.id)}" aria-label="Ajouter un ${esc(p.n)}" ${people()>=CFG.max?'disabled':''}>+</button></div></div>`}).join('');
   const ad=A.length?`<div class="card"><b>Options</b><div>${A.map(p=>`<div class="row"><div class="t"><b>${esc(p.n)}</b>${p.d?`<small>${esc(p.d)}</small>`:''}</div><div class="pr" style="font-weight:800">${eur(p.p)}</div><div class="stp"><button type="button" data-a="dec" data-id="${esc(p.id)}" aria-label="Retirer ${esc(p.n)}" ${q(p.id)?'':'disabled'}>−</button><output>${q(p.id)}</output><button type="button" data-a="inc" data-id="${esc(p.id)}" aria-label="Ajouter ${esc(p.n)}" ${q(p.id)>=(p.max||CFG.max)?'disabled':''}>+</button></div></div>`).join('')}</div></div>`:'';
-  shell(`<h2>Choisissez votre session</h2><p class="sub">Indiquez le nombre de sauteurs pour chaque formule. Vous pouvez en combiner plusieurs.</p>${sess||'<p class="sub">Aucune formule n’est ouverte à la réservation pour le moment.</p>'}${ad}${CFG.info?`<p class="note">${esc(CFG.info)}</p>`:''}`,barHtml('Choisir la date',!people(),'next'));
+  shell(`<h2>${PI()?'Combien de joueurs ?':'Choisissez votre session'}</h2><p class="sub">${PI()?'Indiquez le nombre de joueurs. Nous calculons les pistes et la durée de votre réservation.':'Indiquez le nombre de sauteurs pour chaque formule. Vous pouvez en combiner plusieurs.'}</p>${sess||'<p class="sub">Aucune formule n’est ouverte à la réservation pour le moment.</p>'}${piBox()}${ad}${CFG.info?`<p class="note">${esc(CFG.info)}</p>`:''}`,barHtml('Choisir la date',!people()||(PI()&&!plan()),'next'));
+}
+function piBox(){
+  const c=PI();if(!c||!people())return '';
+  const pl=plan(),g=G(),N=people();
+  const games=c.g.length>1?`<div class="card"><b>Nombre de parties</b><div class="pgs" role="group" aria-label="Nombre de parties">${c.g.map(x=>`<button type="button" class="pgb ${x===g?'on':''}" data-a="games" data-g="${x}" aria-pressed="${x===g}">${x}</button>`).join('')}</div></div>`:'';
+  const opts=[];for(let w=1;w<=Math.min(c.pm,N);w++){const p=piPlan(c,N,g,w,STP());if(p&&!opts.some(o=>o.p.L===p.L))opts.push({w,p})}
+  const rec=piPlan(c,N,g,0,STP()),ppl=opts.length>1?`<div class="card"><b>Joueurs par piste</b><small class="sm">Moins de joueurs par piste : plus de pistes et une partie plus courte.</small><div class="pls" role="group" aria-label="Joueurs par piste">${opts.map(o=>`<button type="button" class="plb ${pl&&o.p.L===pl.L?'on':''}" data-a="ppl" data-w="${o.w}" aria-pressed="${!!(pl&&o.p.L===pl.L)}"><b>${o.p.L} piste${o.p.L>1?'s':''}</b><span>${o.p.ppl} par piste · ${durL(o.p.dur)}</span>${rec&&o.p.L===rec.L?'<em>Conseillé</em>':''}</button>`).join('')}</div></div>`:'';
+  const sum=pl?`<p class="note">${piTxt(pl)}.</p>`:`<div class="err" role="alert">Pour ${N} joueurs, contactez-nous directement : ${CFG.tel?'<b>'+esc(CFG.tel)+'</b>':'nous organiserons vos pistes'}.</div>`;
+  return games+ppl+sum;
 }
 function v2(){
   const days=dayList(),n0=now(),first=st.days.length?st.days:days.slice(0,14);
@@ -331,11 +395,11 @@ function v2(){
   else{
     const hrs={};for(let m=b.o;m+STP()<=b.c;m+=STP()){(hrs[Math.floor(m/60)]=hrs[Math.floor(m/60)]||[]).push(m)}
     grid=Object.keys(hrs).map(h=>{
-      const cells=hrs[h].map(m=>{const r=startOk(st.date,m),cap=CFG.wcap,pc=Math.max(0,Math.min(100,Math.round(100*r.left/Math.max(1,cap))));
-        return `<button type="button" class="sl ${m===st.start?'on':''} ${r.ok&&r.left<=Math.max(8,people())+4?'lo':''}" data-a="slot" data-m="${m}" ${r.ok?'':'disabled'} aria-label="${fm(m)}${r.ok?'':' complet'}"><b>${fm(m)}</b><small>${r.ok?(r.left<=Math.max(8,people())+4?'Dernières places':''):'Complet'}</small><i style="width:${r.ok?pc:0}%"></i></button>`}).join('');
+      const cells=hrs[h].map(m=>{const r=startOk(st.date,m),pi=PI(),cap=pi?Math.max(1,pi.n-arr(pi.off).length):CFG.wcap,pc=Math.max(0,Math.min(100,Math.round(100*r.left/Math.max(1,cap)))),lo=pi?r.ok&&r.left<=1:r.ok&&r.left<=Math.max(8,people())+4;
+        return `<button type="button" class="sl ${m===st.start?'on':''} ${lo?'lo':''}" data-a="slot" data-m="${m}" ${r.ok?'':'disabled'} aria-label="${fm(m)}${r.ok?'':' complet'}"><b>${fm(m)}</b><small>${r.ok?(r.split?'Pistes séparées':lo?(pi?'Dernières pistes':'Dernières places'):''):'Complet'}</small><i style="width:${r.ok?pc:0}%"></i></button>`}).join('');
       return `<div class="hr">${h} h</div><div class="slots">${cells}</div>`}).join('');
   }
-  shell(`<h2>Quand venez-vous ?</h2><p class="sub">${people()} participant${people()>1?'s':''} · sortie ${st.start!=null?'à '+fm(lastSlot(st.start)):'selon l’heure d’arrivée'}</p>
+  shell(`<h2>Quand venez-vous ?</h2><p class="sub">${PI()?(plan()?piTxt(plan()).replace(/<\/?b>/g,'')+(st.start!=null?' · fin vers '+fm(lastSlot(st.start)):''):''):people()+' participant'+(people()>1?'s':'')+' · sortie '+(st.start!=null?'à '+fm(lastSlot(st.start)):'selon l’heure d’arrivée')}</p>
    <div class="dates" role="group" aria-label="Date">${strip}</div>
    <div class="more"><label for="dp">Autre date</label><input id="dp" type="date" min="${n0.d}" max="${maxD}" value="${st.date}"></div>
    <div id="grid">${grid}</div>`,barHtml('Continuer',st.start==null,'next'));
@@ -383,10 +447,10 @@ function v3(){
    <details class="note"><summary><b>Informations légales</b></summary><div class="lgl">${legalHtml()}</div></details>
    <p class="mt">Vos données sont chiffrées avant leur envoi et ne sont lisibles que par ${esc(CFG.name||'le parc')}.</p></form>`,barHtml('Vérifier',false,'next'));
 }
-function lineHtml(){return [...prods(),...adds()].filter(p=>q(p.id)).map(p=>`<div class="ln"><span>${q(p.id)} × ${esc(p.n)}${p.dur?' ('+durL(p.dur)+')':''}</span><span>${eur(q(p.id)*p.p)}</span></div>`).join('')}
+function lineHtml(){return [...prods(),...adds()].filter(p=>q(p.id)).map(p=>{const ss=PI()&&prods().includes(p);return `<div class="ln"><span>${q(p.id)} × ${esc(p.n)}${ss&&G()>1?' × '+G()+' parties':''}${!PI()&&p.dur?' ('+durL(p.dur)+')':''}</span><span>${eur(q(p.id)*p.p*(ss?G():1))}</span></div>`}).join('')}
 function v4(){
   shell(`<h2>Récapitulatif</h2><p class="sub">Vérifiez avant de confirmer.</p>
-   <div class="card"><b style="text-transform:capitalize">${esc(dlong(st.date))}</b><div class="mt">Arrivée à ${fm(st.start)} · fin de session à ${fm(lastSlot(st.start))}</div></div>
+   <div class="card"><b style="text-transform:capitalize">${esc(dlong(st.date))}</b><div class="mt">Arrivée à ${fm(st.start)} · fin de session à ${fm(lastSlot(st.start))}</div>${PI()&&plan()?`<div class="mt">${piTxt(plan())}</div>`:''}</div>
    <div class="card">${lineHtml()}<div class="tot"><span>Total</span><span>${eur(total())}</span></div></div>
    <div class="card"><div>${esc(st.f.name)}</div><div class="mt">${esc(st.f.mail)} · ${esc(st.f.phone)}</div></div>
    <p class="note">${PAY?'<b>Règlement</b> : en ligne dès la confirmation, ou sur place à l’accueil le jour de votre venue.':'<b>Règlement sur place</b> à l’accueil, le jour de votre venue.'} Arrivez 15 minutes avant votre créneau.</p>`,barHtml(st.busy?'Envoi…':'Confirmer ma réservation',st.busy,'go'));
@@ -406,7 +470,8 @@ async function loadPay(){
 function vDone(){
   const d=st.done,br=d.br.map(b=>`<div class="bk"><i style="background:${b.c}"></i><div><b>${b.x?'':'Bracelet '}${esc(b.n)}</b><div class="mt">${esc(b.t)}</div></div></div>`).join('');
   shell(`<div class="done"><div class="ok" aria-hidden="true">✓</div><h2>C’est confirmé, ${esc(d.first)} !</h2><p class="sub">Présentez ce code à l’accueil.</p><div class="ref">${esc(d.ref)}</div></div>
-   <div class="card"><b style="text-transform:capitalize">${esc(dlong(d.date))}</b><div class="mt">Arrivée à ${fm(d.start)} · ${d.people} participant${d.people>1?'s':''} · ${eur(d.total)}${PAY?' au total':' à régler sur place'}</div></div>
+   <div class="card"><b style="text-transform:capitalize">${esc(dlong(d.date))}</b><div class="mt">Arrivée à ${fm(d.start)} · ${d.people} ${d.pi?'joueur':'participant'}${d.people>1?'s':''} · ${eur(d.total)}${PAY?' au total':' à régler sur place'}</div></div>
+   ${d.pi?`<div class="card"><b>${esc(piLanesTxt(d.pi.lanes))}</b><div class="mt">${d.pi.g} partie${d.pi.g>1?'s':''} · ${d.pi.ppl} joueur${d.pi.ppl>1?'s':''} par piste · jusqu’à ${fm(d.end)}</div></div>`:''}
    ${payBox(d)}
    ${br?`<div class="card"><b>${d.br[0]&&d.br[0].x?'Votre session':'Vos bracelets'}</b><div style="margin-top:8px">${br}</div></div>`:''}
    <p class="note">Une question ou un changement ? Contactez-nous${CFG.tel?' au <b>'+esc(CFG.tel)+'</b>':''}${CFG.mail?' ou à <b>'+esc(CFG.mail)+'</b>':''} en indiquant votre code.</p>
@@ -416,7 +481,7 @@ const view=()=>st.done?vDone():({1:v1,2:v2,3:v3,4:v4})[st.step]();
 /* ---- chargement ---- */
 function setCfg(c){
   if(!c||!c.on)throw new Error('closed');
-  CFG=c;CFG.cap=+CFG.cap||200;CFG.wcap=Math.min(CFG.cap,+CFG.wcap||CFG.cap);CFG.max=+CFG.max||12;
+  CFG=c;if(CFG.pi){CFG.pi.g=arr(CFG.pi.g);CFG.pi.d=arr(CFG.pi.d);CFG.pi.off=arr(CFG.pi.off);if(!CFG.pi.g.length)CFG.pi.g=[1]}CFG.cap=+CFG.cap||200;CFG.wcap=Math.min(CFG.cap,+CFG.wcap||CFG.cap);CFG.max=+CFG.max||12;
   const rs=document.documentElement.style;if(/^#[0-9a-f]{6}$/i.test(CFG.brand||''))rs.setProperty('--brand',CFG.brand);if(/^#[0-9a-f]{6}$/i.test(CFG.accent||''))rs.setProperty('--accent',CFG.accent);{const L=h=>{const n=parseInt(h.slice(1),16),f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(n>>16)+.7152*f(n>>8&255)+.0722*f(n&255)},K=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05),B=getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(),A=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),mx=(a,b,k)=>{const q=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),x=q(a),y=q(b);return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*k).toString(16).padStart(2,'0')).join('')},ik=h=>K(h,'#FFFFFF')>=K(h,'#0E1A3A')?'#FFFFFF':'#0E1A3A';if(/^#[0-9a-f]{6}$/i.test(B)){rs.setProperty('--bi',ik(B));let c=B;for(let k=0;k<=1.001;k+=.04){c=mx(B,'#0E1A3A',k);if(K(c,'#FFFFFF')>=4.5)break}rs.setProperty('--bt',c)}if(/^#[0-9a-f]{6}$/i.test(A))rs.setProperty('--ai',ik(A))}
   document.title='Réserver · '+(CFG.name||'');
 }
@@ -440,6 +505,7 @@ async function patchCounters(ds,inc){
   if(!r.ok)throw new Error('http '+r.status);
 }
 async function confirm(){
+  if(PI())return confirmPi();
   if(st.busy)return;st.busy=true;st.err='';view();
   const ds=st.date,start=st.start,id=rid(),sl=slotsFor(ds,start);
   let bumped=false;
@@ -471,9 +537,43 @@ async function confirm(){
     const BRs=CFG.br&&CFG.br.length===6?CFG.br:BR0,BRH=Array.isArray(CFG.brh)&&CFG.brh.length>=25?CFG.brh:null,TXT=CFG.bm==='text',W=String(CFG.bw||'Partie').slice(0,20);
     const br=sessLines().map(p=>{const until=Math.ceil((start+p.dur)/60),h=BRH&&Array.isArray(BRH[until])&&/^#[0-9a-f]{6}$/i.test(BRH[until][1]||'')?BRH[until]:BRs[until%6],c=TXT?[W+' de '+fm(start),'#5A6785']:h;return{n:String(c[0]),c:c[1],x:TXT,t:q(p.id)+' × '+p.n+' · '+(TXT?'fin à ':'sortie à ')+fm(start+p.dur)}});
     st.done={ref,first,date:ds,start,people:people(),total:total(),br,title:payload.items,end:lastSlot(start)};
-    st.busy=false;view();window.scrollTo(0,0);
+    st.busy=false;view();window.scrollTo(0,0);try{parent.postMessage({lagoBooked:1},'*')}catch(x){}
   }catch(e){
     if(bumped)await patchCounters(ds,sl.map(([i,n])=>[i,-n])).catch(()=>{});
+    st.busy=false;st.err='La réservation n’a pas pu être enregistrée (connexion ou service indisponible). Aucune somme n’a été prélevée : réessayez dans un instant.';view();
+  }
+}
+/* ---- confirmation par pistes : on réserve chaque (piste, créneau) par un compteur atomique, puis on vérifie ---- */
+async function confirmPi(){
+  if(st.busy)return;st.busy=true;st.err='';view();
+  const ds=st.date,start=st.start,id=rid(),c=PI();let keys=[],bumped=false;
+  const taken=m=>{st.err=m;st.step=2;st.start=null;st.busy=false;view()};
+  try{
+    let got=false,pick=null,pl=null;
+    for(let t=0;t<4&&!got;t++){
+      await refresh();
+      const r=piStartOk(ds,start);pl=plan();
+      if(!r.ok||!pl)return taken('Ces pistes viennent d’être prises. Choisissez un autre horaire : votre sélection est conservée.');
+      pick=r.lanes;keys=[];pick.forEach(k=>{for(let m=start;m<start+pl.dur;m+=STP())keys.push(['p'+k+'_'+(m/UN()),1])});
+      await patchCounters(ds,keys);bumped=true;
+      WEB=Object.assign({},WEB,{[ds]:await get('web/'+ds)});
+      const b=BASE[ds],over=pick.some(k=>{for(let m=start;m<start+pl.dur;m+=STP()){const row=b.p&&b.p[k];if(row&&row.charAt(Math.round((m-b.o)/STP()))==='1')return true;if(cnt(WEB[ds],'p'+k+'_'+(m/UN()))>1)return true}return false});
+      if(!over){got=true;break}
+      await patchCounters(ds,keys.map(([i,n])=>[i,-n])).catch(()=>{});bumped=false;
+      await new Promise(r=>setTimeout(r,90+Math.random()*420));
+    }
+    if(!got){await refresh().catch(()=>{});return taken('Ces pistes viennent d’être prises par un autre client. Choisissez un autre horaire.')}
+    const ref=refCode(),first=(st.f.name.trim().split(/\s+/)[0]||''),g=G();
+    const payload={v:1,ref,date:ds,start,items:[...prods(),...adds()].filter(p=>q(p.id)).map(p=>({id:p.id,q:q(p.id)})),pi:{lanes:pick,g,dur:pl.dur,ppl:pl.ppl},name:st.f.name.trim(),mail:st.f.mail.trim(),phone:st.f.phone.trim(),note:st.f.note.trim(),optin:!!st.f.opt,tos:true,cv:String(CFG.cv||'')};
+    const box=await seal(payload);
+    const r=await fetch(url('req/'+id),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({ts:Date.now(),...box})});
+    if(!r.ok)throw new Error('http '+r.status);
+    bumped=false;
+    try{fetch(PUSHW+'/v1/push/resa',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({u:DB,k:K,id}),keepalive:true}).catch(()=>{})}catch(_){}
+    st.done={ref,first,date:ds,start,people:people(),total:total(),br:[],title:payload.items,end:start+pl.dur,pi:{lanes:pick,g,ppl:pl.ppl,dur:pl.dur}};
+    st.busy=false;view();window.scrollTo(0,0);try{parent.postMessage({lagoBooked:1},'*')}catch(x){}
+  }catch(e){
+    if(bumped)await patchCounters(ds,keys.map(([i,n])=>[i,-n])).catch(()=>{});
     st.busy=false;st.err='La réservation n’a pas pu être enregistrée (connexion ou service indisponible). Aucune somme n’a été prélevée : réessayez dans un instant.';view();
   }
 }
@@ -497,6 +597,8 @@ app.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
   if(a==='inc'){const p=[...prods(),...adds()].find(x=>x.id===id);if(p&&(p.dur?people()<CFG.max:q(id)<(p.max||CFG.max))){st.lines[id]=q(id)+1;st.start=null}view()}
   else if(a==='dec'){if(q(id)>0)st.lines[id]=q(id)-1;if(!st.lines[id])delete st.lines[id];st.start=null;view()}
+  else if(a==='games'){st.games=+b.dataset.g;st.start=null;view()}
+  else if(a==='ppl'){st.ppl=+b.dataset.w;st.start=null;view()}
   else if(a==='day'){st.date=b.dataset.d;st.start=null;view()}
   else if(a==='slot'){st.start=+b.dataset.m;view()}
   else if(a==='back'){st.err='';st.step=Math.max(1,st.step-1);view();window.scrollTo(0,0)}
@@ -509,7 +611,7 @@ app.addEventListener('click',async e=>{
   }
   else if(a==='go')confirm();
   else if(a==='ics')ics();
-  else if(a==='again'){st.lines={};st.date='';st.start=null;st.step=1;st.done=null;st.err='';st.t0=Date.now();st.f.cgv=false;view();window.scrollTo(0,0);try{await refresh()}catch(x){}}
+  else if(a==='again'){st.lines={};st.games=0;st.ppl=0;st.date='';st.start=null;st.step=1;st.done=null;st.err='';st.t0=Date.now();st.f.cgv=false;view();window.scrollTo(0,0);try{await refresh()}catch(x){}}
 });
 app.addEventListener('change',e=>{if(e.target.id==='dp'){const d=e.target.value;if(d){st.date=d;st.start=null;if(!st.days.some(x=>x.d===d)){const days=dayList();st.days=[days.find(x=>x.d===d)||{d,open:false},...days.slice(0,13).filter(x=>x.d!==d)]}view()}}});
 app.addEventListener('input',e=>{if(e.target.closest('#frm'))readForm()});
