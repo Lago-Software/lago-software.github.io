@@ -1,5 +1,12 @@
 (async()=>{
 'use strict';
+/* ---- v172 : passerelle vers les modules (js/*.js) ----
+   app.js est enfermé dans cette fonction : les modules ne voient rien d'autre que LAGO.api (liste ci-dessous, construite avant init()).
+   Un module s'enregistre avec LAGO.register(api=>{...}) ; il peut surcharger une vue (api.VIEWS.accueil=…) ou répondre à un crochet :
+   gateSetup (renvoyer true si l'écran est traité), login(compte), chrome(). Un module qui plante est ignoré : l'appli démarre sans lui. */
+const LH={};
+const lagoHook=(n,f)=>{(LH[n]=LH[n]||[]).push(f)};
+const lagoCall=(n,...a)=>{const l=LH[n]||[];for(let i=0;i<l.length;i++){try{if(l[i](...a)===true)return true}catch(e){try{console.warn('module',n,e)}catch(_){}}}return false};
 /* ---- v67 : stockage principal dans IndexedDB (des centaines de Mo au lieu des 5 Mo de localStorage), avec repli automatique ----
    Les données restent entièrement en mémoire (S) : seule la façon de les écrire change. En cas d'échec d'IndexedDB, on retombe
    sur localStorage comme avant ; au démarrage suivant, la copie la plus récente fait foi. Une copie de la toute première
@@ -3097,6 +3104,7 @@ const curAcc=()=>ME;const curStaff=()=>ME&&ME.staffId||'';
 const gate=()=>$('#gate')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'gate'}));
 function gateShellBase(inner){const st=S.settings;gate().innerHTML=`<div class="gcard"><div class="glogo">${st.logo?`<img src="${st.logo}" alt="">`:`${lagoLogo('l')}`}</div><p class="gname">${esc(st.name)}</p>${inner}</div>`;gate().hidden=false}
 function gateStart(){
+  if(lagoCall('gateStart'))return;
   const act=accs().filter(a=>a.status==='active');
   if(!accs().length)return gateEmpty();
   const last=(()=>{try{return localStorage.getItem(LKEY)}catch(e){return null}})();
@@ -3105,7 +3113,7 @@ function gateStart(){
    <div class="gfoot"><button class="btn" data-act="g_other">Autre compte</button>${signupOk()?`<button class="btn" data-act="g_new">${ic('plus')}Créer mon compte</button>`:''}</div>
    <p class="muted gnote">Votre prénom n’apparaît pas ? C’est l’administrateur qui crée les comptes.</p><button type="button" class="glink" data-act="g_noacc">Je n’ai pas de compte</button>`);
 }
-function gateSetup(){gateShell(`<h2>Bienvenue sur Lago</h2>
+function gateSetup(){if(lagoCall('gateSetup'))return;gateShell(`<h2>Bienvenue sur Lago</h2>
    <div class="gemp"><b>Vous êtes employé ?</b><p class="muted">C’est l’administrateur qui crée les comptes de l’équipe : vous n’avez rien à créer ici. Rejoignez l’équipe avec le lien d’équipe qu’il vous envoie, puis choisissez votre prénom.</p><button type="button" class="btn primary" data-act="g_join" style="width:100%">Rejoindre l’équipe avec un lien</button></div>
    <h3 class="gsub">Vous êtes l’administrateur ?</h3><p class="muted" style="text-align:center">Créez le compte administrateur. Il validera ensuite les comptes de l’équipe.</p>${gform('setup')}`)}
 function gform(kind){
@@ -3124,10 +3132,12 @@ function gatePick(id){const a=accs().find(x=>x.id===id);gform.ident=a.ident;
   gateShell(`<div class="gpick">${avA(a,1)}<h2>${esc(a.name)}</h2></div>${gform('pick')}`);gform.ident='';
   const f=$('#gform');f.dataset.id=id;setTimeout(()=>{const p=$('#gp');if(p)p.focus()},50)}
 function login(a,remember){
+  lagoCall('beforeLogin',a);
   if(a.kind==='etab'){a.admin=false;a.staffId=''}ME=a;ROLEMODE=a.admin?'admin':'operator';PROF=a.admin?'-':(a.profileId||'-');
   remSave(a,remember);
   gate().hidden=true;tab.staff=(a.admin||perm('staff:all'))?tab.staff:'monplan';chrome();if(location.hash!=='#accueil'){location.hash='accueil'}else route();chrome();armLock();noteNew();
   if(a.admin&&pendingCount())toast(pendingCount()+' demande(s) de compte à valider');
+  lagoCall('login',a);
 }
 function logout(){ME=null;ROLEMODE='operator';PROF='-';try{localStorage.removeItem(SKEY);sessionStorage.removeItem(SKEY)}catch(e){}closeModal();chrome();route();gateStart()}
 function bootGateBase(){
@@ -5376,7 +5386,7 @@ function bootGate(){
 const saveV0=saveBase;
 function save(){CL.sv++;saveV0();cloudKick()}
 /* indicateur et verrous */
-function chrome(){chromeV0();gbarDraw();if(cloudOn()){const f=$('#sidefoot');if(f){f.querySelectorAll('[data-act="reset"]').forEach(b=>b.remove());f.insertAdjacentHTML('beforeend',`<span class="zst" data-s="${CL.state}"><i></i><b>${CL.state==='ok'?'Synchronisé':CL.state==='sync'?'Synchronisation…':'Hors ligne'}</b></span>`)}}}
+function chrome(){chromeV0();gbarDraw();lagoCall('chrome');if(cloudOn()){const f=$('#sidefoot');if(f){f.querySelectorAll('[data-act="reset"]').forEach(b=>b.remove());f.insertAdjacentHTML('beforeend',`<span class="zst" data-s="${CL.state}"><i></i><b>${CL.state==='ok'?'Synchronisé':CL.state==='sync'?'Synchronisation…':'Hors ligne'}</b></span>`)}}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reset"]');if(b&&cloudOn()){e.stopImmediatePropagation();e.preventDefault();toast('Désactivé : la base en ligne est active')}},true);
 /* rafraîchir l’écran quand un collègue modifie quelque chose */
 setInterval(()=>{
@@ -15743,5 +15753,133 @@ MTL.push(['Bulletins','doc','bulletins','',[]]);
   order(MTL,['caisse','resa','clients','staff','bulletins','controle','gestion','stats','params']);
 })();
 await i18nBoot();
+/* ---- v172 : construction de LAGO.api, puis démarrage des modules (js/*.js chargés avant app.js) ---- */
+{
+  const A={};
+  try{A['save']=save}catch(e){}
+  try{A['render']=render}catch(e){}
+  try{A['route']=route}catch(e){}
+  try{A['renderNav']=renderNav}catch(e){}
+  try{A['chrome']=chrome}catch(e){}
+  try{A['esc']=esc}catch(e){}
+  try{A['ic']=ic}catch(e){}
+  try{A['toast']=toast}catch(e){}
+  try{A['showModal']=showModal}catch(e){}
+  try{A['closeModal']=closeModal}catch(e){}
+  try{A['mh']=mh}catch(e){}
+  try{A['today']=today}catch(e){}
+  try{A['dkey']=dkey}catch(e){}
+  try{A['ymd']=ymd}catch(e){}
+  try{A['addDays']=addDays}catch(e){}
+  try{A['eur']=eur}catch(e){}
+  try{A['eurN']=eurN}catch(e){}
+  try{A['nowMin']=nowMin}catch(e){}
+  try{A['qFloor']=qFloor}catch(e){}
+  try{A['QS']=QS}catch(e){}
+  try{A['occ']=occ}catch(e){}
+  try{A['leftFor']=leftFor}catch(e){}
+  try{A['fm']=fm}catch(e){}
+  try{A['poNow']=poNow}catch(e){}
+  try{A['onDuty']=onDuty}catch(e){}
+  try{A['shiftOf']=shiftOf}catch(e){}
+  try{A['shiftLabel']=shiftLabel}catch(e){}
+  try{A['scol']=scol}catch(e){}
+  try{A['inkOn']=inkOn}catch(e){}
+  try{A['initials']=initials}catch(e){}
+  try{A['fname']=fname}catch(e){}
+  try{A['staffOf']=staffOf}catch(e){}
+  try{A['ROLE']=ROLE}catch(e){}
+  try{A['isAdmin']=isAdmin}catch(e){}
+  try{A['perm']=perm}catch(e){}
+  try{A['canAll']=canAll}catch(e){}
+  try{A['canCtl']=canCtl}catch(e){}
+  try{A['ctlOff']=ctlOff}catch(e){}
+  try{A['opHidden']=opHidden}catch(e){}
+  try{A['noPos']=noPos}catch(e){}
+  try{A['evOn']=evOn}catch(e){}
+  try{A['checkToday']=checkToday}catch(e){}
+  try{A['CHECK_IDS']=CHECK_IDS}catch(e){}
+  try{A['healthQuick']=healthQuick}catch(e){}
+  try{A['dshort']=dshort}catch(e){}
+  try{A['dlongC']=dlongC}catch(e){}
+  try{A['greet']=greet}catch(e){}
+  try{A['tv']=tv}catch(e){}
+  try{A['tr']=tr}catch(e){}
+  try{A['PLUR']=PLUR}catch(e){}
+  try{A['NOUN']=NOUN}catch(e){}
+  try{A['CAPP']=CAPP}catch(e){}
+  try{A['pshow']=pshow}catch(e){}
+  try{A['welcomeOn']=welcomeOn}catch(e){}
+  try{A['boardHtml']=boardHtml}catch(e){}
+  try{A['myWeek']=myWeek}catch(e){}
+  try{A['swHome']=swHome}catch(e){}
+  try{A['homeTiles']=homeTiles}catch(e){}
+  try{A['ctrlBanner']=ctrlBanner}catch(e){}
+  try{A['rolePill']=rolePill}catch(e){}
+  try{A['homeList']=homeList}catch(e){}
+  try{A['gbLocal']=gbLocal}catch(e){}
+  try{A['gbPanel']=gbPanel}catch(e){}
+  try{A['gbClear']=gbClear}catch(e){}
+  try{A['chUnread']=chUnread}catch(e){}
+  try{A['swNots']=swNots}catch(e){}
+  try{A['swMine']=swMine}catch(e){}
+  try{A['pendingCount']=pendingCount}catch(e){}
+  try{A['accs']=accs}catch(e){}
+  try{A['cloudOn']=cloudOn}catch(e){}
+  try{A['signupOk']=signupOk}catch(e){}
+  try{A['gateShell']=gateShell}catch(e){}
+  try{A['gateStart']=gateStart}catch(e){}
+  try{A['gateJoin']=gateJoin}catch(e){}
+  try{A['gform']=gform}catch(e){}
+  try{A['langLink']=langLink}catch(e){}
+  try{A['lagoLogo']=lagoLogo}catch(e){}
+  try{A['hashPw']=hashPw}catch(e){}
+  try{A['uid']=uid}catch(e){}
+  try{A['login']=login}catch(e){}
+  try{A['tplApply']=tplApply}catch(e){}
+  try{A['tplGet']=tplGet}catch(e){}
+  try{A['TPLS']=TPLS}catch(e){}
+  try{A['tplSummary']=tplSummary}catch(e){}
+  try{A['bkSnap']=bkSnap}catch(e){}
+  try{A['clearDemo']=clearDemo}catch(e){}
+  try{A['applySettings']=applySettings}catch(e){}
+  try{A['defaultSettings']=defaultSettings}catch(e){}
+  try{A['LOC']=LOC}catch(e){}
+  try{A['NAV']=NAV}catch(e){}
+  try{A['MTL']=MTL}catch(e){}
+  try{A['TABS']=TABS}catch(e){}
+  try{A['SUBS']=SUBS}catch(e){}
+  try{A['VIEWS']=VIEWS}catch(e){}
+  try{A['tabsFor']=tabsFor}catch(e){}
+  try{A['subOk']=subOk}catch(e){}
+  try{A['norm']=norm}catch(e){}
+  try{A['clientName']=clientName}catch(e){}
+  try{A['countUp']=countUp}catch(e){}
+  try{A['stCalc']=stCalc}catch(e){}
+  try{A['stRange']=stRange}catch(e){}
+  try{A['sumBy']=sumBy}catch(e){}
+  try{A['cat']=cat}catch(e){}
+  try{A['METHODS']=METHODS}catch(e){}
+  try{A['pad']=pad}catch(e){}
+  try{A['LAGO_V']=LAGO_V}catch(e){}
+  try{A['IC']=IC}catch(e){}
+  try{A['gate']=gate}catch(e){}
+  try{A['buildPlan']=buildPlan}catch(e){}
+  try{A['PCOL']=PCOL}catch(e){}
+  try{A['tplStarter']=tplStarter}catch(e){}
+  try{A['$']=$}catch(e){}
+  try{Object.defineProperty(A,'S',{get:()=>S,enumerable:true})}catch(e){}
+  try{Object.defineProperty(A,'ME',{get:()=>ME,enumerable:true})}catch(e){}
+  try{Object.defineProperty(A,'view',{get:()=>view,enumerable:true})}catch(e){}
+  try{Object.defineProperty(A,'tab',{get:()=>tab,enumerable:true})}catch(e){}
+  try{Object.defineProperty(A,'QSTART',{get:()=>QSTART,enumerable:true})}catch(e){}
+  try{Object.defineProperty(A,'QEND',{get:()=>QEND,enumerable:true})}catch(e){}
+  try{Object.defineProperty(A,'STEP',{get:()=>STEP,enumerable:true})}catch(e){}
+  A.hook=lagoHook;
+  A.go=(v,t)=>{if(t)tab[v]=t;if(location.hash==='#'+v)route();else location.hash=v};
+  window.LAGO=window.LAGO||{};window.LAGO.api=A;
+  const R=window.LAGO.reg||[];window.LAGO.reg=[];window.LAGO.register=f=>{try{f(A)}catch(e){try{console.warn('module',e)}catch(_){}}};
+  R.forEach(f=>{try{f(A)}catch(e){try{console.warn('module',e)}catch(_){}}});
+}
 init();migrateSubs();migrateQ();migrateR();migrateT();migrateV();try{if(migrateM())save()}catch(e){}migrateImgs();migrateTiles();v61Init();hoursInit();try{if(evDemoFill())save()}catch(e){}applySettings();cart=newCart();chrome();route();bootGate();v108Boot();instBar();
 })();
