@@ -7822,7 +7822,7 @@ function applyDark(){
   try{r.style.colorScheme=d?'dark':'light'}catch(e){}
   try{let m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m)}m.content=d?'#0B1220':((S&&S.settings&&S.settings.brand)||'#31ACF0')}catch(e){}
   try{applyTheme()}catch(e){}
-  document.querySelectorAll('.thbtn').forEach(b=>{b.outerHTML=themeBtn()});
+  document.querySelectorAll('.thbtn:not(.langbtn)').forEach(b=>{b.outerHTML=themeBtn()});
   try{document.querySelectorAll('img.lgw[data-lk="l"]').forEach(i=>{i.src=LAGO_LOGOS[d?'d':'l']})}catch(e){}
   const sel=document.getElementById('acc_theme');if(sel)sel.value=themePref();
 }
