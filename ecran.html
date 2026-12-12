@@ -345,8 +345,14 @@ h2.t .tot{margin-left:auto;flex:none;font-family:var(--fb);font-weight:800;font-
 .cln{grid-area:ln}
 .lgrid{flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(var(--lc),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.85rem}
 .lane{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:.4rem;min-height:0;min-width:0;padding:.9rem 1rem;border-radius:1.1rem;border:1px solid var(--line);background:var(--card);overflow:hidden}
-.lane .lh{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.lane .lh{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem}
 .lane .lno{font-family:var(--fd);font-weight:800;font-size:2.6rem;line-height:1;letter-spacing:-.04em}
+.lane .lno.lnm{font-size:1.45rem;letter-spacing:-.02em;line-height:1.12;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;flex:1 1 auto;overflow-wrap:anywhere}
+.lane .lh .lst{flex:none}
+.kp.rm .nfl{grid-template-columns:1fr}
+.kp.rm .lane .lh{flex-direction:column;align-items:flex-start;gap:.4rem}
+.kp.rm .lane .lno.lnm{width:100%}
+.lane .lh{min-width:0}
 .lane .lst{font-weight:800;font-size:1.05rem;text-transform:uppercase;letter-spacing:.06em;padding:.3rem .7rem;border-radius:999px;white-space:nowrap}
 .lane .lt{font-family:var(--fd);font-weight:800;font-size:1.55rem;line-height:1.1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lane .ls{font-size:1.1rem;color:var(--mut);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -455,8 +461,12 @@ function plClean(p,N){
   const n=N(p.n,1,60,0);if(!n)return null;
   const off=(Array.isArray(p.off)?p.off:[]).slice(0,60).map(x=>N(x,0,n-1,-1)).filter(x=>x>=0);
   const it=(Array.isArray(p.it)?p.it:[]).slice(0,600).map(a=>Array.isArray(a)?[N(a[0],0,n-1,-1),N(a[1],0,1439,-1),N(a[2],1,720,-1),N(a[3],0,99,0),a[4]===1?1:0]:null).filter(a=>a&&a[0]>=0&&a[1]>=0&&a[2]>0);
-  return{n,off,it};
+  const r=p.r===1,nm=r?Array.from({length:n},(_,k)=>{const x=Array.isArray(p.nm)?p.nm[k]:'';return typeof x==='string'&&x.trim()?x.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,40):'Salle '+(k+1)}):null;
+  return r?{n,off,it,r:1,nm}:{n,off,it};
 }
+/* pistes (bowling) ou salles (escape game) : nom affiché et mots */
+const plNm=k=>DATA.pl&&DATA.pl.r?DATA.pl.nm[k]:'Piste '+(k+1);
+const plW=n=>(DATA.pl&&DATA.pl.r?'salle':'piste')+(n>1?'s':'');
 function clean(o){
   if(!o||typeof o!=='object'||o.v!==1)return null;
   if(o.off===true)return{v:1,off:true,t:+o.t||0};   /* écran désactivé dans Lago */
@@ -818,16 +828,17 @@ function lanesModel(M){
   const L=Array.from({length:D.pl.n},(_,k)=>Object.assign({k},M.today?laneOf(D,k,nowM):{st:'free',until:null}));
   const free=open?L.filter(x=>x.st==='free').length:0;
   /* prochaines pistes qui se libèrent (sans réservation juste derrière) */
-  const nx=L.filter(x=>x.st==='on').map(x=>{const after=D.pl.it.filter(a=>a[0]===x.k&&a[1]>=x.e).sort((a,b)=>a[1]-b[1])[0];return{k:x.k,e:x.e,until:after?after[1]:null}}).filter(x=>x.until==null||x.until-x.e>=30).sort((a,b)=>a.e-b.e).slice(0,4);
+  const nx=L.filter(x=>x.st==='on').map(x=>{const after=D.pl.it.filter(a=>a[0]===x.k&&a[1]>=x.e).sort((a,b)=>a[1]-b[1])[0];return{k:x.k,e:x.e,until:after?after[1]:null}}).filter(x=>x.until==null||x.until-x.e>=30).sort((a,b)=>a.e-b.e).slice(0,D.pl.r?2:4);
   return{L,free,nx,open};
 }
+const lnoOf=x=>DATA.pl&&DATA.pl.r?`<span class="lno lnm" title="${esc(plNm(x.k))}">${esc(plNm(x.k))}</span>`:`<span class="lno num">${x.k+1}</span>`;
 function laneCard(x,M){
   const qty=M.ui.qty,pl=n=>n+' joueur'+(n>1?'s':'');
-  if(x.st==='on'){const endSoon=x.e*60-M.now<=300;return`<div class="lane on${endSoon?' end':''}" style="--p:1"><div class="lh"><span class="lno num">${x.k+1}</span><span class="lst">En jeu</span></div><div><div class="lt num">fin ${hm(x.e)}</div><div class="ls num">reste ${X('cd',x.e*60,left(x.e*60-M.now))}${qty&&x.p?' · '+pl(x.p):''}</div></div><div class="lbar" data-p="${x.s*60}:${x.e*60}"><i></i></div></div>`}
-  if(x.st==='soon')return`<div class="lane soon"><div class="lh"><span class="lno num">${x.k+1}</span><span class="lst">Réservée</span></div><div><div class="lt num">à ${hm(x.s)}</div><div class="ls num">dans ${X('in',x.s*60,left(x.s*60-M.now))}${qty&&x.p?' · '+pl(x.p):''}</div></div></div>`;
-  if(x.st==='blk')return`<div class="lane blk"><div class="lh"><span class="lno num">${x.k+1}</span><span class="lst">Bloquée</span></div><div><div class="lt num">${x.soon?'dès '+hm(x.s):'jusqu’à '+hm(x.e)}</div><div class="ls num">${x.soon?'jusqu’à '+hm(x.e):'&nbsp;'}</div></div></div>`;
-  if(x.st==='off')return`<div class="lane off"><div class="lh"><span class="lno num">${x.k+1}</span><span class="lst">Hors service</span></div><div class="ls">&nbsp;</div></div>`;
-  return`<div class="lane free"><div class="lh"><span class="lno num">${x.k+1}</span><span class="lst">Libre</span></div><div><div class="lt num">${x.until!=null?'jusqu’à '+hm(x.until):M.today&&DATA.c!=null?'jusqu’à '+hm(DATA.c):'&nbsp;'}</div></div></div>`;
+  if(x.st==='on'){const endSoon=x.e*60-M.now<=300;return`<div class="lane on${endSoon?' end':''}" style="--p:1"><div class="lh">${lnoOf(x)}<span class="lst">En jeu</span></div><div><div class="lt num">fin ${hm(x.e)}</div><div class="ls num">reste ${X('cd',x.e*60,left(x.e*60-M.now))}${qty&&x.p?' · '+pl(x.p):''}</div></div><div class="lbar" data-p="${x.s*60}:${x.e*60}"><i></i></div></div>`}
+  if(x.st==='soon')return`<div class="lane soon"><div class="lh">${lnoOf(x)}<span class="lst">Réservée</span></div><div><div class="lt num">à ${hm(x.s)}</div><div class="ls num">dans ${X('in',x.s*60,left(x.s*60-M.now))}${qty&&x.p?' · '+pl(x.p):''}</div></div></div>`;
+  if(x.st==='blk')return`<div class="lane blk"><div class="lh">${lnoOf(x)}<span class="lst">Bloquée</span></div><div><div class="lt num">${x.soon?'dès '+hm(x.s):'jusqu’à '+hm(x.e)}</div><div class="ls num">${x.soon?'jusqu’à '+hm(x.e):'&nbsp;'}</div></div></div>`;
+  if(x.st==='off')return`<div class="lane off"><div class="lh">${lnoOf(x)}<span class="lst">Hors service</span></div><div class="ls">&nbsp;</div></div>`;
+  return`<div class="lane free"><div class="lh">${lnoOf(x)}<span class="lst">Libre</span></div><div><div class="lt num">${x.until!=null?'jusqu’à '+hm(x.until):M.today&&DATA.c!=null?'jusqu’à '+hm(DATA.c):'&nbsp;'}</div></div></div>`;
 }
 function mainP(M){
   const ui=M.ui,D=DATA,Z=lanesModel(M),n=D.pl.n,pt=innerHeight>innerWidth,lc=pt?(n<=3?n:n<=12?3:n<=20?4:n<=30?5:6):(n<=4?n:n<=12?4:n<=20?5:n<=30?6:8);
@@ -835,11 +846,11 @@ function mainP(M){
     <div class="lgrid" style="--lc:${lc}">${Z.L.map(x=>laneCard(x,M)).join('')}</div>
     <div class="lkey"><span><i style="background:var(--ok)"></i>Libre</span><span><i style="background:var(--orange)"></i>En jeu</span><span><i style="background:var(--sky)"></i>Réservée bientôt</span><span><i style="background:var(--ghost)"></i>Bloquée ou hors service</span></div></div>`;
   const oi=openInfo(M);let wb='';
-  if(M.today&&oi.cl==='on')wb=(Z.free>0?`<div class="av"><b class="num">${Z.free}</b><span>piste${Z.free>1?'s':''} libre${Z.free>1?'s':''}<br><small>maintenant</small></span></div>`:'<div class="av full"><b>Complet</b><span>pour le moment</span></div>')
-    +(Z.nx.length?`<p class="sub">Prochaines pistes libres</p><div class="nfl">${Z.nx.map(x=>`<div><span>Piste ${x.k+1}</span><b class="num">${hm(x.e)}</b></div>`).join('')}</div>`:'');
+  if(M.today&&oi.cl==='on')wb=(Z.free>0?`<div class="av"><b class="num">${Z.free}</b><span>${plW(Z.free)} libre${Z.free>1?'s':''}<br><small>maintenant</small></span></div>`:'<div class="av full"><b>Complet</b><span>pour le moment</span></div>')
+    +(Z.nx.length?`<p class="sub">Prochaines ${plW(2)} libres</p><div class="nfl">${Z.nx.map(x=>`<div><span>${esc(plNm(x.k))}</span><b class="num">${hm(x.e)}</b></div>`).join('')}</div>`:'');
   else wb=closedAv(M);
   const walk=`<div class="card${D.mn.length||D.qr?'':' grow'}" style="flex:none"><h2 class="t"><span class="ic g">${IC2.clock}</span><span class="tx">Sans réservation ?</span></h2>${wb}</div>`;
-  return`<div id="tv" class="kp${ui.tick?'':' notk'}">${topBar(M,ostOf(M))}<section class="col cln">${lanes}</section><section class="col csd">${walk}${D.mn.length?menuCard(ui.t2,1,IC2.tag):''}${D.qr?qrCard(D.qr,1):''}</section>${tickOf(ui)}</div>`;
+  return`<div id="tv" class="kp${D.pl.r?' rm':''}${ui.tick?'':' notk'}">${topBar(M,ostOf(M))}<section class="col cln">${lanes}</section><section class="col csd">${walk}${D.mn.length?menuCard(ui.t2,1,IC2.tag):''}${D.qr?qrCard(D.qr,1):''}</section>${tickOf(ui)}</div>`;
 }
 function mainR(M){
   const ui=M.ui,D=DATA;
@@ -999,14 +1010,14 @@ function demoData(){
   const tz=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return 'Europe/Paris'}})();
   const d=(()=>{const n=new Date(Date.now()+DEMO.off);return n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate())})();
   const k=['s','r','a','p'].includes(o.k)?o.k:'s';
-  const PL={n:(o.pl&&+o.pl.n)||10,off:o.pl&&Array.isArray(o.pl.off)?o.pl.off:[7],it:[[0,690,80,4,0],[1,700,60,3,0],[2,705,60,3,0],[3,720,70,5,0],[4,660,120,0,1],[6,725,50,5,0],[8,640,85,4,0],[9,715,100,5,0]]};
+  const PL={...(o.pl&&o.pl.r===1?{r:1,nm:o.pl.nm}:{}),n:(o.pl&&+o.pl.n)||10,off:o.pl&&Array.isArray(o.pl.off)?o.pl.off:[7],it:[[0,690,80,4,0],[1,700,60,3,0],[2,705,60,3,0],[3,720,70,5,0],[4,660,120,0,1],[6,725,50,5,0],[8,640,85,4,0],[9,715,100,5,0]]};
   const IT={p:[],s:[[600,90,14],[660,60,8],[705,60,17],[690,60,6],[675,120,9],[720,60,12],[720,90,5],[735,60,10],[750,60,7],[600,60,11]],
     r:[[690,90,4],[705,90,2],[715,90,6],[720,90,4],[735,90,3],[750,90,2],[780,90,4],[795,90,5],[1170,90,4],[1185,90,6]],
     a:[[540,45,1],[600,60,1],[660,45,1],[690,45,1],[705,30,1],[705,60,1],[735,45,1],[750,30,1],[810,90,1],[840,30,1],[870,45,1],[930,60,1],[975,30,1]]}[k];
   const MN={p:[['Parties',[['Partie de bowling, par joueur',550,0],['Partie enfant (– 12 ans), par joueur',450,0],['Partie après 18 h, par joueur',650,0]]],['Formules',[['Anniversaire enfant, par enfant',1100,0],['Bowling à volonté',2200,0]]]],r:[['Entrées',[['Soupe du jour',700,0],['Salade de chèvre chaud',1050,0],['Terrine maison',900,0],['Œuf parfait, crème de champignons',1100,0]]],['Plats',[['Plat du jour',1450,0],['Entrecôte, frites maison',2400,0],['Pavé de saumon, riz noir',2100,0],['Risotto aux cèpes',1800,0],['Burger du chef',1700,0]]],['Desserts',[['Café gourmand',850,0],['Moelleux au chocolat',750,0],['Tarte du moment',700,0]]],['Boissons',[['Limonade artisanale',450,0],['Verre de vin',550,0],['Bière pression',500,0],['Café',220,0]]]],
     a:[['Femme',[['Coupe femme',4500,45],['Coupe femme cheveux longs',5500,60],['Brushing court',2500,30],['Brushing long',3500,45],['Couleur',5500,60],['Mèches',7500,90]]],['Homme',[['Coupe homme',2500,30],['Coupe et barbe',3500,45],['Taille de barbe',1500,15]]],['Enfant',[['Coupe enfant',1800,30]]]]};
   const TK={p:'Location de chaussures comprise · Anniversaires : réservez à l’accueil · Bar ouvert tous les jours',s:'Bienvenue ! Chaussettes antidérapantes obligatoires · Anniversaires : réservez à l’accueil · Wifi gratuit',r:'Menu du jour à 14,50 € · Terrasse ouverte · Privatisation sur demande',a:'Offre étudiants -20 % le mardi · Cartes cadeaux disponibles'};
-  const T3={p:{t1:'Nos pistes',t2:'Nos tarifs',t3:'Réservez vos pistes'},r:{t1:'La carte',t2:'Aujourd’hui',t3:'Réservez une table'},a:{t1:'Prochains rendez-vous',t2:'Nos prestations',t3:'Prenez rendez-vous'},s:{}};
+  const T3={p:o.pl&&o.pl.r===1?{t1:'Nos salles',t2:'Nos tarifs',t3:'Réservez votre salle'}:{t1:'Nos pistes',t2:'Nos tarifs',t3:'Réservez vos pistes'},r:{t1:'La carte',t2:'Aujourd’hui',t3:'Réservez une table'},a:{t1:'Prochains rendez-vous',t2:'Nos prestations',t3:'Prenez rendez-vous'},s:{}};
   const DH={p:[600,1440],s:[600,1140],r:[690,1380],a:[540,1140]}[k];
   const c=clean({v:1,t:Date.now(),d,tz,n:o.n||{s:'Parc de démonstration',r:'Restaurant de démonstration',a:'Salon de démonstration',p:'Bowling de démonstration'}[k],pl:k==='p'?PL:undefined,it:IT,br:o.br,brh:o.brh,bm:o.bm,bw:o.bw,st:o.st,cap:o.cap||{s:200,r:40,a:4,p:0}[k],o:DH[0],c:DH[1],ui:Object.assign({},DEF,{tick:TK[k]},T3[k],o.ui||{}),lg:'',
     k,ln:o.ln,mn:Array.isArray(o.mn)?o.mn:(MN[k]||[]),qr:o.qr,fl:o.fl||(k==='r'?60:30),vc:o.vc||{p:k==='r'?'couvert':k==='a'?'client':k==='p'?'joueur':'personne'}});

@@ -1664,7 +1664,7 @@ document.addEventListener('submit',e=>{
 let QSTART=600,QEND=1125;
 /* v92 : intervalle entre deux départs réglable (Paramètres › Sessions) : 15 min pour un trampoline park, 20 min pour un laser game,
    1 h ou plus pour un escape game… Les départs partent de l'heure d'ouverture, puis toutes les STEP minutes. */
-const STEPS=[10,15,20,30,45,60,90,120];
+const STEPS=[5,10,15,20,30,45,60,90,120];
 let STEP=15;
 const stepOf=v=>STEPS.includes(+v)?+v:15;
 const qFloor=m=>QSTART+Math.floor((m-QSTART)/STEP)*STEP;
@@ -5637,7 +5637,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v169';
+const LAGO_V='v170';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -12439,7 +12439,7 @@ function tvTxtDef(k){
   k=k||tvKind();const id=tvTplId(),park=!id||id==='parc-trampoline';
   if(k==='r')return id==='boutique'?{t1:'Nos produits',t2:'Aujourd’hui',t3:'Retrouvez-nous en ligne',m3:''}:{t1:'La carte',t2:'Aujourd’hui',t3:'Réservez une table',m3:''};
   if(k==='a'){const d=tv('departs');return{t1:/départ/i.test(d)?'Prochains rendez-vous':d,t2:'Nos prestations',t3:'Prenez rendez-vous',m3:''}}
-  if(k==='p')return{t1:'Nos pistes',t2:'Nos tarifs',t3:'Réservez vos pistes',m3:''};
+  if(k==='p')return piRoom()?{t1:'Nos salles',t2:'Nos tarifs',t3:'Réservez votre salle',m3:''}:{t1:'Nos pistes',t2:'Nos tarifs',t3:'Réservez vos pistes',m3:''};
   return{t1:tv('departs'),t2:park?'En piste':'En cours',t3:'Terminé',m3:park?'Merci de quitter les pistes':'Merci de rejoindre l’accueil'};
 }
 /* rubriques du catalogue affichables (catégorie › sous-catégorie), dans l'ordre de la caisse */
@@ -12471,7 +12471,7 @@ function tvPl(){
   const c=piCfg(),ds=today(),it=[],N=(v,lo,hi,d)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=lo&&v<=hi?v:d};
   (S.pistesRes||[]).forEach(r=>{if(r.date!==ds)return;(r.lanes||[]).forEach(k=>it.push([N(k,0,59,0),N(r.start,0,1439,0),N(r.dur,1,720,60),r.blk?0:N(r.ppl||Math.ceil((+r.people||0)/Math.max(1,(r.lanes||[]).length)),0,99,0),r.blk?1:0]))});
   webArr().forEach(b=>{if(b.date!==ds||!b.pi||!(b.st==='ok'||b.st==='full'||b.st==='done'))return;b.pi.lanes.forEach(k=>it.push([N(k,0,59,0),N(b.start,0,1439,0),N(b.pi.dur,1,720,60),N(b.pi.ppl,0,99,0),0]))});
-  return{n:c.n,off:c.off.slice(0,60),it:it.sort((a,b)=>a[1]-b[1]||a[0]-b[0]).slice(0,600)};
+  return{n:c.n,off:c.off.slice(0,60),it:it.sort((a,b)=>a[1]-b[1]||a[0]-b[0]).slice(0,600),...(c.kind==='room'?{r:1,nm:c.nm.map((x,k)=>x||('Salle '+(k+1)))}:{})};
 }
 function tvMore(t){const k=tvKind(t);return{k,...(k==='p'?{pl:tvPl()}:{}),mi:k==='a'||k==='p'?'tag':tvTplId()==='boutique'?'bag':'fork',av:!!t.qty&&(+S.settings.cap||0)>0&&tvTplId()!=='boutique',ln:!!t.lgn,mn:k==='s'?[]:tvMenu(t,k),qr:tvQr(t,k),fl:tvFl(t,k),vc:{p:NOUN(),pp:PLUR()}}}
 /* luminosité d'un logo (aperçu des réglages : pastille claire/foncée comme sur la télé) */
@@ -12652,7 +12652,7 @@ function vSetTv(m){
     <p class="muted" style="margin:10px 0 0">${k==='s'?'Touchez l’écran de la télé (ou appuyez sur OK) une fois pour autoriser le son, puis « Plein écran ». ':'Sur la télé, choisissez « Plein écran ». '}L’écran reste allumé et se met à jour tout seul. Gardez Lago ouvert sur au moins un appareil, la caisse par exemple.</p></div>`:''}
    <div class="card"><h3>Type d’écran</h3>
     <p class="muted" style="margin:0 0 10px">La télé s’adapte à votre activité. « Automatique » suit votre métier (${esc(tplL)}).</p>
-    ${paySeg('mode',[['auto','Automatique'],['s','Loisirs'],...(piOn()?[['p','Bowling, pistes']]:[]),['r','Restaurant, bar'],['a','Salon, institut']],t.mode||'auto').replace(/data-payset=/g,'data-tvset=')}
+    ${paySeg('mode',[['auto','Automatique'],['s','Loisirs'],...(piOn()?[['p',piRoom()?'Escape game, salles':'Bowling, pistes']]:[]),['r','Restaurant, bar'],['a','Salon, institut']],t.mode||'auto').replace(/data-payset=/g,'data-tvset=')}
     <p class="muted" style="margin:10px 0 0">${{s:'<b>Loisirs</b> : sessions en cours avec compte à rebours, prochains départs, couleurs des bracelets, carillon de fin.',r:'<b>Restaurant</b> : carte et prix, places disponibles, horaires du jour, QR code pour réserver.',a:'<b>Salon</b> : rendez-vous du jour sans nom, prestations et tarifs, créneaux libres, QR code pour réserver.',p:'<b>Bowling</b> : chaque piste en direct (libre, en jeu avec le temps restant, réservée bientôt, bloquée), les pistes libres pour les clients sans réservation, vos tarifs et un QR code pour réserver.'}[k]}</p></div>
    <div class="card"><h3>Logo</h3>
     ${lg?`<div class="tvlg"><div class="tvlg-t"><span class="${plL?'pl pn':''}${box?' bx':''}"><img src="${lg}" alt=""></span><small>Fond clair</small></div><div class="tvlg-t dk"><span class="${plD?'pl pw':''}${box?' bx':''}"><img src="${ld||lg}" alt=""></span><small>Fond sombre</small></div></div>`:'<p class="muted" style="margin:0 0 10px">Aucun logo : la télé affiche le nom de votre établissement.</p>'}
@@ -15131,7 +15131,7 @@ vDay=(o=>function(m){o.apply(this,arguments);try{
    - Réservation en ligne : la page cherche des pistes libres (côte à côte) sur toute la durée, réserve chaque (piste, créneau)
      par un compteur atomique, puis envoie les numéros de pistes avec la demande chiffrée (même moteur : reserver.html).
    - Planning des pistes : réservations en ligne + réservations et blocages saisis à l’accueil (S.pistesRes). */
-function PI_DEF(){return{on:false,n:8,pm:6,pp:4,bt:10,d:[0,20,25,30,35,40,45],g:[1,2,3],adj:'pref',off:[]}}
+function PI_DEF(){return{on:false,kind:'lane',n:8,pm:6,pp:4,bt:10,d:[0,20,25,30,35,40,45],g:[1,2,3],adj:'pref',off:[],nm:[],rd:[],rx:[]}}
 function piOn(){return !!(S.settings&&S.settings.pistes&&S.settings.pistes.on)}
 function piCfg(){
   const s=S.settings,c=s.pistes=Object.assign(PI_DEF(),s.pistes||{}),I=(v,a,b,d)=>Math.max(a,Math.min(b,Math.floor(+v)||d));
@@ -15140,9 +15140,24 @@ function piCfg(){
   c.d[0]=0;for(let i=1;i<=c.pm;i++)if(!(+c.d[i]>0))c.d[i]=+c.d[i-1]>0?+c.d[i-1]+5:20;
   c.g=(Array.isArray(c.g)?c.g:[1]).map(x=>Math.floor(+x)).filter(x=>x>=1&&x<=6).sort((a,b)=>a-b);if(!c.g.length)c.g=[1];
   c.adj=c.adj==='req'?'req':'pref';c.off=(Array.isArray(c.off)?c.off:[]).map(Number).filter(k=>Number.isInteger(k)&&k>=0&&k<c.n);
+  /* v170 : salles (escape game) : une équipe par salle, nom, joueurs maximum et durée de la partie par salle */
+  c.kind=c.kind==='room'?'room':'lane';const A=a=>Array.isArray(a)?a:[];
+  c.nm=Array.from({length:c.n},(_,k)=>String(A(c.nm)[k]==null?'':A(c.nm)[k]).replace(/[\u0000-\u001f<>]/g,' ').trim().slice(0,40));
+  c.rd=Array.from({length:c.n},(_,k)=>{const v=Math.floor(+A(c.rd)[k]);return v>=10&&v<=480?v:60});
+  c.rx=Array.from({length:c.n},(_,k)=>{const v=Math.floor(+A(c.rx)[k]);return v>=1&&v<=c.pm?v:c.pm});
   return c;
 }
-function piOut(){const c=piCfg();return{n:c.n,pm:c.pm,pp:c.pp,bt:c.bt,d:c.d.slice(0,c.pm+1),g:c.g.slice(),adj:c.adj,off:c.off.slice()}}
+const piRoom=()=>piCfg().kind==='room';
+function piNm(k,c){c=c||piCfg();return (c.nm&&c.nm[k])||((c.kind==='room'?'Salle ':'Piste ')+(k+1))}
+/* mot selon le mode : pistes (bowling) ou salles (escape game) */
+function piW(n,cap){const r=piRoom(),w=r?'salle':'piste',x=n>1?w+'s':w;return cap?x.charAt(0).toUpperCase()+x.slice(1):x}
+/* salle : une seule équipe, durée de la salle + remise en place, arrondie au pas des départs */
+function piPlanRoom(c,N,k,step){
+  N=Math.floor(+N);k=Math.floor(+k);
+  if(!(N>=1)||!(k>=0&&k<c.n)||(c.off||[]).includes(k)||N>c.rx[k])return null;
+  const raw=c.rd[k]+(+c.bt||0);return{L:1,ppl:N,g:1,raw,dur:Math.ceil(raw/step)*step,room:k};
+}
+function piOut(){const c=piCfg(),o={n:c.n,pm:c.pm,pp:c.pp,bt:c.bt,d:c.d.slice(0,c.pm+1),g:c.g.slice(),adj:c.adj,off:c.off.slice()};if(c.kind==='room')Object.assign(o,{kind:'room',g:[1],nm:c.nm.slice(),rd:c.rd.slice(),rx:c.rx.slice()});return o}
 /* durée et nombre de pistes pour N joueurs et g parties (want : joueurs par piste souhaités, 0 = conseillé) */
 function piPlan(c,N,g,want,step){
   N=Math.floor(+N);g=Math.max(1,Math.floor(+g)||1);if(!(N>=1))return null;
@@ -15166,11 +15181,12 @@ function piFind(c,L,m0,dur,step,busy){
   return{lanes:free.slice(bi,bi+L),split:true};
 }
 function piLanesTxt(l){
+  if(piRoom())return l.slice().sort((x,y)=>x-y).map(k=>piNm(k)).join(', ');
   const a=l.slice().sort((x,y)=>x-y),out=[];let i=0;
   while(i<a.length){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;out.push(j>i?(j>i+1?(a[i]+1)+' à '+(a[j]+1):(a[i]+1)+' et '+(a[j]+1)):String(a[i]+1));i=j+1}
   return (a.length>1?'Pistes ':'Piste ')+out.join(', ');
 }
-function piLabel(pi,start){return piLanesTxt(pi.lanes)+' · '+pi.g+' partie'+(pi.g>1?'s':'')+' · '+pi.ppl+' joueur'+(pi.ppl>1?'s':'')+' par piste · jusqu’à '+fm(start+pi.dur)}
+function piLabel(pi,start){if(piRoom())return piLanesTxt(pi.lanes)+' · '+pi.ppl+' joueur'+(pi.ppl>1?'s':'')+' · jusqu’à '+fm(start+pi.dur);return piLanesTxt(pi.lanes)+' · '+pi.g+' partie'+(pi.g>1?'s':'')+' · '+pi.ppl+' joueur'+(pi.ppl>1?'s':'')+' par piste · jusqu’à '+fm(start+pi.dur)}
 /* occupation côté appli : réservations saisies + réservations en ligne (fb : pour la base publiée, sans celles déjà comptées en ligne) */
 function piBusy(ds,k,m,fb,skip){
   for(const r of (S.pistesRes||[]))if(r.date===ds&&r.id!==skip&&(r.lanes||[]).includes(k)&&m>=r.start&&m<r.start+r.dur)return true;
@@ -15191,80 +15207,91 @@ function vPistes(m){
   const c=piCfg();if(slotDay<today())slotDay=today();
   const ds=slotDay,rh=22,N=QS.length,H=N*rh,perH=Math.max(1,Math.round(60/STEP)),it=[];
   (S.pistesRes||[]).forEach(r=>{if(r.date===ds)it.push({k:'man',id:r.id,st:r.start,dur:r.dur,lanes:r.lanes||[],nm:r.blk?(r.name||'Bloquée'):(r.name||'Sans nom'),sub:r.blk?(r.note||''):(r.people?r.people+' joueur'+(r.people>1?'s':''):''),cl:r.blk?'pblk':'man'})});
-  webArr().forEach(b=>{if(b.date===ds&&b.pi&&(b.st==='ok'||b.st==='full'||b.st==='done'))it.push({k:'web',id:b.id,st:b.start,dur:b.pi.dur,lanes:b.pi.lanes,nm:b.name,sub:b.people+' joueur'+(b.people>1?'s':'')+' · '+b.pi.g+' partie'+(b.pi.g>1?'s':''),cl:b.st==='full'?'full':b.st==='done'?'done':'web'})});
+  webArr().forEach(b=>{if(b.date===ds&&b.pi&&(b.st==='ok'||b.st==='full'||b.st==='done'))it.push({k:'web',id:b.id,st:b.start,dur:b.pi.dur,lanes:b.pi.lanes,nm:b.name,sub:b.people+' joueur'+(b.people>1?'s':'')+(piRoom()?'':' · '+b.pi.g+' partie'+(b.pi.g>1?'s':'')),cl:b.st==='full'?'full':b.st==='done'?'done':'web'})});
   const col=k=>{const a=it.filter(x=>x.lanes.includes(k));
     return `<div class="agc${c.off.includes(k)?' pioff':''}" style="height:${H}px">${a.map(x=>{const t=(x.st-QSTART)/STEP*rh,h=Math.max(rh-2,x.dur/STEP*rh-2);
       return `<button class="agr pir ${x.cl}" data-act="pi_open" data-k="${x.k}" data-id="${esc(x.id)}" style="top:${t}px;height:${h}px;left:3px;width:calc(100% - 8px)"><b>${fm(x.st)} · ${esc(x.nm)}</b>${x.sub?`<small>${esc(x.sub)}</small>`:''}</button>`}).join('')}</div>`};
   const labels=QS.map((q,i)=>i%perH===0?`<span style="top:${i*rh}px">${fm(q)}</span>`:'').join('');
   let peak=0,pq=QSTART;QS.forEach(q=>{let n=0;for(let k=0;k<c.n;k++)if(!c.off.includes(k)&&piBusy(ds,k,q))n++;if(n>peak){peak=n;pq=q}});
   const act=c.n-c.off.length,nb=it.length;
-  m.innerHTML=dayChips(ds)+`<div class="plbar"><div class="pst"><span><b class="num">${nb}</b> réservation${nb>1?'s':''} · ${dlongC(ds)}${peak?` · pic : <b class="num">${peak}</b> / ${act} pistes à ${fm(pq)}`:''}</span></div>
-    <div class="plact"><button class="btn primary" data-act="pi_add">${ic('plus')}Réserver des pistes</button></div></div>
-    <div class="ag pgl"><div class="agh" style="--n:${c.n}"><div></div>${Array.from({length:c.n},(_,k)=>`<div>${c.off.includes(k)?'<s>':''}Piste ${k+1}${c.off.includes(k)?'</s> <small class="muted">hors service</small>':''}</div>`).join('')}</div>
+  m.innerHTML=dayChips(ds)+`<div class="plbar"><div class="pst"><span><b class="num">${nb}</b> réservation${nb>1?'s':''} · ${dlongC(ds)}${peak?` · pic : <b class="num">${peak}</b> / ${act} ${piW(act)} à ${fm(pq)}`:''}</span></div>
+    <div class="plact"><button class="btn primary" data-act="pi_add">${ic('plus')}${piRoom()?'Réserver une salle':'Réserver des pistes'}</button></div></div>
+    <div class="ag pgl"><div class="agh" style="--n:${c.n}"><div></div>${Array.from({length:c.n},(_,k)=>`<div title="${esc(piNm(k,c))}">${c.off.includes(k)?'<s>':''}${esc(piNm(k,c))}${c.off.includes(k)?'</s> <small class="muted">hors service</small>':''}</div>`).join('')}</div>
     <div class="agb" style="--n:${c.n};--hr:${perH*rh}px"><div class="agt" style="height:${H}px">${labels}</div>${Array.from({length:c.n},(_,k)=>col(k)).join('')}</div></div>
-    <p class="muted" style="font-size:13px;margin-top:10px">Bleu : réservé en ligne · violet : saisi à l’accueil · gris rayé : piste bloquée · rouge : à replacer · vert : encaissé.</p>`;
+    <p class="muted" style="font-size:13px;margin-top:10px">Bleu : réservé en ligne · violet : saisi à l’accueil · gris rayé : ${piW(1)} bloquée · rouge : à replacer · vert : encaissé.</p>`;
 }
 /* ---------- réserver ou bloquer des pistes à l’accueil ---------- */
 let PIF=null;
 const piStartDef=ds=>ds===today()?Math.max(QSTART,Math.min(QEND,qCeil(nowMin()))):QSTART;
 function piForm(id,pre){
   const c=piCfg(),r=id?(S.pistesRes||[]).find(x=>x.id===id):null;
-  PIF=r?{id:r.id,blk:!!r.blk,date:r.date,start:r.start,dur:r.dur,lanes:(r.lanes||[]).slice(),name:r.name||'',note:r.note||'',people:r.people||2,g:r.g||c.g[0],ppl:r.ppl||0,man:true}
-       :Object.assign({id:'',blk:false,date:slotDay,start:piStartDef(slotDay),dur:60,lanes:[],name:'',note:'',people:2,g:c.g[0],ppl:0,man:false},pre||{});
+  const r0=Array.from({length:c.n},(_,k)=>k).find(k=>!c.off.includes(k));
+  PIF=r?{id:r.id,blk:!!r.blk,date:r.date,start:r.start,dur:r.dur,lanes:(r.lanes||[]).slice(),name:r.name||'',note:r.note||'',people:r.people||2,g:r.g||c.g[0],ppl:r.ppl||0,room:(r.lanes||[])[0]==null?r0:r.lanes[0],man:true}
+       :Object.assign({id:'',blk:false,date:slotDay,start:piStartDef(slotDay),dur:60,lanes:[],name:'',note:'',people:2,g:c.g[0],ppl:0,room:r0==null?0:r0,man:false},pre||{});
   showModal(piFormHtml());piFormCalc();
 }
 function piFormHtml(){
   const c=piCfg(),f=PIF,tm=QS.slice();if(!tm.includes(f.start))tm.push(f.start);tm.sort((a,b)=>a-b);
   const DUR=[30,60,90,120,180,240,360,480,720];
-  return `${mh(f.id?'Modifier cette réservation':'Réserver des pistes')}
-  <div class="pitype" role="group" aria-label="Type"><button class="chip ${f.blk?'':'on'}" data-act="pif_type" data-v="0">Réservation</button><button class="chip ${f.blk?'on':''}" data-act="pif_type" data-v="1">Bloquer des pistes</button></div>
+  const RM=c.kind==='room';
+  return `${mh(f.id?'Modifier cette réservation':RM?'Réserver une salle':'Réserver des pistes')}
+  <div class="pitype" role="group" aria-label="Type"><button class="chip ${f.blk?'':'on'}" data-act="pif_type" data-v="0">Réservation</button><button class="chip ${f.blk?'on':''}" data-act="pif_type" data-v="1">${RM?'Bloquer des salles':'Bloquer des pistes'}</button></div>
   <div class="g2" style="margin-top:10px"><div class="field"><label for="pif_date">Date</label><input id="pif_date" type="date" min="${today()}" value="${f.date}"></div>
   <div class="field"><label for="pif_start">Heure d’arrivée</label><select id="pif_start">${tm.map(q=>`<option value="${q}" ${q===f.start?'selected':''}>${fm(q)}</option>`).join('')}</select></div></div>
   ${f.blk?`<div class="field"><label for="pif_dur">Durée du blocage</label><select id="pif_dur">${DUR.map(x=>`<option value="${x}" ${x===f.dur?'selected':''}>${brDurLbl(x)}</option>`).join('')}</select></div>
    <div class="field"><label for="pif_name">Motif</label><input id="pif_name" value="${esc(f.name)}" maxlength="60" placeholder="Ligue, entretien, huilage, événement…"></div>`
+  :RM?`<div class="g2"><div class="field"><label for="pif_room">Salle</label><select id="pif_room">${Array.from({length:c.n},(_,k)=>c.off.includes(k)?'':`<option value="${k}" ${k===f.room?'selected':''}>${esc(piNm(k,c))} · ${c.rx[k]} joueurs max · ${brDurLbl(c.rd[k])}</option>`).join('')}</select></div>
+   <div class="field"><label for="pif_people">Joueurs</label><input id="pif_people" type="number" min="1" max="${c.pm}" value="${f.people}"></div></div>
+   <div class="field"><label for="pif_name">Nom</label><input id="pif_name" value="${esc(f.name)}" maxlength="60" placeholder="Nom du client ou de l’équipe"></div>`
   :`<div class="g2"><div class="field"><label for="pif_people">Joueurs</label><input id="pif_people" type="number" min="1" max="${c.n*c.pm}" value="${f.people}"></div>
    <div class="field"><label for="pif_g">Parties</label><select id="pif_g">${c.g.map(x=>`<option ${x===f.g?'selected':''}>${x}</option>`).join('')}</select></div></div>
    <div class="field"><label for="pif_ppl">Joueurs par piste</label><select id="pif_ppl"><option value="0">Conseillé (${c.pp})</option>${Array.from({length:c.pm},(_,i)=>`<option value="${i+1}" ${f.ppl===i+1?'selected':''}>${i+1}</option>`).join('')}</select></div>
    <div class="field"><label for="pif_name">Nom</label><input id="pif_name" value="${esc(f.name)}" maxlength="60" placeholder="Nom du client ou du groupe"></div>`}
-  <div class="lab" style="margin:10px 0 4px">Pistes</div><div class="pilanes" id="pif_lanes"></div>
+  <div class="lab" style="margin:10px 0 4px"${RM&&!f.blk?' hidden':''}>${RM?'Salles':'Pistes'}</div><div class="pilanes${RM?' pirooms':''}" id="pif_lanes"${RM&&!f.blk?' hidden':''}></div>
   <p class="muted" id="pif_info" role="status" style="margin:8px 0"></p>
   <div class="field"><label for="pif_note">Note (facultatif)</label><input id="pif_note" value="${esc(f.note)}" maxlength="200"></div>
   <div class="acts"><button class="btn primary" id="pif_ok" data-act="pif_save">Enregistrer</button><button class="btn" data-act="close">Annuler</button>${f.id?'<button class="btn danger" data-act="pif_del">Supprimer</button>':''}</div>`;
 }
 function piFormCalc(){
   const c=piCfg(),f=PIF,box=$('#pif_lanes'),info=$('#pif_info'),ok=$('#pif_ok');if(!f||!box)return;
-  let plan=null;
-  if(!f.blk){plan=piPlan(c,f.people,f.g,f.ppl,STEP);if(plan)f.dur=plan.dur}
+  let plan=null;const RM=c.kind==='room';
+  if(!f.blk){plan=RM?piPlanRoom(c,f.people,f.room,STEP):piPlan(c,f.people,f.g,f.ppl,STEP);if(plan)f.dur=plan.dur}
   const busy=(k,m)=>piBusy(f.date,k,m,false,f.id),ms=[];for(let m=f.start;m<f.start+f.dur;m+=STEP)ms.push(m);
   let sug=null;
-  if(!f.man&&plan){sug=piFind(c,plan.L,f.start,f.dur,STEP,busy);f.lanes=sug?sug.lanes:[]}
+  if(RM&&!f.blk){f.lanes=plan?[f.room]:[]}
+  else if(!f.man&&plan){sug=piFind(c,plan.L,f.start,f.dur,STEP,busy);f.lanes=sug?sug.lanes:[]}
   const taken=k=>ms.some(m=>busy(k,m));
   box.innerHTML=Array.from({length:c.n},(_,k)=>{const off=c.off.includes(k),tk=taken(k),on=f.lanes.includes(k);
-    return `<label class="pil ${on?'on':''} ${tk?'tk':''} ${off?'off':''}"><input type="checkbox" data-pil="${k}" ${on?'checked':''} ${off||(tk&&!on)?'disabled':''}><span>${k+1}</span></label>`}).join('');
+    return `<label class="pil ${on?'on':''} ${tk?'tk':''} ${off?'off':''}"><input type="checkbox" data-pil="${k}" ${on?'checked':''} ${off||(tk&&!on)?'disabled':''}><span>${RM?esc(piNm(k,c)):k+1}</span></label>`}).join('');
   const bad=f.lanes.some(k=>taken(k)),end=f.start+f.dur;
   let msg='';
-  if(!f.blk){
+  if(!f.blk&&RM){
+    if(!plan)msg=c.off.includes(f.room)?'Cette salle est hors service.':`${piNm(f.room,c)} accueille ${c.rx[f.room]} joueur${c.rx[f.room]>1?'s':''} au maximum.`;
+    else msg=`${piNm(f.room,c)} · ${plan.ppl} joueur${plan.ppl>1?'s':''} · ${brDurLbl(f.dur)} avec la remise en place, jusqu’à ${fm(end)}.`;
+    if(plan&&f.lanes.some(k=>taken(k)))msg+=' La salle est déjà prise à cette heure : choisissez une autre heure.';
+  }
+  else if(!f.blk){
     if(!plan)msg='Trop de joueurs pour le nombre de pistes disponibles.';
     else msg=`${plan.L} piste${plan.L>1?'s':''} · ${plan.ppl} joueur${plan.ppl>1?'s':''} par piste · ${f.g} partie${f.g>1?'s':''} · ${brDurLbl(f.dur)}, jusqu’à ${fm(end)}.`;
     if(plan&&!f.man&&!sug)msg+=' Aucune piste libre à cette heure'+(c.adj==='req'&&plan.L>1?' (pistes côte à côte exigées)':'')+' : choisissez une autre heure ou cochez des pistes à la main.';
     else if(sug&&sug.split)msg+=' Les pistes ne sont pas côte à côte.';
   }else msg=`Bloqué jusqu’à ${fm(end)}.`;
-  if(bad)msg+=' Une piste cochée est déjà prise.';
-  if(plan&&f.lanes.length&&f.lanes.length!==plan.L&&!f.blk)msg+=` ${f.lanes.length} piste${f.lanes.length>1?'s':''} cochée${f.lanes.length>1?'s':''} (${plan.L} conseillée${plan.L>1?'s':''}).`;
+  if(bad&&!(RM&&!f.blk))msg+=RM?' Une salle cochée est déjà prise.':' Une piste cochée est déjà prise.';
+  if(!RM&&plan&&f.lanes.length&&f.lanes.length!==plan.L&&!f.blk)msg+=` ${f.lanes.length} piste${f.lanes.length>1?'s':''} cochée${f.lanes.length>1?'s':''} (${plan.L} conseillée${plan.L>1?'s':''}).`;
   info.textContent=msg;
   if(ok)ok.disabled=!f.lanes.length||bad||(!f.blk&&!plan);
 }
 function piFormSave(){
   const f=PIF;if(!f||!f.lanes.length)return;
   const dur=Math.ceil(f.dur/STEP)*STEP;
-  for(const k of f.lanes)for(let m=f.start;m<f.start+dur;m+=STEP)if(piBusy(f.date,k,m,false,f.id)){toast('Une de ces pistes est déjà prise');return}
+  for(const k of f.lanes)for(let m=f.start;m<f.start+dur;m+=STEP)if(piBusy(f.date,k,m,false,f.id)){toast(piRoom()?'Cette salle est déjà prise':'Une de ces pistes est déjà prise');return}
   const rec={id:f.id||uid(),date:f.date,start:f.start,dur,lanes:f.lanes.slice().sort((a,b)=>a-b),name:String(f.name||'').trim().slice(0,60),note:String(f.note||'').trim().slice(0,200),blk:!!f.blk,ts:Date.now()};
-  if(!f.blk){rec.people=Math.floor(+f.people)||1;rec.g=f.g;rec.ppl=f.ppl}
+  if(!f.blk){rec.people=Math.floor(+f.people)||1;rec.g=piRoom()?1:f.g;rec.ppl=piRoom()?rec.people:f.ppl}
   const L=S.pistesRes=S.pistesRes||[],i=L.findIndex(x=>x.id===rec.id);
   if(i>=0)L[i]=rec;else L.push(rec);
   /* on garde 90 jours d’historique */
   const lim=addDays(today(),-90);S.pistesRes=L.filter(x=>x.date>=lim);
-  save();closeModal();toast(f.blk?'Pistes bloquées':piLanesTxt(rec.lanes)+' réservée'+(rec.lanes.length>1?'s':''));
+  save();closeModal();toast(f.blk?(piRoom()?'Salles bloquées':'Pistes bloquées'):piLanesTxt(rec.lanes)+' réservée'+(rec.lanes.length>1?'s':''));
   slotDay=rec.date;if(view==='resa')render();webPublish(true).catch(()=>{});
 }
 document.addEventListener('click',e=>{
@@ -15289,6 +15316,7 @@ function piFormEv(e){
   else if(t.id==='pif_people'){PIF.people=Math.max(1,Math.floor(+v)||1);PIF.man=false}
   else if(t.id==='pif_g'){PIF.g=+v;PIF.man=false}
   else if(t.id==='pif_ppl'){PIF.ppl=+v;PIF.man=false}
+  else if(t.id==='pif_room'){PIF.room=+v;PIF.man=false}
   else if(t.id==='pif_name')PIF.name=v;
   else if(t.id==='pif_note')PIF.note=v;
   else return;
@@ -15300,10 +15328,22 @@ function vSetPistes(m){
   if(!isAdmin()){m.innerHTML='<div class="card"><p class="muted">Réservé à l’administrateur.</p></div>';return}
   const c=piCfg(),ex=[1,2,3,4,6,8,10,12,16,20,24].filter(n=>n<=c.n*c.pm).map(n=>{const a=piPlan(c,n,1,0,STEP),b=piPlan(c,n,2,0,STEP);
     return `<tr><td>${n}</td><td>${a?a.L+(a.L>1?' pistes':' piste')+' · '+a.ppl+' par piste':'trop de joueurs'}</td><td>${a?brDurLbl(a.dur):'—'}</td><td>${b?brDurLbl(b.dur):'—'}</td></tr>`}).join('');
-  m.innerHTML=`<div class="card"><h3>Pistes (bowling)</h3>
-    <label class="check"><input type="checkbox" id="pi_on" ${c.on?'checked':''}>Réserver par pistes</label>
-    <p class="muted" style="font-size:13px">Pour un bowling : la durée de la réservation dépend du nombre de joueurs par piste. Lago calcule le nombre de pistes et la durée, ne propose que les heures où des pistes sont libres (côte à côte si possible) et attribue les pistes. L’onglet Réservations › Pistes montre le planning de chaque piste.</p></div>
-   ${c.on?`<div class="card"><h3>Votre bowling</h3>
+  const RM=c.kind==='room';
+  const rooms=`<div class="card"><h3>Vos salles</h3>
+    <div class="g2"><div class="field"><label for="pi_n">Nombre de salles</label><input id="pi_n" type="number" min="1" max="60" value="${c.n}"></div>
+    <div class="field"><label for="pi_pm">Joueurs maximum par équipe</label><input id="pi_pm" type="number" min="1" max="12" value="${c.pm}"></div></div>
+    <div class="field"><label for="pi_bt">Remise en place entre deux équipes (minutes)</label><input id="pi_bt" type="number" min="0" max="60" step="5" value="${c.bt}"><small class="muted">Briefing, remise en place des énigmes, débriefing : ajouté à chaque partie. La salle n’est pas proposée pendant ce temps.</small></div>
+    <div class="lab" style="margin:8px 0 4px">Chaque salle : nom, joueurs maximum, durée de la partie (minutes)</div>
+    <div class="pirm">${Array.from({length:c.n},(_,k)=>`<div class="pirow${c.off.includes(k)?' off':''}"><span class="num">${k+1}</span><input data-pinm="${k}" value="${esc(c.nm[k])}" maxlength="40" placeholder="Salle ${k+1}" aria-label="Nom de la salle ${k+1}"><input type="number" data-pirx="${k}" min="1" max="${c.pm}" value="${c.rx[k]}" aria-label="Joueurs maximum, salle ${k+1}"><input type="number" data-pird="${k}" min="10" max="480" step="5" value="${c.rd[k]}" aria-label="Durée de la partie, salle ${k+1}"><label class="check"><input type="checkbox" data-pio="${k}" ${c.off.includes(k)?'checked':''}>Hors service</label></div>`).join('')}</div></div>
+   <div class="card"><h3>Ce que Lago calcule</h3><p class="muted" style="font-size:13px;margin:0 0 8px">Une seule équipe par salle. Durée bloquée = durée de la partie + remise en place (${c.bt} min), arrondie à ${STEP} min. En ligne, le client choisit sa salle et ne voit que les heures où elle est libre.</p>
+    <table class="tbl" style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Salle</th><th>Joueurs</th><th>Partie</th><th>Salle bloquée</th></tr></thead><tbody>${Array.from({length:c.n},(_,k)=>c.off.includes(k)?'':`<tr><td>${esc(piNm(k,c))}</td><td>1 à ${c.rx[k]}</td><td>${brDurLbl(c.rd[k])}</td><td>${brDurLbl(Math.ceil((c.rd[k]+c.bt)/STEP)*STEP)}</td></tr>`).join('')}</tbody></table>
+    <p class="muted" style="font-size:13px;margin:10px 0 0">Prix : le tarif de vos formules « par joueur » est multiplié par le nombre de joueurs. Cochez-les dans Paramètres › Réservation en ligne.</p></div>`;
+  m.innerHTML=`<div class="card"><h3>Pistes ou salles</h3>
+    <label class="check"><input type="checkbox" id="pi_on" ${c.on?'checked':''}>Réserver par pistes ou par salles</label>
+    <p class="muted" style="font-size:13px">Bowling : la durée dépend du nombre de joueurs par piste ; Lago calcule les pistes et la durée, et attribue des pistes côte à côte si possible. Escape game : une seule équipe par salle ; le client choisit sa salle et Lago bloque la salle pendant la partie et la remise en place. L’onglet Réservations › Pistes montre le planning de chaque piste ou salle.</p>
+    ${c.on?`<div class="field" style="margin-top:8px"><label for="pi_kind">Votre activité</label><select id="pi_kind"><option value="lane" ${RM?'':'selected'}>Bowling : des pistes, la durée selon les joueurs</option><option value="room" ${RM?'selected':''}>Escape game : des salles, une équipe par salle</option></select></div>`:''}</div>
+   ${c.on&&RM?rooms:''}
+   ${c.on&&!RM?`<div class="card"><h3>Votre bowling</h3>
     <div class="g2"><div class="field"><label for="pi_n">Nombre de pistes</label><input id="pi_n" type="number" min="1" max="60" value="${c.n}"></div>
     <div class="field"><label for="pi_pm">Joueurs maximum par piste</label><input id="pi_pm" type="number" min="1" max="12" value="${c.pm}"></div></div>
     <div class="g2"><div class="field"><label for="pi_pp">Joueurs par piste conseillés</label><input id="pi_pp" type="number" min="1" max="${c.pm}" value="${c.pp}"><small class="muted">Sert à compter les pistes : 10 joueurs à ${c.pp} par piste = ${Math.ceil(10/c.pp)} pistes. Le client peut choisir moins de joueurs par piste (plus de pistes, partie plus courte).</small></div>
@@ -15328,6 +15368,10 @@ document.addEventListener('change',e=>{
   else if(t.id==='pi_pp')c.pp=+t.value;
   else if(t.id==='pi_bt')c.bt=+t.value;
   else if(t.id==='pi_adj')c.adj=t.value;
+  else if(t.id==='pi_kind'){c.kind=t.value==='room'?'room':'lane';toast(c.kind==='room'?'Réservation par salles':'Réservation par pistes')}
+  else if(t.dataset.pinm!==undefined){c.nm[+t.dataset.pinm]=String(t.value||'').trim().slice(0,40)}
+  else if(t.dataset.pirx!==undefined){c.rx[+t.dataset.pirx]=Math.max(1,Math.min(c.pm,Math.floor(+t.value)||c.pm))}
+  else if(t.dataset.pird!==undefined){c.rd[+t.dataset.pird]=Math.max(10,Math.min(480,Math.floor(+t.value)||60))}
   else if(t.dataset.pid){c.d[+t.dataset.pid]=Math.max(5,Math.min(180,Math.floor(+t.value)||c.d[+t.dataset.pid]))}
   else if(t.dataset.pig){const x=+t.dataset.pig,i=c.g.indexOf(x);if(t.checked&&i<0)c.g.push(x);if(!t.checked&&i>=0&&c.g.length>1)c.g.splice(i,1)}
   else if(t.dataset.pio!==undefined){const k=+t.dataset.pio,i=c.off.indexOf(k);if(t.checked&&i<0)c.off.push(k);if(!t.checked&&i>=0)c.off.splice(i,1)}
@@ -15343,6 +15387,9 @@ document.addEventListener('change',e=>{
 .pilanes{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
 .pil{display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line,#d6dfe9);border-radius:10px;padding:8px 0;font-weight:700;cursor:pointer;position:relative}
 .pil input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.pirooms{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.pirooms .pil span{padding:0 6px;text-align:center;font-size:13px;line-height:1.2}
+.pirm{display:flex;flex-direction:column;gap:6px}.pirow{display:grid;grid-template-columns:26px minmax(0,1fr) 84px 92px auto;gap:8px;align-items:center}.pirow.off input[data-pinm]{opacity:.55}.pirow .check{margin:0;white-space:nowrap;font-size:13px}
+@media(max-width:620px){.pirow{grid-template-columns:22px minmax(0,1fr) 64px 72px}.pirow .check{grid-column:2/-1}}
 .pil.on{background:var(--brand,#31ACF0);border-color:var(--brand,#31ACF0);color:#fff}
 .pil.tk:not(.on){opacity:.45;text-decoration:line-through;cursor:not-allowed}.pil.off{opacity:.35;cursor:not-allowed}
 .pidur{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
@@ -15351,7 +15398,9 @@ document.addEventListener('change',e=>{
 `;document.head.appendChild(st)}
 TABS.resa.push(['pistes','Pistes']);SUBS.pistes=vPistes;
 tabsFor=(o=>function(id){const L=o.apply(this,arguments);return id==='resa'&&!piOn()?L.filter(x=>x[0]!=='pistes'):L})(tabsFor);
-TABS.params.push(['ppistes','Pistes (bowling)']);SUBS.ppistes=vSetPistes;
+TABS.params.push(['ppistes','Pistes ou salles']);SUBS.ppistes=vSetPistes;
+/* v170 : en mode salles, l’onglet Réservations › Pistes s’appelle « Salles » */
+tabsFor=(o=>function(id){const r=o.apply(this,arguments);if(id!=='resa'||!piOn()||!piRoom())return r;return r.map(x=>x[0]==='pistes'?[x[0],'Salles'].concat(x.slice(2)):x)})(tabsFor);
 SIC['resa:pistes']='clock';
 {const r=PMODS.find(x=>x[0]==='resa');if(r&&r[2])r[2].push(['pistes','Pistes'])}
 function piInit(){(S.profiles||[]).forEach(p=>{if(p.perms&&p.perms.resa&&p.perms['resa:pistes']===undefined)p.perms['resa:pistes']=true})}
