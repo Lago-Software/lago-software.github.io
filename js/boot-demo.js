@@ -45,6 +45,35 @@
     }catch(e){}
   }
   W.__lagoDemoWipe=wipe;
+  /* ---- horloge de simulation : réservée à la démonstration ----
+     Ce bloc n'est exécuté que si l'onglet est en mode démonstration (la fonction s'arrête plus haut sinon) :
+     « Date » est remplacée dans CET onglet seulement, par une horloge qui part d'un instant simulé (par défaut le
+     prochain samedi à 14 h 15) puis avance à la vitesse réelle. Aucune donnée réelle n'est touchée : les horodatages
+     fictifs restent dans l'espace « demo: » effacé en quittant. */
+  var RD=W.Date,CK='lago-demo-clock';
+  function defaultStart(){var n=new RD(),d=new RD(n.getFullYear(),n.getMonth(),n.getDate(),14,15,0,0),add=(6-d.getDay()+7)%7;d.setDate(d.getDate()+add);return d.getTime()}
+  function save(){try{sessionStorage.setItem(CK,JSON.stringify(clock))}catch(e){}}
+  function readClock(){var c=null;try{c=JSON.parse(sessionStorage.getItem(CK)||'null')}catch(e){}
+    if(!c||typeof c.base!=='number'){var b=defaultStart();c={base:b,anchor:b,real:RD.now(),run:true,def:true};try{sessionStorage.setItem(CK,JSON.stringify(c))}catch(e){}}
+    return c}
+  try{if(sessionStorage.getItem('lago-demo-fresh')==='1')sessionStorage.removeItem(CK)}catch(e){}
+  var clock=readClock();
+  function simNow(){return clock.run?clock.base+(RD.now()-clock.real):clock.base}
+  W.__LAGO_CLOCK={
+    now:simNow,get run(){return clock.run},get anchor(){return clock.anchor},get isDefault(){return !!clock.def},defaultStart:defaultStart,
+    /* nouveau scénario : les données fictives sont recréées pour cet instant */
+    set:function(ms){clock={base:ms,anchor:ms,real:RD.now(),run:true,def:false};save()},
+    /* avance l'horloge sans recréer les données */
+    shift:function(ms){clock={base:simNow()+ms,anchor:clock.anchor,real:RD.now(),run:clock.run,def:false};save()},
+    pause:function(){clock={base:simNow(),anchor:clock.anchor,real:RD.now(),run:false,def:false};save()},
+    resume:function(){clock={base:simNow(),anchor:clock.anchor,real:RD.now(),run:true,def:false};save()},
+    reset:function(){try{sessionStorage.removeItem(CK)}catch(e){}clock=readClock()}
+  };
+  try{W.Date=new Proxy(RD,{
+    construct:function(t,a,nt){return a.length?Reflect.construct(t,a,nt):new t(simNow())},
+    apply:function(t){return new t(simNow()).toString()},
+    get:function(t,k){return k==='now'?simNow:Reflect.get(t,k)}
+  })}catch(e){}
   /* nouvelle démonstration demandée : on repart d'un espace vide */
   try{if(sessionStorage.getItem('lago-demo-fresh')==='1'){sessionStorage.removeItem('lago-demo-fresh');wipe()}}catch(e){}
 })();

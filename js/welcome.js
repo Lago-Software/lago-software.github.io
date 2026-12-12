@@ -41,7 +41,9 @@ LAGO.register(function(A){
   A.hook('gateSetup',function(){
     if(demo){demoLogin();return true}
     var g=gateEl();if(g)g.classList.add('gate-first');
-    welcome();return true;
+    welcome();
+    try{if(sessionStorage.getItem('lago-go')==='new'){sessionStorage.removeItem('lago-go');var nb=g&&g.querySelector('[data-act="gw_new"]');if(nb)nb.click()}}catch(e){}
+    return true;
   });
   /* démonstration : le compte « Démo » est ouvert d'office, sans mot de passe à saisir (espace isolé, jamais relié à une équipe) */
   A.hook('gateStart',function(){
@@ -65,7 +67,7 @@ LAGO.register(function(A){
       return;
     }
     if(a==='gw_join'){flag.newEtab=false;A.gateJoin();return}
-    if(a==='gw_demo'){startDemo();return}
+    if(a==='gw_demo'){if(window.LAGO&&LAGO.demoPick)LAGO.demoPick();else startDemo();return}
     if(a==='gw_demo_exit'){exitDemo();return}
   });
 
@@ -88,16 +90,7 @@ LAGO.register(function(A){
       }
     }catch(e){try{console.warn('démo',e)}catch(_){}}
   }
-  function demoBar(){
-    if(!demo)return;
-    document.body.classList.add('is-demo');
-    if(document.getElementById('demobar'))return;
-    var d=document.createElement('div');d.id='demobar';d.setAttribute('role','status');
-    d.innerHTML='<span><b>Démonstration</b> · données fictives, séparées de vos vraies données</span><button type="button" data-act="gw_demo_exit">Quitter la démonstration</button>';
-    document.body.insertBefore(d,document.body.firstChild);
-  }
-  A.hook('chrome',function(){demoBar()});
-  if(demo)demoBar();
+
 
   /* ---------- assistant de configuration (après « Créer mon établissement ») ---------- */
   var W={step:1,id:'',name:'',busy:false,full:false};
@@ -139,6 +132,7 @@ LAGO.register(function(A){
     var i=$('#wz_name');if(i&&matchMedia('(pointer:fine)').matches)setTimeout(function(){i.focus()},30);
   }
   function wzOpen(){
+    try{var pre=sessionStorage.getItem('lago-wz-sector');if(pre&&!W.id&&A.tplGet(pre))W.id=pre;sessionStorage.removeItem('lago-wz-sector')}catch(e){}
     if(!A.ME||!A.ME.admin)return;
     var st=A.S.settings;if(st.setupWz&&st.setupWz.done)return;
     W={step:1,id:'',name:'',busy:false,full:false};wzRender();

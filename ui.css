@@ -233,12 +233,53 @@ tbody tr:hover td{background:color-mix(in srgb,var(--brand) 5%,var(--surface))}
 }
 
 /* barre de démonstration */
-#demobar{position:fixed;top:0;left:0;right:0;z-index:100;height:36px;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 12px;background:#FFD66B;color:#3D2A00;font-size:13px;text-align:center}
-#demobar button{background:#3D2A00;color:#FFE9A8;border-radius:8px;padding:4px 10px;font-weight:600;font-size:12.5px;white-space:nowrap}
-body.is-demo{padding-top:calc(36px + 16px)}
-body.is-demo .gbar{top:36px}
-body.is-demo .side{top:calc(36px + 16px)}
-@media (max-width:640px){#demobar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+#demobar{position:fixed;top:0;left:0;right:0;z-index:100;height:var(--dmh,36px);display:flex;align-items:center;gap:8px;padding:0 12px;background:#FFD66B;color:#3D2A00;font-size:13px;overflow:hidden}
+#demobar button{background:#3D2A00;color:#FFE9A8;border-radius:8px;padding:0 10px;height:calc(var(--dmh,36px) - 8px);font-weight:600;font-size:12.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+#demobar .i{width:15px;height:15px}
+#demobar .dm-t{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
+#demobar .dm-sec{font-style:normal;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#demobar .dm-sub{opacity:.75}
+#demobar .dm-sp{flex:1}
+#demobar .dm-clk i{font-style:normal;font-weight:500;opacity:.8;font-size:11.5px}
+#demobar .dm-lnk{background:transparent;color:#3D2A00;text-decoration:underline;text-underline-offset:3px}
+#demobar .dm-cta{background:#F76300;color:#fff;font-weight:700;padding:0 14px}
+#demobar .dm-more{display:none;width:34px;padding:0;justify-content:center}
+#demobar .dm-short{display:none}
+body.is-demo{padding-top:calc(var(--dmh,36px) + 16px)}
+body.is-demo .gbar{top:var(--dmh,36px)}
+body.is-demo .side{top:calc(var(--dmh,36px) + 16px)}
+:root{--dmh:36px}
+@media (pointer:coarse){:root{--dmh:44px}}
+@media (max-width:1179px){#demobar .dm-lnk,#demobar .dm-sub{display:none}#demobar .dm-more{display:inline-flex}}
+@media (max-width:899px){#demobar .dm-long{display:none}#demobar .dm-short{display:inline}}
+#demobar .dm-s{display:none}
+@media (max-width:640px){#demobar .dm-sec{display:none}#demobar .dm-l{display:none}#demobar .dm-s{display:inline}#demobar{gap:6px;padding:0 8px}}
+@media (max-width:430px){#demobar .dm-t{display:none}#demobar .dm-sp{display:none}#demobar .dm-clk{flex:1;justify-content:center}}
+
+/* ===== Démonstration : choix du métier, horloge, visite guidée (v173) ===== */
+.dm-lead{margin:0 0 12px}
+.dm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.dm-card{display:flex;flex-direction:column;gap:4px;text-align:left;padding:14px;border-radius:14px;border:1px solid var(--border,#E4E7EC);background:var(--surface,#fff);min-height:92px;cursor:pointer}
+.dm-card b{font-size:15px}.dm-card span{font-size:12.5px;color:var(--muted)}
+.dm-card:hover,.dm-card.on{border-color:var(--blue);background:var(--surface-2)}
+.dm-note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:13.5px;margin-bottom:12px}
+.dm-note .i{flex:none;width:20px;height:20px;color:var(--blue)}
+.dm-now{display:flex;flex-direction:column;gap:2px;margin:8px 0 12px}
+.dm-now b{font-size:30px;font-family:var(--f-display);text-transform:capitalize}.dm-now span{color:var(--muted);font-size:13px}
+.dm-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.dm-menu{display:flex;flex-direction:column;gap:10px}
+.dm-tour{position:fixed;z-index:210;right:16px;bottom:16px;width:min(360px,calc(100vw - 24px));padding:16px 16px 12px;border-radius:18px;
+  background:var(--surface,#fff);color:var(--text);border:1px solid var(--border,#E4E7EC);box-shadow:0 18px 50px -12px rgba(11,31,58,.45)}
+.dm-tour h3{margin:2px 0 6px;font-size:17px}.dm-tour p{margin:0 0 12px;font-size:14px;color:var(--text-2,var(--muted));line-height:1.45}
+.dm-tour .dm-st{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.dm-bar{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.dm-bar span{height:4px;border-radius:4px;background:var(--border,#E4E7EC)}.dm-bar span.on{background:var(--orange)}
+.dm-ta{display:flex;justify-content:space-between;gap:8px}.dm-ta .btn{min-height:44px}
+.dm-big{width:100%;margin-bottom:8px;min-height:48px}
+.dm-tour>.btn:not(.primary){width:100%;min-height:44px}
+.dm-quit{display:block;margin:8px auto 0;background:transparent;color:var(--muted);font-size:13px;text-decoration:underline;min-height:36px;cursor:pointer}
+.dm-hl{outline:3px solid var(--orange)!important;outline-offset:4px;border-radius:14px;transition:outline-color .2s}
+@media (max-width:899px){.dm-tour{left:12px;right:12px;width:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
 
 /* assistant de configuration */
 .wz-steps{display:flex;gap:8px;list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);flex-wrap:wrap}
@@ -442,3 +483,7 @@ body.pos-full .cart{top:12px}
 .bk-man .hrs,.bk-man .lab{margin-bottom:8px}
 .btn-pay.bk-quiet{background:transparent;color:var(--muted);box-shadow:none;border:1px dashed var(--border,#E4E7EC)}
 @media (min-width:700px){.bk-next{min-height:84px}.bk-next b{font-size:34px}}
+/* la visite guidée s'efface quand une fenêtre est ouverte (elle ne cache jamais une fenêtre de vente) */
+body:has(#modal .scrim) .dm-tour{display:none}
+.dm-offer{right:auto;left:16px;width:min(320px,calc(100vw - 24px))}
+@media (max-width:899px){.dm-offer{left:12px;right:12px;width:auto}}

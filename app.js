@@ -15907,6 +15907,15 @@ init();
   try{A['prod']=prod}catch(e){}
   try{A['slotOk']=slotOk}catch(e){}
   try{A['addLineQuiet']=addLineQuiet}catch(e){}
+  try{A['finalize']=finalize}catch(e){}
+  try{A['number']=number}catch(e){}
+  try{A['seedClosures']=seedClosures}catch(e){}
+  try{A['seedChecks']=seedChecks}catch(e){}
+  try{A['seedLeaves']=seedLeaves}catch(e){}
+  try{A['hoursFor']=hoursFor}catch(e){}
+  try{A['openAt']=openAt}catch(e){}
+  try{A['dlong']=dlong}catch(e){}
+  try{A['PCOL']=PCOL}catch(e){}
   A.hook=lagoHook;
   A.go=(v,t)=>{if(t)tab[v]=t;if(location.hash==='#'+v)route();else location.hash=v};
   window.LAGO=window.LAGO||{};window.LAGO.api=A;
