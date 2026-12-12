@@ -911,6 +911,7 @@ TILE_RULES.push(
   ['trampoline-park-gaufre',/^(cookie|muffin|brownie|barrechocolatee|barredecereales|bonbons?)/],
   ['trampoline-park-glace',/^milkshake/]);
 TILE_RULES.unshift(
+  ['coiffure-soin',/^(cirecoiffante|laque|serumcheveux|huilecapillaire|spray|gelcoiffant|cremedecoiffage|moussecoiffante)/,'coiffeur'],['institut-maquillage',/^(teinturecils|rehaussement|extensionsdecils|remplissagedecils)/,'institut-de-beaute'],['escalade-materiel',/^location(de)?(baudrier|corde|assureur)/,'salle-d-escalade'],
   ['accro-gants',/^(locationdegants|gants|repulsif)/,'accrobranche'],['accro-pluie',/^poncho/,'accrobranche'],['accro-pique-nique',/^(panier|pique)/,'accrobranche'],['escalade-bon-cadeau',/^(cartecadeau|boncadeau|coffretcadeau)/,'salle-d-escalade'],
   ['coiffure-soin',/^(soin|bain|masque|massagecranien|apres-?shampoing|lissage|defrisage|permanente)/,'coiffeur'],['coiffure-chignon',/^(chignon|boucles|miseenplis|coiffage|essaicoiffure|coiffure|mariee|forfaitmariee)/,'coiffeur'],
   ['institut-soin-corps',/^(gommagecorps|enveloppement|modelage|soincorps)/,'institut-de-beaute'],['institut-pierres',/^massage.*(pierres|chaud)/,'institut-de-beaute'],['institut-epilation',/^epilation(?!sourcils)/,'institut-de-beaute'],['institut-maquillage',/^(maquillage|essaimaquillage|coursd.?auto)/,'institut-de-beaute'],['institut-teint',/^(mascara|rougealevres|fonddeteint|palette|crayon|poudre)/,'institut-de-beaute'],
@@ -5636,7 +5637,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v164';
+const LAGO_V='v165';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
