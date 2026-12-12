@@ -10,6 +10,7 @@
     "tab:fidelite": "fid",
     "tab:mailing": "fid",
     "tab:ploy": "fid",
-    "nav:chat": "staff"
+    "nav:chat": "staff",
+    "nav:bulletins": "staff"
   }
 }

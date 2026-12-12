@@ -2895,7 +2895,7 @@ function gateNavOff(id){
   const T=TABS[id]||[];
   return T.length>0&&T.every(([t])=>!gateOk('tab:'+t));
 }
-const opHidden=id=>gateNavOff(id)||(noPos()&&POS_NAV.includes(id))||(!isAdmin()&&(id==='clients'||id==='resa'))||(!!ME&&ME.kind==='etab'&&id==='staff'&&!canAll())||(id!=='accueil'&&id!=='params'&&!!(S.settings.off&&S.settings.off[id]))||(!isAdmin()&&id!=='accueil'&&id!=='params'&&id!=='controle'&&id!=='chat'&&!perm(id));
+const opHidden=id=>gateNavOff(id)||(noPos()&&POS_NAV.includes(id))||(!isAdmin()&&(id==='clients'||id==='resa'))||(!!ME&&ME.kind==='etab'&&id==='staff'&&!canAll())||(id!=='accueil'&&id!=='params'&&!!(S.settings.off&&S.settings.off[id]))||(!isAdmin()&&id!=='accueil'&&id!=='params'&&id!=='controle'&&id!=='chat'&&id!=='bulletins'&&!perm(id))||(id==='bulletins'&&(!ME||ME.kind==='etab'));
 const CATDEF=CATS.map(c=>c.name);
 const LISTDEF={mpts:MPTS.slice(),itypes:ITYPES.slice(),meq:MEQ.slice(),isec:ISECOURS.slice()};
 function applyCustom(){
@@ -3155,7 +3155,7 @@ document.addEventListener('submit',async e=>{
       if(a.status==='pending'){err('Compte en attente : l’administrateur doit le valider dans Paramètres › Comptes › Demandes à valider.');return}
       if(a.status!=='active'){err('Ce compte est désactivé. Contactez l’administrateur.');return}
       if(!a.pwd){a.pwd=await hashPw(pw,a.id);save()}else if(!await pwOk(a,[pw,$('#gp').value])){const l=LOCKS[a.id]=LOCKS[a.id]||{n:0,until:0};l.n++;if(l.n>=5){l.until=Date.now()+30000;l.n=0}err('Mot de passe incorrect. Un oubli ? Touchez « Mot de passe oublié ? » ci-dessous, ou demandez à l’administrateur de vous en définir un nouveau.');$('#gp').value='';$('#gp').focus();return}
-      delete LOCKS[a.id];{const rm=$('#grem')?$('#grem').checked:true;remPrefSet(rm);remCred(a,ident,pw,rm);login(a,rm)}
+      delete LOCKS[a.id];{const rm=$('#grem')?$('#grem').checked:true,pwc=[pw,$('#gp').value];remPrefSet(rm);remCred(a,ident,pw,rm);login(a,rm);buEnsure(a,pwc).catch(()=>{})}
     }
   }finally{btn.disabled=false}
 });
@@ -3186,13 +3186,13 @@ document.addEventListener('click',async e=>{
   else if(a==='ac_ok'&&isAdmin()){const x=accs().find(y=>y.id===d.id),sel=$('#acp'+d.id);x.status='active';const v=sel?sel.value:'';x.admin=v==='admin';x.profileId=x.admin?'':v;save();renderNav();vSetAcc($('#sub'));toast('Compte validé')}
   else if(a==='ac_no'&&isAdmin()){accs().splice(accs().findIndex(y=>y.id===d.id),1);save();renderNav();vSetAcc($('#sub'));toast('Demande refusée')}
   else if(a==='ac_off'&&isAdmin()){const x=accs().find(y=>y.id===d.id);if(x.id===ME.id){toast('Vous ne pouvez pas vous désactiver');return}x.status=x.status==='active'?'off':'active';save();vSetAcc($('#sub'))}
-  else if(a==='ac_del'&&isAdmin()){const x=accs().find(y=>y.id===d.id);if(x.id===ME.id){toast('Vous ne pouvez pas supprimer votre compte');return}askYes('Supprimer le compte de '+x.name+' ?',()=>{accs().splice(accs().indexOf(x),1);save();vSetAcc($('#sub'))},'Supprimer')}
-  else if(a==='ac_pw'&&isAdmin()){const x=accs().find(y=>y.id===d.id);askText('Mot de passe de '+x.name,'Nouveau mot de passe (6 caractères min.). ',async p=>{if(!p||p.length<6){toast('6 caractères minimum');return}x.pwd=await hashPw(p.trim(),x.id);save();vSetAcc($('#sub'));toast('Mot de passe défini')},true)}
+  else if(a==='ac_del'&&isAdmin()){const x=accs().find(y=>y.id===d.id);if(x.id===ME.id){toast('Vous ne pouvez pas supprimer votre compte');return}askYes('Supprimer le compte de '+x.name+' ?',()=>{accs().splice(accs().indexOf(x),1);S.bulletins=buAll().filter(b=>b.acc!==x.id);save();vSetAcc($('#sub'))},'Supprimer')}
+  else if(a==='ac_pw'&&isAdmin()){const x=accs().find(y=>y.id===d.id);askText('Mot de passe de '+x.name,'Nouveau mot de passe (6 caractères min.). ',async p=>{if(!p||p.length<6){toast('6 caractères minimum');return}try{await buRewrap(x,[],p.trim())}catch(e){}x.pwd=await hashPw(p.trim(),x.id);save();vSetAcc($('#sub'));toast('Mot de passe défini')},true)}
 });
 document.addEventListener('submit',async e=>{
   if(e.target.id!=='pwform')return;e.preventDefault();
   if(ME.pwd&&!await pwOk(ME,[$('#pw0').value])){$('#pwerr').textContent='Mot de passe actuel incorrect.';return}
-  {const v=$('#pw1').value;if(v.length<6){$('#pwerr').textContent='6 caractères minimum.';return}ME.pwd=await hashPw(v,ME.id)}save();closeModal();toast('Mot de passe enregistré');
+  {const v=$('#pw1').value;if(v.length<6){$('#pwerr').textContent='6 caractères minimum.';return}{const o0=$('#pw0')?$('#pw0').value:'';try{await buRewrap(ME,[o0.trim(),o0],v)}catch(x){}}ME.pwd=await hashPw(v,ME.id)}save();closeModal();toast('Mot de passe enregistré');
 });
 document.addEventListener('change',e=>{const t=e.target;if(!isAdmin())return;
   if(t.dataset.acprof){const x=accs().find(y=>y.id===t.dataset.acprof);x.admin=t.value==='admin';x.profileId=x.admin?'':t.value;save();toast('Accès modifié')}
@@ -5263,7 +5263,7 @@ function treeToS(T,full){
 }
 function cloudNormalize(){
   S.settings=Object.assign(defaultSettings(),S.settings||{});
-  ['products','clients','sales','closures','events','mails','staff','leaves','plans','maint','incidents','profiles','planArchive','awards','qwres','web','gifts','waivers','accounts','board','passes','promos','entries','mlog','pistesRes'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
+  ['products','clients','sales','closures','events','mails','staff','leaves','plans','maint','incidents','profiles','planArchive','awards','qwres','web','gifts','waivers','accounts','board','passes','promos','entries','mlog','pistesRes','bulletins'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
   ['shifts','checks','monthly','stock','hours','devs'].forEach(k=>{if(!isO(S[k])||Array.isArray(S[k]))S[k]={}});
   if(!S.profiles.length)S.profiles=defaultProfiles();
   try{migrateM()}catch(e){}
@@ -5637,7 +5637,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v166';
+const LAGO_V='v167';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -5923,8 +5923,8 @@ document.addEventListener('submit',async e=>{
       a.rst.n=(a.rst.n||0)+1;
       if(a.rst.n>=RST_TRIES){delete a.rst;save();err('Trop d’essais : ce code est annulé. Touchez « Renvoyer un code ».');return}
       save();err('Code incorrect. Il reste '+(RST_TRIES-a.rst.n)+' essai(s).');return}
-    a.pwd=await hashPw(p1,a.id);delete a.rst;delete LOCKS[a.id];save();
-    login(a,true);toast('Mot de passe modifié');
+    buReset(a);a.pwd=await hashPw(p1,a.id);delete a.rst;delete LOCKS[a.id];save();
+    login(a,true);buEnsure(a,[p1]).catch(()=>{});toast('Mot de passe modifié');
   }finally{if(btn.isConnected)btn.disabled=false}
 });
 
@@ -5965,7 +5965,7 @@ document.addEventListener('submit',async e=>{
       if(p1.length<6){err('6 caractères minimum pour le nouveau mot de passe.');return}
       if(p1!==p2){err('Les deux nouveaux mots de passe sont différents.');return}
       if(ME.pwd&&await hashPw(p1,ME.id)===ME.pwd){err('Choisissez un mot de passe différent de l’actuel.');return}
-      ME.pwd=await hashPw(p1,ME.id);delete ME.rst;save();closeModal();toast('Mot de passe modifié');
+      {const o0=$('#mp0')?$('#mp0').value:'';try{await buRewrap(ME,[o0.trim(),o0],p1)}catch(x){}}ME.pwd=await hashPw(p1,ME.id);delete ME.rst;save();closeModal();toast('Mot de passe modifié');
     }finally{if(btn.isConnected)btn.disabled=false}
   }
 });
@@ -15345,13 +15345,236 @@ SIC['resa:pistes']='clock';
 function piInit(){(S.profiles||[]).forEach(p=>{if(p.perms&&p.perms.resa&&p.perms['resa:pistes']===undefined)p.perms['resa:pistes']=true})}
 webInit=(o=>function(){o.apply(this,arguments);try{piInit()}catch(e){}})(webInit);
 
+/* ---------- v167 : bulletins de paie (chiffrés, un seul lecteur par bulletin) ----------
+   Chaque employé a une paire de clés RSA. La clé privée est protégée par son mot de passe (PBKDF2 + AES-GCM) et reste dans son compte.
+   L’administrateur dépose un fichier : il est chiffré (AES-GCM) avec une clé aléatoire, elle-même chiffrée avec la clé publique de l’employé.
+   Les autres comptes et l’administrateur reçoivent seulement des données illisibles. */
+const BU={k:null,jwk:null,acc:'',url:''};
+const BU_MAX=800*1024,BU_TOT=20*1024*1024,BU_IT=300000;
+const BUV={sel:'',err:''};
+const buAll=()=>S.bulletins||(S.bulletins=[]);
+const buTxt=s=>new TextEncoder().encode(s);
+const buRSA={name:'RSA-OAEP',hash:'SHA-256'};
+async function buWrapKey(pw,salt,it){
+  const m=await crypto.subtle.importKey('raw',buTxt(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it||BU_IT,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function buSeal(pw,jwk){
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await buWrapKey(pw,salt,BU_IT);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,buTxt(JSON.stringify(jwk)));
+  return {s:wb64(salt),iv:wb64(iv),ct:wb64(ct),i:BU_IT};
+}
+/* ouvre la clé privée du compte avec l’un des mots de passe proposés ; renvoie le mot de passe qui a marché, sinon '' */
+async function buUnlock(a,cands){
+  if(!a||!a.bk||!a.bk.w)return '';
+  const w=a.bk.w;
+  for(const p of [...new Set((cands||[]).filter(x=>typeof x==='string'&&x))]){
+    try{
+      const k=await buWrapKey(p,wunb64(w.s),w.i),pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:wunb64(w.iv)},k,wunb64(w.ct)),jwk=JSON.parse(new TextDecoder().decode(pt));
+      BU.k=await crypto.subtle.importKey('jwk',jwk,buRSA,false,['decrypt']);BU.jwk=jwk;BU.acc=a.id;
+      return p;
+    }catch(e){}
+  }
+  return '';
+}
+const buReady=()=>!!(ME&&BU.k&&BU.acc===ME.id);
+function buClear(){BU.k=null;BU.jwk=null;BU.acc=''}
+/* nouvelles clés : les bulletins déjà déposés pour ce compte ne pourront plus être lus (à renvoyer) */
+async function buFresh(a,pw){
+  const kp=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt']);
+  const pub=await crypto.subtle.exportKey('jwk',kp.publicKey),jwk=await crypto.subtle.exportKey('jwk',kp.privateKey);
+  a.bk={pub:{n:pub.n,e:pub.e},w:await buSeal(pw,jwk),ts:Date.now()};
+  buAll().forEach(b=>{if(b.acc===a.id&&!b.lost)b.lost=1});
+  BU.k=await crypto.subtle.importKey('jwk',jwk,buRSA,false,['decrypt']);BU.jwk=jwk;BU.acc=a.id;
+  save();
+}
+/* le mot de passe a été changé sans connaître l’ancien : la clé n’est plus récupérable */
+function buReset(a){
+  if(!a||!a.bk)return;
+  delete a.bk;buAll().forEach(b=>{if(b.acc===a.id&&!b.lost)b.lost=1});
+  if(BU.acc===a.id)buClear();
+}
+/* à la connexion, mot de passe en main : prépare les clés du compte (créées au premier passage) */
+async function buEnsure(a,cands){
+  if(!a||a.kind==='etab'||!a.pwd||!window.crypto||!crypto.subtle)return;
+  let p='';for(const c of cands){if(c&&await hashPw(c,a.id)===a.pwd){p=c;break}}
+  if(!p)return;
+  if(a.bk&&a.bk.w){if(await buUnlock(a,[p]))return}
+  await buFresh(a,p);
+}
+/* changement de mot de passe : la clé privée est rechiffrée avec le nouveau */
+async function buRewrap(a,oldC,np){
+  if(!a||!a.bk||!a.bk.w)return;
+  let jwk=BU.acc===a.id?BU.jwk:null;
+  if(!jwk&&await buUnlock(a,oldC))jwk=BU.jwk;
+  if(!jwk){buReset(a);return}
+  a.bk.w=await buSeal(np,jwk);
+}
+async function buEncrypt(a,buf){
+  const pk=await crypto.subtle.importKey('jwk',{kty:'RSA',alg:'RSA-OAEP-256',n:a.bk.pub.n,e:a.bk.pub.e,ext:true},buRSA,false,['encrypt']);
+  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,buf),raw=await crypto.subtle.exportKey('raw',key),k=await crypto.subtle.encrypt({name:'RSA-OAEP'},pk,raw);
+  return {iv:wb64(iv),k:wb64(k),ct:wb64(ct)};
+}
+async function buDecrypt(b){
+  const raw=await crypto.subtle.decrypt({name:'RSA-OAEP'},BU.k,wunb64(b.k)),key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  return crypto.subtle.decrypt({name:'AES-GCM',iv:wunb64(b.iv)},key,wunb64(b.ct));
+}
+async function buShrink(f,max,q){
+  const url=URL.createObjectURL(f);
+  try{
+    const im=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(new Error('img'));i.src=url});
+    const r=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(im.naturalWidth*r));c.height=Math.max(1,Math.round(im.naturalHeight*r));
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+    return await new Promise(ok=>c.toBlob(ok,'image/jpeg',q));
+  }finally{URL.revokeObjectURL(url)}
+}
+const buYm=ds=>ds.slice(0,7);
+function buPrevMonth(){const [y,m]=today().split('-').map(Number);return m===1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0')}
+const buLab=ym=>fhMLab(ym);
+const buKo=n=>n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' Mo':Math.max(1,Math.round(n/1024))+' Ko';
+const buDay=ts=>new Date(ts).toLocaleDateString(LOC(),{day:'numeric',month:'short'});
+const buStaffAccs=()=>accs().filter(a=>a.status==='active'&&a.kind!=='etab');
+const buMine=id=>buAll().filter(b=>b.acc===id).sort((x,y)=>(y.ym>x.ym?1:y.ym<x.ym?-1:(y.ts||0)-(x.ts||0)));
+function buRender(){if(view==='bulletins'&&$('#main'))vBulletins($('#main'))}
+
+function vBulletins(m){
+  if(!ME){m.innerHTML=head('Bulletins de paie')+'<div class="card"><p class="muted">Connectez-vous pour voir vos bulletins.</p></div>';return}
+  const adm=isAdmin();
+  if(adm&&BUV.sel&&!buStaffAccs().some(a=>a.id===BUV.sel))BUV.sel='';
+  if(adm&&!BUV.sel){m.innerHTML=head('Bulletins de paie')+buAdminList();return}
+  const acc=adm?accs().find(a=>a.id===BUV.sel):ME;
+  m.innerHTML=head(adm?'Bulletins · '+esc(acc.name):'Mes bulletins de paie',adm?`<button class="btn" data-act="bu_back">${ic('left')}Tous les employés</button>`:'')+buDetail(acc,adm);
+}
+function buAdminList(){
+  const L=buStaffAccs(),rows=L.map(a=>{
+    const l=buMine(a.id),lost=l.filter(b=>b.lost).length,ok=!!(a.bk&&a.bk.pub),seen=l.filter(b=>!b.lost&&!b.seen).length;
+    return `<button class="fhe" data-act="bu_pick" data-id="${a.id}">${avA(a,0)}<span class="fhen"><b>${esc(a.name)}${a.id===ME.id?' (moi)':''}</b><small>${ok?(l.length?l.length+' bulletin'+(l.length>1?'s':'')+' · dernier : '+buLab(l[0].ym):'Aucun bulletin'):'Doit se connecter une fois pour activer ses bulletins'}</small></span>
+     <span class="fhes">${lost?`<span class="pill bu-warn">${lost} à renvoyer</span>`:''}${seen?`<small>${seen} pas encore vu${seen>1?'s':''}</small>`:''}</span></button>`}).join('');
+  return `<div class="card"><h3>Bulletins de paie</h3><p class="muted" style="font-size:13px">Choisissez un employé pour déposer son bulletin du mois. Chaque bulletin est chiffré : seul l’employé concerné peut l’ouvrir. Vous ne pouvez pas le lire, et les autres employés non plus.</p>${rows||'<p class="muted">Aucun employé. Créez les comptes dans Paramètres › Comptes.</p>'}</div>`;
+}
+function buUnlockCard(){
+  if(!ME.pwd)return `<div class="card"><h3>Protéger mes bulletins</h3><p class="muted">Votre compte n’a pas de mot de passe. Ajoutez-en un (menu « Mon compte ») pour activer vos bulletins.</p></div>`;
+  const first=!(ME.bk&&ME.bk.w);
+  return `<div class="card"><h3>${first?'Activer mes bulletins':'Déverrouiller mes bulletins'}</h3><p class="muted" style="font-size:13px">${first?'Entrez votre mot de passe pour activer vos bulletins. Ils seront chiffrés avec lui.':'Entrez votre mot de passe pour ouvrir vos bulletins.'}</p>
+   <form id="buunl"><div class="field"><label for="bupw">Mot de passe</label><input id="bupw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required></div><p id="buerr" class="gerr"></p><div class="acts"><button class="btn primary" type="submit">${first?'Activer':'Déverrouiller'}</button></div></form></div>`;
+}
+function buDetail(acc,adm){
+  const mine=acc.id===ME.id,l=buMine(acc.id),ready=!!(acc.bk&&acc.bk.pub);
+  let h='';
+  if(mine&&!buReady())h+=buUnlockCard();
+  if(adm){
+    if(!ready)h+=`<div class="card"><p class="muted">${esc(acc.name)} doit d’abord se connecter une fois à Lago pour activer ses bulletins. Vous pourrez ensuite lui en déposer.</p></div>`;
+    else{
+      const ym=BUV.ym||buPrevMonth();
+      h+=`<div class="card"><h3>Déposer un bulletin</h3><form id="buadd"><div class="field"><label for="bum">Mois</label><input type="month" id="bum" value="${esc(ym)}" required></div>
+       <div class="field"><label for="buf">Fichier (PDF, JPG ou PNG, 800 Ko max.)</label><input type="file" id="buf" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required></div>
+       <p id="buerr" class="gerr"></p><div class="acts"><button class="btn primary" type="submit">${ic('plus')}Chiffrer et déposer</button></div></form>
+       <p class="muted" style="font-size:13px;margin-top:10px">Seul ${esc(acc.name.split(' ')[0])} pourra l’ouvrir. Vous ne verrez pas son contenu.</p></div>`;
+    }
+  }
+  const row=b=>{
+    const st=b.lost?`<span class="pill bu-warn">À renvoyer</span>`:b.seen?`<small>Vu le ${buDay(b.seen)}</small>`:`<span class="pill">Nouveau</span>`;
+    return `<div class="bur"><div class="bun"><b>${buLab(b.ym)}</b><small>${esc(b.name)} · ${buKo(b.size||0)}</small></div><div class="bus">${st}</div>
+     <div class="bua">${mine&&!b.lost?`<button class="btn primary" data-act="bu_open" data-id="${b.id}" ${buReady()?'':'disabled'}>Ouvrir</button>`:''}${adm?`<button class="btn" data-act="bu_del" data-id="${b.id}" aria-label="Supprimer">${ic('trash')}</button>`:''}</div></div>`};
+  h+=`<div class="card"><h3>${adm&&!mine?'Bulletins déposés':'Bulletins'}</h3>${l.length?l.map(row).join(''):`<p class="muted">${adm&&!mine?'Aucun bulletin déposé pour le moment.':'Aucun bulletin pour le moment. Vous serez prévenu dès que l’administrateur en dépose un.'}</p>`}
+   ${mine&&l.some(b=>b.lost)?'<p class="muted" style="font-size:13px;margin-top:10px">Les bulletins marqués « À renvoyer » ne sont plus lisibles (mot de passe réinitialisé). Demandez à l’administrateur de les déposer à nouveau.</p>':''}</div>`;
+  return h;
+}
+
+document.addEventListener('submit',async e=>{
+  if(e.target.id!=='buunl')return;e.preventDefault();
+  const err=t=>{const x=$('#buerr');if(x)x.textContent=t},btn=e.target.querySelector('button[type=submit]'),raw=$('#bupw').value,c=[raw.trim(),raw];
+  if(!ME||!ME.pwd)return;
+  btn.disabled=true;err('');
+  try{
+    let p='';for(const x of c){if(x&&await hashPw(x,ME.id)===ME.pwd){p=x;break}}
+    if(!p){err('Mot de passe incorrect.');return}
+    if(ME.bk&&ME.bk.w){
+      if(await buUnlock(ME,[p])){buRender();return}
+      /* mot de passe juste, mais la clé ne s’ouvre plus : il a été réinitialisé depuis l’activation */
+      const old=buMine(ME.id).filter(b=>!b.lost).length;
+      const go=async()=>{await buFresh(ME,p);buRender();toast('Bulletins réactivés')};
+      if(old)askYes('Votre mot de passe a été réinitialisé : vos '+old+' bulletin'+(old>1?'s ne sont':' n’est')+' plus lisible'+(old>1?'s':'')+'. Réactiver vos bulletins ? L’administrateur devra les redéposer.',()=>{go()},'Réactiver');
+      else await go();
+      return;
+    }
+    await buFresh(ME,p);buRender();toast('Bulletins activés');
+  }catch(x){err('Impossible de déverrouiller sur cet appareil.')}
+  finally{if(btn.isConnected)btn.disabled=false}
+});
+document.addEventListener('submit',async e=>{
+  if(e.target.id!=='buadd')return;e.preventDefault();
+  if(!isAdmin())return;
+  const acc=accs().find(a=>a.id===BUV.sel),err=t=>{const x=$('#buerr');if(x)x.textContent=t},btn=e.target.querySelector('button[type=submit]');
+  const ym=$('#bum').value,f=$('#buf').files[0];BUV.ym=ym;
+  if(!acc||!acc.bk||!acc.bk.pub){err('Cet employé n’a pas encore activé ses bulletins.');return}
+  if(!/^\d{4}-\d{2}$/.test(ym)){err('Choisissez le mois.');return}
+  if(!f){err('Choisissez un fichier.');return}
+  let mime=f.type||'';const ext=(f.name.split('.').pop()||'').toLowerCase();
+  if(!mime){mime=ext==='pdf'?'application/pdf':ext==='png'?'image/png':/^jpe?g$/.test(ext)?'image/jpeg':''}
+  if(!/^(application\/pdf|image\/(jpeg|png))$/.test(mime)){err('Format non accepté : choisissez un PDF, un JPG ou un PNG.');return}
+  btn.disabled=true;err('Chiffrement en cours…');
+  try{
+    let blob=f,name=f.name.slice(0,80);
+    if(mime!=='application/pdf'&&f.size>BU_MAX/2){
+      blob=await buShrink(f,1800,.82);if(blob&&blob.size>BU_MAX)blob=await buShrink(f,1400,.7);
+      if(!blob){err('Image illisible.');return}
+      mime='image/jpeg';name=name.replace(/\.[^.]+$/,'')+'.jpg';
+    }
+    if(blob.size>BU_MAX){err('Fichier trop lourd ('+buKo(blob.size)+'). Maximum : '+buKo(BU_MAX)+'.');return}
+    const used=buAll().reduce((n,b)=>n+(b.size||0),0);
+    if(used+blob.size>BU_TOT){err('Espace plein. Supprimez d’anciens bulletins avant d’en ajouter.');return}
+    const buf=await blob.arrayBuffer(),enc=await buEncrypt(acc,buf);
+    const L=buAll();for(let i=L.length-1;i>=0;i--){if(L[i].acc===acc.id&&L[i].ym===ym&&L[i].lost)L.splice(i,1)}
+    L.push({id:uid(),acc:acc.id,ym,name,mime,size:buf.byteLength,iv:enc.iv,k:enc.k,ct:enc.ct,ts:Date.now()});
+    save();toast('Bulletin déposé');buRender();
+  }catch(x){err('Échec du chiffrement : '+String(x&&x.message||x).slice(0,80))}
+  finally{if(btn.isConnected)btn.disabled=false}
+});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act^="bu_"]');if(!b||!ME)return;const a=b.dataset.act;
+  if(a==='bu_pick'&&isAdmin()){BUV.sel=b.dataset.id;buRender();window.scrollTo(0,0)}
+  else if(a==='bu_back'&&isAdmin()){BUV.sel='';buRender()}
+  else if(a==='bu_del'&&isAdmin()){
+    const it=buAll().find(x=>x.id===b.dataset.id);if(!it)return;
+    askYes('Supprimer le bulletin de '+buLab(it.ym)+' ?',()=>{const L=buAll(),i=L.findIndex(x=>x.id===it.id);if(i>=0){L.splice(i,1);save();buRender();toast('Bulletin supprimé')}},'Supprimer');
+  }else if(a==='bu_open'){
+    const it=buAll().find(x=>x.id===b.dataset.id);
+    if(!it||it.acc!==ME.id)return;
+    if(!buReady()){toast('Déverrouillez d’abord vos bulletins');return}
+    try{
+      const buf=await buDecrypt(it);
+      if(BU.url){URL.revokeObjectURL(BU.url);BU.url=''}
+      const url=BU.url=URL.createObjectURL(new Blob([buf],{type:it.mime||'application/pdf'})),nm=it.name||('bulletin-'+it.ym+'.pdf');
+      showModal(`${mh('Bulletin de '+esc(buLab(it.ym)))}${/^image\//.test(it.mime)?`<img src="${url}" alt="" class="bupv">`:`<p class="muted" style="margin:0 0 14px">${esc(nm)} · ${buKo(it.size||0)}</p>`}<div class="acts"><a class="btn primary" href="${url}" download="${esc(nm)}">Télécharger</a><a class="btn" href="${url}" target="_blank" rel="noopener">Ouvrir dans un onglet</a></div>`);
+      if(!it.seen){it.seen=Date.now();save();buRender()}
+    }catch(x){toast('Bulletin illisible : demandez à l’administrateur de le redéposer.')}
+  }
+});
+closeModal=(o=>function(){if(BU.url){const u=BU.url;BU.url='';setTimeout(()=>URL.revokeObjectURL(u),60000)}return o.apply(this,arguments)})(closeModal);
+logout=(o=>function(){buClear();BUV.sel='';return o.apply(this,arguments)})(logout);
+/* à la connexion : prévenir d’un nouveau bulletin */
+login=(o=>function(a){const r=o.apply(this,arguments);try{if(a&&a.kind!=='etab'){const n=buAll().filter(b=>b.acc===a.id&&!b.seen&&!b.lost).length;if(n)setTimeout(()=>toast(n>1?n+' nouveaux bulletins de paie':'Nouveau bulletin de paie'),1800)}}catch(e){}return r})(login);
+IC.doc='<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>';
+VIEWS.bulletins=vBulletins;
+NAV.splice(NAV.findIndex(n=>n[0]==='chat')+1,0,['bulletins','Bulletins','doc','Bulletins']);
+MTL.push(['Bulletins','doc','bulletins','',[]]);
+{const st=document.createElement('style');st.textContent=`
+.bur{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line,#E3E8F2)}.bur:first-of-type{border-top:0}
+.bun{flex:1 1 180px;display:flex;flex-direction:column;min-width:0}.bun small{color:var(--muted,#5A6B8C);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bus small{color:var(--muted,#5A6B8C)}.bua{display:flex;gap:6px}
+.pill.bu-warn{background:#FDECEA;color:#B3261E}
+.bupv{max-width:100%;max-height:70vh;display:block;margin:0 auto 14px;border-radius:8px}`;document.head.appendChild(st)}
+
 /* ---------- v137 : noms, ordre et rangement des menus (une seule source, appliquée après tous les ajouts) ---------- */
 (function menusV137(){
   const put=(arr,key,label)=>{const t=arr.find(x=>x[0]===key);if(t)t[1]=label};
   const order=(arr,keys)=>{const w=x=>{const i=keys.indexOf(x[0]);return i<0?99:i};arr.map((x,i)=>[x,i]).sort((a,b)=>w(a[0])-w(b[0])||a[1]-b[1]).forEach((p,i)=>{arr[i]=p[0]})};
   /* menu de gauche : ordre d’usage, noms identiques à ceux des tuiles de l’accueil */
   put(NAV,'resa','Réservations');put(NAV,'staff','Mon équipe');
-  order(NAV,['accueil','caisse','resa','clients','staff','chat','controle','gestion','stats','appstore','params']);
+  order(NAV,['accueil','caisse','resa','clients','staff','chat','bulletins','controle','gestion','stats','appstore','params']);
   /* onglets de chaque module */
   const T=(m,list)=>{const a=TABS[m];if(!a)return;list.forEach(([k,l])=>put(a,k,l));order(a,list.map(x=>x[0]))};
   T('resa',[['apercu','Planning'],['pistes','Pistes'],['agenda','Agenda'],['resas','Liste'],['web','En ligne'],['events','Événements'],['deroule','Déroulé'],['bracelets','Bracelets'],['entrees','Entrées'],['horaires','Ouverture'],['qweekle','Qweekle']]);
@@ -15380,7 +15603,7 @@ webInit=(o=>function(){o.apply(this,arguments);try{piInit()}catch(e){}})(webInit
   const pt=tl('params');if(pt)pt[4]=[['Général','params','pgen'],['Sessions','params','ppark'],['Mon équipe','params','pteam'],['Fidélité','params','ploy']];
   sub('clients',[['Fiches','fiches'],['Fidélité','fidelite'],['Carnets','carnets'],['Mailing','mailing']]);
   SIC['gestion:cadeaux']='card';SIC['gestion:promos']='ticket';SIC['clients:carnets']='card';SIC['params:ppark']='clock';
-  order(MTL,['caisse','resa','clients','staff','controle','gestion','stats','params']);
+  order(MTL,['caisse','resa','clients','staff','bulletins','controle','gestion','stats','params']);
 })();
 await i18nBoot();
 init();migrateSubs();migrateQ();migrateR();migrateT();migrateV();try{if(migrateM())save()}catch(e){}migrateImgs();migrateTiles();v61Init();hoursInit();try{if(evDemoFill())save()}catch(e){}applySettings();cart=newCart();chrome();route();bootGate();v108Boot();instBar();

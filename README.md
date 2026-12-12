@@ -34,6 +34,15 @@ Mise en ligne : GitHub Pages publie automatiquement ce dépôt à chaque modific
 - tout lien `href="#reserver"` ou élément `data-lago-open` ouvre aussi la fenêtre ;
 - à la fin d’une réservation, la page reçoit l’événement `lago:booked` (suivi des conversions).
 
+## Bulletins de paie
+
+Menu **Bulletins** (après le chat) : chaque employé ne voit que **ses** bulletins. L’administrateur ouvre un employé, choisit le mois et dépose le fichier (PDF, JPG ou PNG, 800 Ko max. ; les grosses photos sont réduites). Il voit « Nouveau », « Vu le … » ou « À renvoyer », mais **ne peut pas lire** le contenu.
+
+- Chiffrement dans l’appareil : chaque compte a une paire de clés RSA (créée à sa première connexion avec son mot de passe). La clé privée est protégée par le mot de passe (PBKDF2 + AES-GCM) ; chaque bulletin est chiffré en AES-GCM avec une clé aléatoire, elle-même chiffrée avec la clé publique de l’employé. Les autres appareils et comptes ne reçoivent que des données illisibles.
+- Session « mémorisée » (sans mot de passe saisi) : le mot de passe est demandé une fois pour ouvrir les bulletins.
+- Changement de mot de passe par l’employé : ses bulletins restent lisibles. Réinitialisation par l’administrateur ou par code e-mail : l’ancien secret est perdu, les anciens bulletins passent en « À renvoyer » et l’administrateur les dépose de nouveau (un nouveau dépôt du même mois remplace l’ancien).
+- Les bulletins sont stockés dans les données partagées (`S.bulletins`, limite totale 20 Mo : supprimer les anciens si besoin).
+
 ## Mises à jour
 
 L'appli installée se met à jour toute seule : elle compare son numéro de version à celui de `sw.js` au démarrage, à chaque retour au premier plan et toutes les 10 minutes. Si rien n'est en cours (ticket vide, aucune fenêtre ouverte), elle se recharge sans rien perdre ; sinon une bannière propose « Mettre à jour ». « Mon compte » permet aussi de lancer la vérification à la main, et on peut tirer l'écran vers le bas pour actualiser.
