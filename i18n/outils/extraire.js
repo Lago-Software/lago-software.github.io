@@ -80,6 +80,12 @@ function visit(n){
   ts.forEachChild(n,visit);
 }
 visit(sf);
+/* modules js/*.js (v173) : l'appli est découpée en modules ; leurs textes font partie du même catalogue.
+   Les fichiers de données (modèles de métiers, images) et les règles de photos sont lus aussi : leurs libellés s'affichent à l'écran. */
+{const L0m=L0,L1m=L1;L0=0;L1=-1;
+ let mods=[];try{mods=fs.readdirSync(path.join(root,'js')).filter(f=>/\.js$/.test(f)).sort()}catch(e){}
+ for(const m of mods){sf=ts.createSourceFile('js/'+m,fs.readFileSync(path.join(root,'js',m),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);visit(sf)}
+ console.log('modules lus :',mods.join(', '));L0=L0m;L1=L1m}
 /* pages publiques (réservation, paiement, inscription, écran client) : même catalogue, repérées dans pub-fr.json */
 const PAGES=['reserver.html','payer.html','inscription.html','ecran.html'];
 const L0b=L0,L1b=L1;L0=0;L1=-1;curPub=true;
