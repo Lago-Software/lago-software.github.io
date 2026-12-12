@@ -15755,6 +15755,7 @@ MTL.push(['Bulletins','doc','bulletins','',[]]);
   order(MTL,['caisse','resa','clients','staff','bulletins','controle','gestion','stats','params']);
 })();
 await i18nBoot();
+init();
 /* ---- v172 : construction de LAGO.api, puis démarrage des modules (js/*.js chargés avant app.js) ---- */
 {
   const A={};
@@ -15883,5 +15884,5 @@ await i18nBoot();
   const R=window.LAGO.reg||[];window.LAGO.reg=[];window.LAGO.register=f=>{try{f(A)}catch(e){try{console.warn('module',e)}catch(_){}}};
   R.forEach(f=>{try{f(A)}catch(e){try{console.warn('module',e)}catch(_){}}});
 }
-init();migrateSubs();migrateQ();migrateR();migrateT();migrateV();try{if(migrateM())save()}catch(e){}migrateImgs();migrateTiles();v61Init();hoursInit();try{if(evDemoFill())save()}catch(e){}applySettings();cart=newCart();chrome();route();bootGate();v108Boot();instBar();
+migrateSubs();migrateQ();migrateR();migrateT();migrateV();try{if(migrateM())save()}catch(e){}migrateImgs();migrateTiles();v61Init();hoursInit();try{if(evDemoFill())save()}catch(e){}applySettings();cart=newCart();chrome();route();bootGate();v108Boot();instBar();
 })();

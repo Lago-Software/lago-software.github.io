@@ -378,3 +378,46 @@ body.navmini #nav .navfav{margin-top:8px;padding-top:8px}
 .dbd-tray b{margin-right:var(--sp-2);font-size:13px;color:var(--muted)}
 .dbd-tray .btn svg{width:15px;height:15px;margin-right:6px}
 @media (prefers-reduced-motion:reduce){.dch-b i{transition:none}}
+
+/* ===== Caisse (v172) : confort de saisie ===== */
+.pos-tools{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin:0 0 var(--sp-3)}
+.pt-b{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font:600 13.5px var(--f-body);cursor:pointer;transition:background .15s,border-color .15s}
+.pt-b:hover{background:var(--bg)}
+.pt-b:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.pt-b svg{width:17px;height:17px}
+.pt-b.on{background:color-mix(in srgb,var(--blue) 14%,var(--surface));border-color:color-mix(in srgb,var(--blue) 55%,var(--line));color:var(--ink)}
+.pt-b.on svg{color:var(--blue)}
+.pt-i{padding:0 11px}
+.pt-keys .row{display:flex;align-items:center;gap:12px;min-height:44px}
+.pt-keys kbd{min-width:44px;text-align:center}
+:root{--cartw:400px}
+@media (max-width:1080px){:root{--cartw:340px}}
+/* panier du côté de la main qui encaisse */
+@media (min-width:901px){
+  body.pos-left .pos{grid-template-columns:var(--cartw) minmax(0,1fr)!important}
+  body.pos-left .pos>.cart{grid-column:1;grid-row:1}
+  body.pos-left .pos>section{grid-column:2;grid-row:1}
+}
+/* tablette en portrait : le panier reste à l'écran au lieu de se cacher dans un tiroir */
+@media (min-width:700px) and (max-width:900px){
+  :root{--cartw:310px}
+  .pos{grid-template-columns:minmax(0,1fr) var(--cartw)!important;gap:var(--sp-3)}
+  .cart{position:sticky!important;top:12px!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;border-radius:var(--r-xl)!important;max-height:calc(100vh - 110px)!important;padding-bottom:0!important;z-index:1!important}
+  .cartbar,.cart-scrim,.cart [data-act="closecart"]{display:none!important}
+  body.pos-left .pos{grid-template-columns:var(--cartw) minmax(0,1fr)!important}
+  body.pos-left .pos>.cart{grid-column:1;grid-row:1}
+  body.pos-left .pos>section{grid-column:2;grid-row:1}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important}
+}
+/* mode Rush : grandes dalles, pas de recherche, bouton d'encaissement très large */
+body.pos-rush .pos .search,body.pos-rush .pos .chips.sub,body.pos-rush .pos .cbar{display:none!important}
+body.pos-rush .pos .grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))!important;gap:14px!important}
+body.pos-rush .pos .tile{min-height:140px;font-size:17px}
+body.pos-rush .pos .chips button,body.pos-rush .pos .chips .chip,body.pos-rush .pos .chips .cat{min-height:46px;font-size:15px}
+body.pos-rush .cart [data-act="pay"]{min-height:66px;font-size:20px}
+@media (min-width:700px) and (max-width:900px){body.pos-rush .pos .grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important}}
+/* plein écran : le menu et la barre du haut s'effacent */
+body.pos-full .side,body.pos-full #gbar,body.pos-full .gbar,body.pos-full .mnav,body.pos-full #mnav{display:none!important}
+body.pos-full .app{grid-template-columns:minmax(0,1fr)!important}
+body.pos-full main{padding-top:var(--sp-3)}
+body.pos-full .cart{top:12px}
