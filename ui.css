@@ -421,3 +421,24 @@ body.pos-full .side,body.pos-full #gbar,body.pos-full .gbar,body.pos-full .mnav,
 body.pos-full .app{grid-template-columns:minmax(0,1fr)!important}
 body.pos-full main{padding-top:var(--sp-3)}
 body.pos-full .cart{top:12px}
+
+/* ===== Caisse : sélection rapide des créneaux (v173) ===== */
+.bk-quick{display:flex;flex-direction:column;gap:10px}
+.bk-next{display:grid;grid-template-columns:1fr auto;grid-template-areas:"l l" "t p";align-items:end;gap:2px 12px;width:100%;
+  padding:14px 18px;min-height:76px;border-radius:16px;background:var(--orange);color:#fff;text-align:left;border:0;cursor:pointer;
+  box-shadow:0 6px 18px -8px rgba(247,99,0,.7)}
+.bk-next .bk-nl{grid-area:l;font-size:13px;font-weight:600;opacity:.95}
+.bk-next b{grid-area:t;font-size:30px;line-height:1.1;font-family:var(--f-display);font-weight:700}
+.bk-next .bk-np{grid-area:p;font-size:14px;font-weight:600;background:rgba(255,255,255,.22);padding:4px 10px;border-radius:999px}
+.bk-next:hover{filter:brightness(1.05)}.bk-next:active{transform:translateY(1px)}
+.bk-note{margin:0;font-size:13px}
+.bk-chips{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.bk-chips .hr{border:1px solid var(--border,#E4E7EC);background:var(--surface,#fff);cursor:pointer}
+.bk-chips .hr:hover{border-color:var(--blue);background:var(--surface-2)}
+.bk-chips .hr.live{border-color:var(--orange)}
+.bk-man{border:1px solid var(--border,#E4E7EC);border-radius:14px;padding:4px 12px}
+.bk-man>summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px;display:flex;align-items:center;color:var(--text)}
+.bk-man[open]>summary{border-bottom:1px solid var(--border,#E4E7EC);margin-bottom:10px}
+.bk-man .hrs,.bk-man .lab{margin-bottom:8px}
+.btn-pay.bk-quiet{background:transparent;color:var(--muted);box-shadow:none;border:1px dashed var(--border,#E4E7EC)}
+@media (min-width:700px){.bk-next{min-height:84px}.bk-next b{font-size:34px}}

@@ -1185,7 +1185,14 @@ const roomFree=(ds,h,room,dur=2)=>!S.events.some(e=>e.date===ds&&e.room===room&&
 
 /* ---------- réservation guidée (jour, heure, personnes) ---------- */
 let book=null;
-function tapProduct(id){const p=prod(id);if(p.jumper||p.event)openBook(id,false);else addToCart(id)}
+function tapProduct(id){
+  const p=prod(id);
+  if(p.jumper&&cart.slotM!=null&&sameSlotAdd(p)){addLineQuiet(id);drawCart();drawGrid();toast('Ajouté · départ '+fm(cart.slotM));return}
+  if(p.jumper||p.event)openBook(id,false);else addToCart(id)}
+/* ticket déjà placé sur un départ : on ajoute au même départ, sans rouvrir la fenêtre, si la capacité et la durée le permettent */
+function sameSlotAdd(p){
+  const T=totals(cart);if(!T.jumpers||cart.slotM==null||!slotOk(T))return false;
+  return leftFor(cart.slotDate,cart.slotM,Math.max(T.dur,p.dur||60))>=T.jumpers+1}
 function openBookOld(id,change){
   const p=prod(id),ev=!!p.event;
   book={pid:id,change,ev,qty:1,date:ev?(cart.event?cart.event.date:today()):cart.slotDate,h:ev?(cart.event?cart.event.h:null):cart.slotH,
@@ -1757,7 +1764,7 @@ function vStaffDay(m){
 /* ---------- réservation guidée, départs de 15 minutes ---------- */
 function openBook(id,change){
   const p=prod(id),ev=!!p.event,T=totals(cart);
-  book={pid:id,change,ev,qty:1,dur:change?(T.dur||60):(p.dur||60),date:ev?(cart.event?cart.event.date:today()):cart.slotDate,
+  book={pid:id,change,ev,qty:1,dur:change?(T.dur||60):Math.max(T.dur||0,p.dur||60),date:ev?(cart.event?cart.event.date:today()):cart.slotDate,
     m:ev?(cart.event?cart.event.h*60:null):cart.slotM,hh:null,room:ev&&cart.event?cart.event.room:null,
     title:ev&&cart.event?cart.event.title:(cart.clientId?'Anniversaire de '+firstName(clientById(cart.clientId).name):'')};
   book.hh=!ev&&book.m!=null?Math.floor(book.m/60):null;
@@ -1766,6 +1773,14 @@ function openBook(id,change){
 const nowMin=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
 const bkPast=m=>book.date===today()&&m+STEP<=nowMin();
 const bkNeed=()=>totals(cart).jumpers+(book.change?0:book.qty);
+/* sélection rapide : le moteur (js/slots.js) choisit, les règles de l’appli (ouverture, fermetures, capacité, durée) décident de ce qui est possible */
+function bkPlan(){
+  const need=bkNeed(),dates=Array.from({length:7},(_,i)=>addDays(today(),i));
+  return LagoSlots.plan({date:book.date,dates,slotsOf:()=>QS,need,more:8,
+    leftOf:(d,m)=>leftFor(d,m,book.dur),
+    pastOf:(d,m)=>d===today()&&m+STEP<=nowMin(),
+    startedOf:(d,m)=>d===today()&&m<=nowMin()});
+}
 function bookReady(){
   if(book.ev)return book.m!=null&&!!book.room&&!!book.title.trim();
   if(book.m==null)return false;
@@ -1781,11 +1796,19 @@ function renderBook(){
     const qs=book.hh==null?'':`<div class="lab">Heure de départ</div><div class="hrs">${qOff(book.hh).map(q=>{const m=book.hh*60+q,left=bkPast(m)?0:leftFor(book.date,m,book.dur);
       return `<button class="hr ${book.m===m?'on':''}" data-act="bk2m" data-m="${m}" ${left<=0?'disabled':''}><b>${fm(m)}</b><span>${bkPast(m)?'passé':left<=0?'complet':left+' places'}</span></button>`}).join('')}</div>`;
     const left=book.m!=null?leftFor(book.date,book.m,book.dur):S.settings.cap,need=bkNeed();
-    body=`<div class="lab">Heure</div><div class="hrs">${hrs}</div>${qs}
-      ${book.m!=null?(b=>`<div class="brl">${swatch(b.color)}<b>${esc(b.label)}</b><span class="muted">${book.dur} min, sortie à ${b.exit}${b.txt?'':', '+b.valid}</span></div>`)(bracelet(book.m,book.dur)):''}
-      ${book.change?'':`<div class="lab">Nombre de personnes</div>
+    const qk=bkPlan(),pl=n=>n+' place'+(n>1?'s':''),dayTxt=d=>d===today()?'aujourd’hui':dshort(d);
+    const slotBtn=(x,cls,pre)=>`<button class="hr ${cls||''}" data-act="bk2quick" data-d="${x.date}" data-m="${x.m}"><b>${fm(x.m)}</b><span>${pre||''}${pl(x.left)}</span></button>`;
+    const quick=`<div class="bk-quick">${qk.first?`<button class="bk-next" data-act="bk2quick" data-d="${qk.first.date}" data-m="${qk.first.m}"><span class="bk-nl">Prochain créneau disponible</span><b class="num">${qk.first.date===book.date?'':dayTxt(qk.first.date)+' · '}${fm(qk.first.m)}</b><span class="bk-np">${pl(qk.first.left)}</span></button>`
+        :`<p class="warn-t">Aucun départ libre pour ${need} personne${need>1?'s':''} sur les 7 prochains jours.</p>`}
+      ${qk.first&&qk.first.date!==book.date?`<p class="muted bk-note">Plus de départ libre ${book.date===today()?'aujourd’hui':'ce jour-là'} : le prochain est ${dayTxt(qk.first.date)}.</p>`:''}
+      ${qk.live||qk.more.length?`<div class="lab">${qk.live?'Départs proches':'Ensuite'}</div><div class="hrs bk-chips">${qk.live?slotBtn(qk.live,'live','en cours · '):''}${qk.more.map(x=>slotBtn({date:qk.first.date,m:x.m,left:x.left})).join('')}</div>`:''}</div>`;
+    const sel=book.m!=null?(b=>`<div class="brl">${swatch(b.color)}<b>${esc(b.label)}</b><span class="muted">${book.dur} min, sortie à ${b.exit}${b.txt?'':', '+b.valid}</span></div>`)(bracelet(book.m,book.dur)):'';
+    body=`${book.change?'':`<div class="lab">Nombre de personnes</div>
       <div class="qtyx"><button class="ix" data-act="bk2q" data-d="-1" aria-label="Moins">${ic('minus')}</button><b class="num">${book.qty}</b><button class="ix" data-act="bk2q" data-d="1" aria-label="Plus">${ic('plus')}</button><span class="muted">${eur(p.price*book.qty)}</span></div>`}
-      ${book.m!=null&&need>left?`<p class="warn-t">Il ne reste que ${left} place${left>1?'s':''} sur ce départ.</p>`:''}`;
+      ${quick}
+      <details class="bk-man" ${book.hh!=null||book.m!=null?'open':''}><summary>Choisir une autre heure précisément</summary>
+        <div class="lab">Heure</div><div class="hrs">${hrs}</div>${qs}${sel}
+        ${book.m!=null&&need>left?`<p class="warn-t">Il ne reste que ${left} place${left>1?'s':''} sur ce départ.</p>`:''}</details>`;
   }else{
     const hrs=EVH.map(h=>{const n=Object.keys(ROOMS).filter(r=>roomFree(book.date,h,r)).length;
       return `<button class="hr ${book.m===h*60?'on':''}" data-act="bk2eh" data-h="${h}" ${n?'':'disabled'}><b>${pad(h)}:00</b><span>${n?n+' salle'+(n>1?'s':'')+' libre'+(n>1?'s':''):'complet'}</span></button>`}).join('');
@@ -1796,7 +1819,7 @@ function renderBook(){
   }
   showModal(`${mh(book.ev?'Réserver l’événement':book.change?'Changer le créneau':'Réserver le créneau')}<p><b>${esc(p.name)}</b> <span class="muted">· ${eur(p.price)}</span></p>
     <div><div class="lab" style="margin-bottom:8px">Jour</div>${dayHtml}</div>${body}
-    <button class="btn-pay" data-act="bkok" ${bookReady()?'':'disabled'}>${book.change?'Valider le créneau':'Ajouter au panier'}</button>`);
+    <button class="btn-pay ${book.ev||book.m!=null?'':'bk-quiet'}" data-act="bkok" ${bookReady()?'':'disabled'}>${book.change?'Valider le créneau':'Ajouter au panier'}${!book.ev&&book.m!=null&&bookReady()?' · '+fm(book.m):''}</button>`);
 }
 function bookApply(){
   const p=prod(book.pid);
@@ -1820,6 +1843,7 @@ document.addEventListener('click',e=>{
     case 'bk2hh':book.hh=+d.h;if(book.m!=null&&Math.floor(book.m/60)!==book.hh)book.m=null;renderBook();break;
     case 'bk2m':book.m=d.m===''?null:+d.m;if(book.m!=null)book.hh=Math.floor(book.m/60);renderBook();break;
     case 'bk2q':{const left=book.m!=null?leftFor(book.date,book.m,book.dur):S.settings.cap;book.qty=Math.max(1,Math.min(book.qty+ +d.d,Math.max(1,left-totals(cart).jumpers)));renderBook();break}
+    case 'bk2quick':book.date=d.d;book.m=+d.m;book.hh=Math.floor(book.m/60);if(bookReady())bookApply();else renderBook();break;
     case 'bk2eh':book.m=+d.h*60;if(book.room&&!roomFree(book.date,book.m/60,book.room))book.room=null;renderBook();break;
   }
 });
@@ -15878,6 +15902,11 @@ init();
   try{Object.defineProperty(A,'QSTART',{get:()=>QSTART,enumerable:true})}catch(e){}
   try{Object.defineProperty(A,'QEND',{get:()=>QEND,enumerable:true})}catch(e){}
   try{Object.defineProperty(A,'STEP',{get:()=>STEP,enumerable:true})}catch(e){}
+  try{Object.defineProperty(A,'cart',{get:()=>cart,enumerable:true})}catch(e){}
+  try{A['totals']=totals}catch(e){}
+  try{A['prod']=prod}catch(e){}
+  try{A['slotOk']=slotOk}catch(e){}
+  try{A['addLineQuiet']=addLineQuiet}catch(e){}
   A.hook=lagoHook;
   A.go=(v,t)=>{if(t)tab[v]=t;if(location.hash==='#'+v)route();else location.hash=v};
   window.LAGO=window.LAGO||{};window.LAGO.api=A;
