@@ -995,7 +995,7 @@ function vHomeOld(m){
   const duty=onDuty(td),c=checkToday(),pend=S.leaves.filter(l=>l.status==='pending');
   const done=c?CHECK_IDS.filter(k=>c.items[k]).length:0;
   m.innerHTML=head(greet())+
-  `<div class="hero"><div><h2>${esc(S.settings.name)}</h2><p>${duty.length} personne${duty.length>1?'s':''} en poste aujourd’hui</p></div><a class="btn" href="#caisse">Ouvrir la caisse</a></div>${ctrlBanner()}
+  `<div class="hero"><div><h2>${esc(S.settings.name)}</h2><p>${duty.length} personne${duty.length>1?'s':''} planifiée${duty.length>1?'s':''} aujourd’hui</p></div><a class="btn" href="#caisse">Ouvrir la caisse</a></div>${ctrlBanner()}
   <div class="home">
    <div class="card"><h3>Ventes du jour</h3><div class="big num">${eur(ca)}</div><p class="muted">${ds.length} ticket${ds.length>1?'s':''}</p>
      <button class="btn" style="margin-top:12px" data-act="goto" data-v="gestion" data-t="rapports">Voir les rapports</button></div>
@@ -1368,7 +1368,7 @@ function vDayOld(m){
   if(!alerts.length)alerts.push(`<div class="banner ok"><span>Journée équilibrée : équipe suffisante et places disponibles sur tous les créneaux.</span></div>`);
   m.innerHTML=`<div class="chips">${days.map((d,i)=>`<button class="chip ${d===ds?'on':''}" data-act="day" data-d="${d}">${i===0?'Aujourd’hui':dshort(d)}</button>`).join('')}</div>
    <div class="kpis"><div class="kpi"><div class="l">${CAPP()} attendus</div><div class="v num">${jumpers}</div></div><div class="kpi"><div class="l">Pic</div><div class="v num">${peak[0]}h</div></div>
-     <div class="kpi"><div class="l">Événements</div><div class="v num">${evOn(ds).length}</div></div><div class="kpi"><div class="l">Équipe en poste</div><div class="v num">${onDuty(ds).length}</div></div></div>
+     <div class="kpi"><div class="l">Événements</div><div class="v num">${evOn(ds).length}</div></div>${ds===today()?`<div class="kpi"><div class="l">En poste maintenant</div><div class="v num" data-po="kpi">${poKpi(poNow(true))}</div></div>`:`<div class="kpi"><div class="l">Équipe planifiée</div><div class="v num">${onDuty(ds).length}</div></div>`}</div>
    ${alerts.join('')}
    <div class="tl"><div class="tl-in">
      <div class="tl-row hd"><div class="tl-lab"></div>${track(head,'hdt')}</div>
@@ -2148,7 +2148,7 @@ function vHomeBase(m){
   m.innerHTML=`<div class="top-actions" style="margin-bottom:10px;justify-content:flex-end">${rolePill()}</div><div class="hero"><div><p class="eyebrow">${dlongC(td)}</p><h2>${greet()}</h2>${welcomeOn()?`<p class="wel">${esc(S.settings.welcome)}</p>`:''}<p>${esc(S.settings.name)} · ${openNow?here+' personnes présentes sur '+cap:'fermé pour le moment'} · <span data-po="hero">${poHero(poNow(true))}</span></p></div>
     <div class="hero-actions"><a class="btn ghost" href="#resa">Réservations</a></div></div>${homeTiles()}${ctrlBanner()}
    <div class="kpis"><div class="kpi"><div class="l">Ventes du jour</div><div class="v num">${eur(ca)}</div></div><div class="kpi"><div class="l">Présents</div><div class="v num">${here}<small> / ${cap}</small></div></div>
-     <div class="kpi"><div class="l">Réservations</div><div class="v num">${resaN}</div></div><div class="kpi"><div class="l">Équipe en poste</div><div class="v num" data-po="kpi">${poKpi(poNow(true))}</div></div></div>
+     <div class="kpi"><div class="l">Réservations</div><div class="v num">${resaN}</div></div><div class="kpi"><div class="l">En poste maintenant</div><div class="v num" data-po="kpi">${poKpi(poNow(true))}</div></div></div>
    <div class="home"><div class="card"><h3>${tv('departs')}</h3>${deps.map(q=>{const l=leftFor(td,q,60);return `<div class="row"><span class="rt-time num"><b>${fm(q)}</b></span><span class="grow muted">${l<=0?'Complet':l+' places'}</span><button class="btn" data-act="sellslot" data-m="${q}" ${l<=0?'disabled':''}>Vendre</button></div>`}).join('')||'<p class="muted">'+tv('plus_de_depart')+'</p>'}</div>
     ${ctlOff()?'':`<div class="card"><h3>Contrôle quotidien <span class="pill ${c&&c.done?'ok':'warn'}">${c&&c.done?'Validé':'À faire'}</span></h3><div class="bar" style="margin:6px 0 10px"><i style="width:${c&&c.done?100:Math.round(done/CHECK_IDS.length*100)}%"></i></div>
      <p class="muted">${c&&c.done?'Signé par '+esc(staffOf(c.by).name)+' à '+hm(c.ts):done+' point'+(done>1?'s':'')+' sur '+CHECK_IDS.length+' contrôlés'}</p><a class="btn" style="margin-top:12px" href="#controle">${c&&c.done||!canCtl()?'Voir le contrôle':'Faire le contrôle'}</a></div>`}
@@ -2235,7 +2235,7 @@ function vStaffDay(m){
   const ds=slotDay,p=planFor(ds),d=dowOf(ds),duty=onDuty(ds),lv=visStaff().filter(s=>onLeave(s.id,ds));
   const hrs=duty.reduce((a,s)=>a+plDayH(ds,s.id).w,0);
   const low=[];for(let i=0;i<nrows(p,d);i++){const c=(p.cells[d]||{})[i]||{};if(S.staff.filter(s=>c[s.id]==='w'&&!onLeave(s.id,ds)).length<MIN_STAFF)low.push(PSL[i])}
-  m.innerHTML=dayChips(ds)+`<div class="pst" style="margin-bottom:12px"><span><b class="num">${duty.length}</b> en poste</span><span><b class="num">${plHn(hrs)}</b> h planifiées</span><span><b class="num">${lv.length}</b> en congé</span><span>${esc(p.name)}</span></div>
+  m.innerHTML=dayChips(ds)+`<div class="pst" style="margin-bottom:12px"><span${ds===today()?' data-po="pst"':''}>${ds===today()?teamPst(teamNow()):`<b class="num">${duty.length}</b> planifié${duty.length>1?'s':''}`}</span><span><b class="num">${plHn(hrs)}</b> h planifiées</span><span><b class="num">${lv.length}</b> en congé</span><span>${esc(p.name)}</span></div>
     ${ds===today()?poCard('plan'):''}
     ${low.length?`<div class="banner"><span>Moins de ${MIN_STAFF} personnes sur : ${low.join(', ')}.</span><button class="btn" data-act="tab" data-id="equipe">Ouvrir le planning</button></div>`:`<div class="banner ok"><span>Équipe suffisante sur toute la journée.</span></div>`}
     <div class="dgrid one">${dayCard(p,d,ds)}</div>
@@ -3442,7 +3442,7 @@ function vHomeV0(m){
   const hero=m.querySelector('.hero');
   if(hero)hero.insertAdjacentHTML('afterend',(pshow('h_board')?boardHtml():'')+(pshow('h_week')?myWeek():''));
   if(!canAll()){m.querySelectorAll('.home .card').forEach(c=>{const h=c.querySelector('h3');if(h&&/Équipe en poste/.test(h.textContent))c.remove()});
-    m.querySelectorAll('.kpi').forEach(k=>{if(/Équipe en poste/.test(k.textContent))k.remove()})}
+    m.querySelectorAll('.kpi').forEach(k=>{if(/Équipe en poste|En poste maintenant/.test(k.textContent))k.remove()})}
   if(ME){setTimeout(()=>{if(ME){ME.seen=Date.now();save()}},3000)}
 }
 
@@ -12090,7 +12090,12 @@ const poIdSet=()=>new Set(poNow().on.map(x=>x.s.id));
 const poSig=r=>[r.on.map(x=>x.s.id+'@'+x.until+(x.g?'g':'')).join(','),r.soon.map(x=>x.s.id+'@'+x.from+(x.back?'b':'')).join(','),r.done.map(s=>s.id).join(','),r.planned].join('|');
 const poEnd=h=>h>=24?'minuit':plF(h);
 const poHero=r=>r.on.length?r.on.length+' en poste maintenant':r.planned?'personne en poste pour l’instant':'0 en poste';
-const poKpi=r=>r.on.length+'<small> / '+r.planned+'</small>';
+const poKpi=r=>r.on.length+'<small> / '+r.planned+' planifié'+(r.planned>1?'s':'')+'</small>';
+/* ---- RÉFÉRENCE UNIQUE « équipe » (v173) ----
+   « en poste » = présent à l’heure qu’il est ; « planifiés » = travaillent aujourd’hui (déjà là, partis ou pas encore arrivés).
+   Tous les écrans (bandeau d’accueil, carte, widget, aperçu des réservations, planning du jour) lisent ces chiffres : jamais deux calculs. */
+function teamNow(){const r=poNow(true);return {ds:r.ds,h:r.h,on:r.on.length,planned:r.planned,soon:r.soon.length,done:r.done.length,leave:r.lv.length}}
+const teamPst=t=>`<b class="num">${t.on}</b> en poste maintenant · <b class="num">${t.planned}</b> planifié${t.planned>1?'s':''}`;
 function poRow(s,pill,cls,sub){
   const c=scol(s);
   return `<div class="row ${cls}"><span class="avatar" style="background:${c};color:${inkOn(c)}">${esc(initials(s.name))}</span><span class="grow"><b>${esc(s.name)}</b><span class="muted">${esc(ROLE[s.role]||'')}${sub?' · <span class="nw">'+esc(sub)+'</span>':''}</span></span><span class="pill ${cls==='po-on'?'ok':''}">${esc(pill)}</span></div>`;
@@ -12127,8 +12132,9 @@ function poRefresh(){
   if(hero||kpi){
     const a=poNow(true);
     if(hero&&hero.textContent!==poHero(a))hero.textContent=poHero(a);
-    if(kpi&&kpi.innerHTML!==poKpi(a))kpi.innerHTML=poKpi(a);
+    document.querySelectorAll('[data-po="kpi"]').forEach(k=>{if(k.innerHTML!==poKpi(a))k.innerHTML=poKpi(a)});
   }
+  document.querySelectorAll('[data-po="pst"]').forEach(el=>{const h=teamPst(teamNow());if(el.dataset.k!==h){el.dataset.k=h;el.innerHTML=h}});
 }
 /* ======== v77 : premier écran — « c’est l’administrateur qui crée les comptes » ======== */
 function gateNoAcc(){
@@ -15926,6 +15932,11 @@ drawCart=(o=>function(){const r=o.apply(this,arguments);try{lagoCall('cart')}cat
   try{A['hm']=hm}catch(e){}
   try{A['clientName']=clientName}catch(e){}
   try{A['drawChips']=drawChips}catch(e){}
+  try{A['teamNow']=teamNow}catch(e){}
+  try{A['poRefresh']=poRefresh}catch(e){}
+  try{A['onDuty']=onDuty}catch(e){}
+  try{A['staffAt']=staffAt}catch(e){}
+  try{A['visStaff']=visStaff}catch(e){}
   try{A['drawGrid']=drawGrid}catch(e){}
   try{A['finalize']=finalize}catch(e){}
   try{A['number']=number}catch(e){}

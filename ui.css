@@ -550,3 +550,25 @@ body.pos-org #grid .tile{touch-action:none;cursor:grab;user-select:none;-webkit-
 .pk-row select,.pk-row input{min-height:44px}
 @media (max-width:640px){.pos-qk .qk-l{width:100%}.ph-hold{margin-left:0;width:100%}}
 body.pos-org #grid .tile img{-webkit-user-drag:none;pointer-events:none}
+
+/* ===== Tableau de bord (v173) : widgets optionnels et vue Direction ===== */
+.dw-mini{min-height:36px;padding:0 12px;font-size:13px}
+.gl{margin:0 0 var(--sp-3)}
+.gl:last-child{margin-bottom:0}
+.gl-h{display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-2);flex-wrap:wrap}
+.ac-r{margin:0 0 var(--sp-2)}
+.fl-r{display:flex;align-items:center;gap:var(--sp-3);min-height:40px}
+.fl-d{min-width:54px;font-weight:600;font-size:13.5px}
+.fl-v{min-width:44px;text-align:right;font-weight:700}
+.fl-r .bar{flex:1}
+.dbd-mode{margin-right:auto}
+.dbd-mode button{min-height:40px}
+.dbd-grid.dir{gap:var(--sp-3)}
+.dbd-grid.dir .dwv{font-size:clamp(38px,11vw,52px)}
+.dbd-grid.dir .card{padding:var(--sp-4)}
+@media (max-width:760px){
+  .dbd-bar{flex-wrap:wrap;gap:var(--sp-2)}
+  .dbd-mode{width:100%}
+  .dbd-mode button{flex:1;min-height:46px;font-size:15px}
+}
+.dbd-grid.dir .ponow .pogr,.dbd-grid.dir .ponow .po-soon,.dbd-grid.dir .ponow .podone{display:none}

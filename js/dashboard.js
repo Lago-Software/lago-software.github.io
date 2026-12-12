@@ -2,20 +2,22 @@
    L'accueil est dessiné par l'appli comme avant (mêmes blocs, mêmes droits d'accès) ; ce module range ensuite ces blocs
    dans une grille de widgets que chacun peut personnaliser : déplacer, changer la taille (S / M / L), masquer, réafficher.
    Le choix est gardé par compte, sur l'appareil (localStorage « lago-dash-<id> »).
-   Les widgets nouveaux (ventes du jour, clients présents, graphique, prochains événements, à faire) n'affichent que des données réelles
+   Les widgets nouveaux (ventes du jour, clients présents, graphique, prochains événements, à faire, et en option : objectifs, remplissage à venir,
+   acomptes, ventes par activité, comparaisons) n'affichent que des données réelles
    calculées depuis les ventes, le planning et les événements de l'établissement : jamais d'estimation présentée comme un chiffre réel. */
 LAGO.register(function(A){
   'use strict';
   var $=function(s,r){return (r||document).querySelector(s)};
   var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
   var esc=A.esc,ic=A.ic;
-  var EDIT=false,CH='7',DM={},DRAG=null;
+  var EDIT=false,CH='7',DM={},DRAG=null,ACT='7';
 
   var TITLE={sales:'Ventes du jour',occ:'Clients présents',team:'Équipe en poste',actions:'À faire',resa:'Réservations',chart:'Chiffre d’affaires',
+    goal:'Objectifs',fill:'Remplissage à venir',dep:'Acomptes',act:'Ventes par activité',cmp:'Comparaisons',
     ctl:'Contrôle quotidien',leaves:'Congés à valider',next:'Prochains événements',board:'Messages de l’équipe',week:'Mon planning',sw:'Échanges de shifts',tiles:'Raccourcis'};
-  var ORDER={admin:['sales','occ','team','actions','resa','chart','ctl','leaves','next','board','sw','week','tiles'],
+  var ORDER={admin:['sales','occ','team','actions','resa','chart','goal','fill','cmp','act','dep','ctl','leaves','next','board','sw','week','tiles'],
              emp:['week','ctl','board','sw','team','actions','tiles']};
-  var SIZE={sales:'s',occ:'s',team:'s',actions:'m',resa:'m',chart:'l',ctl:'s',leaves:'s',next:'s',board:'m',sw:'m',week:'l',tiles:'l'};
+  var SIZE={sales:'s',occ:'s',team:'s',actions:'m',resa:'m',chart:'l',goal:'s',fill:'m',cmp:'m',act:'m',dep:'s',ctl:'s',leaves:'s',next:'s',board:'m',sw:'m',week:'l',tiles:'l'};
   var SIZE_EMP={week:'m',ctl:'m',board:'m',sw:'m',team:'m',actions:'m',tiles:'l'};
   var NEXT={s:'m',m:'l',l:'s'},SLAB={s:'S',m:'M',l:'L'};
 
@@ -26,12 +28,16 @@ LAGO.register(function(A){
   function resetL(){try{var k=lk();if(k)localStorage.removeItem(k)}catch(e){}}
   function defSize(id){return (A.isAdmin()?SIZE:SIZE_EMP)[id]||SIZE[id]||'m'}
   function sizeOf(id,L){var s=L.size&&L.size[id];return s==='s'||s==='m'||s==='l'?s:defSize(id)}
+  /* blocs optionnels : masqués par défaut (on les ajoute depuis « Personnaliser »), sauf dans la démonstration qui les montre */
+  var OPTIONAL=['goal','fill','dep','act','cmp'];
+  function defHide(){return A.S&&A.S.demoSector?[]:OPTIONAL.slice()}
+  function hideOf(L){return Array.isArray(L.hide)?L.hide:defHide()}
   function arrange(avail){
     var L=getL(),base=A.isAdmin()?ORDER.admin:ORDER.emp;
     var def=avail.slice().sort(function(a,b){var x=base.indexOf(a),y=base.indexOf(b);return (x<0?99:x)-(y<0?99:y)});
     var order=(L.order||[]).filter(function(id){return avail.indexOf(id)>=0});
     def.forEach(function(id){if(order.indexOf(id)<0)order.push(id)});
-    var hide=(L.hide||[]).filter(function(id){return avail.indexOf(id)>=0});
+    var hide=hideOf(L).filter(function(id){return avail.indexOf(id)>=0});
     return {order:order,hide:hide,L:L};
   }
 
@@ -110,6 +116,130 @@ LAGO.register(function(A){
       +(rows||'<div class="empty"><span class="empty-ic">'+ic('check')+'</span><b>Rien d’urgent</b><p>Tout est à jour pour le moment.</p></div>')+'</div>';
   }
 
+
+  /* ---------- widgets optionnels (données réelles uniquement) ---------- */
+  var money=function(){return A.isAdmin()&&!A.noPos()};
+  var DAYMS=864e5;
+  /* chiffre d'affaires par jour sur tout l'historique (les autres widgets n'en lisent que 66 jours) */
+  function caByDay(){
+    var D={};
+    (A.S.sales||[]).forEach(function(s){if(!s||!s.ts)return;var d=A.dkey(new Date(s.ts));D[d]=(D[d]||0)+(s.total||0)});
+    return D;
+  }
+  function sumDays(D,from,to){var t=0,any=false;for(var d=from;d<=to;d=A.addDays(d,1)){if(D[d]!=null){t+=D[d];any=true}}return {t:t,any:any}}
+  function shiftMonths(ds,n){
+    var d=new Date(ds+'T12:00:00'),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);
+    var last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));
+    return A.dkey(d);
+  }
+  var cents=function(v){var n=parseFloat(String(v||'').replace(/\s/g,'').replace(',','.'));return n>0?Math.round(n*100):0};
+  function goals(){var g=A.S.settings.goals||{};return {day:g.day>0?g.day:0,month:g.month>0?g.month:0}}
+  function bar(p,warn){return '<div class="bar" role="img" aria-label="'+p+' %" style="margin:6px 0 4px"><i class="'+(warn?'warn':'')+'" style="width:'+Math.min(100,p)+'%"></i></div>'}
+
+  function goalW(ctx){
+    if(!money())return null;
+    var G=goals(),td=ctx.td,Dall=ctx.Dall,caD=Dall[td]||0,ms=td.slice(0,8)+'01',caM=sumDays(Dall,ms,td).t;
+    var head='<div class="dwh"><h3>Objectifs</h3><button type="button" class="btn dw-mini" data-dbd="goal">'+(G.day||G.month?'Modifier':'Définir')+'</button></div>';
+    if(!G.day&&!G.month)return '<div class="card dwc">'+head+'<div class="empty"><span class="empty-ic">'+ic('chart')+'</span><b>Aucun objectif défini</b><p>Fixez un objectif de chiffre d’affaires pour le jour et pour le mois : la progression s’affiche ici.</p></div></div>';
+    var rows='';
+    if(G.day){var p=Math.round(caD/G.day*100);rows+='<div class="gl"><div class="gl-h"><b>Aujourd’hui</b><span class="num">'+A.eur(caD)+' <span class="muted">/ '+A.eur(G.day)+'</span></span></div>'+bar(p,false)+'<p class="dwf muted">'+(caD>=G.day?'Objectif atteint.':'Il reste '+A.eur(G.day-caD)+' ('+p+' %).')+'</p></div>'}
+    if(G.month){
+      var dim=new Date(+td.slice(0,4),+td.slice(5,7),0).getDate(),dd=+td.slice(8),pace=G.month*dd/dim,p2=Math.round(caM/G.month*100);
+      var gap=pace>0?Math.round((caM-pace)/pace*100):null;
+      rows+='<div class="gl"><div class="gl-h"><b>Ce mois-ci</b><span class="num">'+A.eur(caM)+' <span class="muted">/ '+A.eur(G.month)+'</span></span></div>'+bar(p2,false)+'<p class="dwf muted">'+(caM>=G.month?'Objectif atteint.':p2+' % de l’objectif · ')+(caM>=G.month||gap==null?'':(gap>=0?'en avance de '+gap+' %':'en retard de '+Math.abs(gap)+' %')+' sur un rythme régulier.')+'</p></div>';
+    }
+    return '<div class="card dwc">'+head+rows+'</div>';
+  }
+  function goalForm(){
+    if(!money())return;
+    var G=goals(),v=function(c){return c?(c/100).toString().replace('.',','):''};
+    A.showModal(A.mh('Objectifs de chiffre d’affaires')+'<form id="goalform"><p class="muted" style="margin-top:0">Montants TTC. Laissez vide pour ne pas suivre un objectif.</p>'
+      +'<div class="field"><label for="gl_day">Par jour (€)</label><input id="gl_day" inputmode="decimal" value="'+v(G.day)+'" placeholder="Ex. 1 500"></div>'
+      +'<div class="field"><label for="gl_month">Par mois (€)</label><input id="gl_month" inputmode="decimal" value="'+v(G.month)+'" placeholder="Ex. 30 000"></div>'
+      +'<div class="acts"><button type="submit" class="btn primary">Enregistrer</button><button type="button" class="btn" data-act="close">Annuler</button></div></form>');
+  }
+  document.addEventListener('submit',function(e){
+    var f=e.target;if(!f||f.id!=='goalform')return;e.preventDefault();
+    if(!money())return;
+    A.S.settings.goals={day:cents(($('#gl_day')||{}).value),month:cents(($('#gl_month')||{}).value)};
+    A.save();A.closeModal();rerender();A.toast('Objectifs enregistrés');
+  });
+
+  /* remplissage des 7 prochains jours : moyenne des présents prévus pendant les heures d'ouverture, et pic */
+  function fillOf(d,cap){
+    var nowQ=d===A.today()?A.nowMin():0,n=0,sum=0,pk=0,pm=null;
+    A.QS.forEach(function(m){
+      if(!A.openAt(d,m)||m<nowQ)return;
+      var o=A.occ(d,m);n++;sum+=o;if(o>pk){pk=o;pm=m}
+    });
+    return {n:n,avg:n&&cap?Math.round(sum/n/cap*100):0,peak:pk,pm:pm,pp:cap?Math.round(pk/cap*100):0};
+  }
+  function fillW(ctx){
+    if(!A.isAdmin())return null;
+    var cap=A.S.settings.cap||0;
+    if(!cap||!(A.S.products||[]).some(function(p){return p.active&&p.jumper}))return null;
+    var rows=Array.from({length:7},function(_,i){return A.addDays(ctx.td,i)}).map(function(d,i){
+      var f=fillOf(d,cap);
+      return '<button type="button" class="row rowbtn fl-r" data-dgo="resa|apercu"><span class="fl-d">'+(i===0?'Auj.':esc(A.dshort(d)))+'</span><span class="grow">'+(f.n?bar(f.pp,f.pp>=90).replace('margin:6px 0 4px','margin:0'):'<span class="muted">Fermé</span>')+'</span>'
+        +'<span class="fl-v num">'+(f.n?f.pp+' %':'')+'</span></button>';
+    }).join('');
+    return '<div class="card dwc"><div class="dwh"><h3>Remplissage à venir</h3></div>'+rows+'<p class="dwf muted">Pic de présence prévu par jour, d’après les réservations déjà prises (capacité '+cap+').</p></div>';
+  }
+
+  /* acomptes : réservations en ligne payées en partie, et acomptes encaissés en caisse sur 30 jours */
+  function depW(ctx){
+    if(!money())return null;
+    var td=ctx.td,from=A.addDays(td,-30),fromTs=new Date(from+'T00:00:00').getTime();
+    var web=(Array.isArray(A.S.web)?A.S.web:[]).filter(function(b){return b&&b.st==='ok'&&b.date>=td});
+    var paid=0,left=0,partial=0;
+    web.forEach(function(b){var p=b.paid?b.paid.a||0:0;paid+=p;left+=Math.max(0,(b.total||0)-p);if(p&&p<(b.total||0))partial++});
+    var dep=0,nd=0;
+    (A.S.sales||[]).forEach(function(s){if(!s||s.ts<fromTs)return;(s.lines||[]).forEach(function(l){if(/acompte|arrhes/i.test(l.name||'')){dep+=(l.ttc!=null?l.ttc:(l.price||0)*(l.qty||1));nd++}})});
+    if(!web.length&&!nd)return '<div class="card dwc"><div class="dwh"><h3>Acomptes</h3></div><div class="empty"><span class="empty-ic">'+ic('ticket')+'</span><b>Aucun acompte à suivre</b><p>Les acomptes encaissés en caisse et les paiements partiels de la réservation en ligne apparaissent ici.</p></div></div>';
+    return '<div class="card dwc"><div class="dwh"><h3>Acomptes</h3></div>'
+      +(nd?'<div class="dwv num">'+A.eur(dep)+'</div><p class="dwd muted">'+plural(nd,'acompte encaissé','acomptes encaissés')+' sur 30 jours (caisse)</p>':'')
+      +(web.length?'<p class="dwf"><b class="num">'+A.eur(left)+'</b> <span class="muted">à encaisser sur place pour '+plural(web.length,'réservation en ligne à venir','réservations en ligne à venir')+(paid?' · '+A.eur(paid)+' déjà payés'+(partial?' ('+plural(partial,'acompte','acomptes')+')':''):'')+'</span></p>':'')
+      +'</div>';
+  }
+
+  /* ventes par activité (catégorie du produit) */
+  function actW(ctx){
+    if(!money())return null;
+    var days=ACT==='1'?1:ACT==='30'?30:7,from=A.addDays(ctx.td,-(days-1)),fromTs=new Date(from+'T00:00:00').getTime();
+    var cat={},tot=0,names={};(A.CATS||[]).forEach(function(c){names[c.id]=c.name});
+    (A.S.sales||[]).forEach(function(s){
+      if(!s||s.ts<fromTs)return;
+      (s.lines||[]).forEach(function(l){var v=l.ttc!=null?l.ttc:(l.price||0)*(l.qty||1);var k=l.cat||'autre';var x=cat[k]||(cat[k]={ca:0,q:0});x.ca+=v;x.q+=l.qty||0;tot+=v});
+    });
+    var L=Object.keys(cat).map(function(k){return {k:k,n:names[k]||'Autre',ca:cat[k].ca,q:cat[k].q}}).filter(function(x){return x.ca!==0}).sort(function(a,b){return b.ca-a.ca}).slice(0,6);
+    var seg='<div class="seg" role="group" aria-label="Période">'+[['1','Auj.'],['7','7 jours'],['30','30 jours']].map(function(p){return '<button type="button" data-dact="'+p[0]+'" class="'+(ACT===p[0]?'on':'')+'">'+p[1]+'</button>'}).join('')+'</div>';
+    var body=L.length?L.map(function(x){var p=tot>0?Math.round(x.ca/tot*100):0;return '<div class="ac-r"><div class="gl-h"><b>'+esc(x.n)+'</b><span class="num">'+A.eur(x.ca)+' <span class="muted">· '+p+' %</span></span></div>'+bar(p,false)+'</div>'}).join('')
+      :'<div class="empty"><span class="empty-ic">'+ic('chart')+'</span><b>Pas de ventes sur cette période</b><p>La répartition apparaît dès les premiers encaissements.</p></div>';
+    return '<div class="card dwc"><div class="dwh"><h3>Ventes par activité</h3>'+seg+'</div>'+body+'</div>';
+  }
+
+  /* comparaisons : hier, semaine, mois et année précédente (à nombre de jours égal) */
+  function cmpW(ctx){
+    if(!money())return null;
+    var td=ctx.td,D=ctx.Dall,rows=[];
+    var add=function(lab,a,b,note){rows.push('<div class="gl cmp-r"><div class="gl-h"><b>'+lab+'</b><span class="num">'+(a.any?A.eur(a.t):'—')+'</span></div><p class="dwf muted">'+(b.any&&b.t>0&&a.any?dl(pct(a.t,b.t))+' par rapport '+note+' ('+A.eur(b.t)+')':'Pas d’historique pour comparer '+note+'.')+'</p></div>')};
+    var yd=A.addDays(td,-1);
+    add('Hier',sumDays(D,yd,yd),sumDays(D,A.addDays(yd,-7),A.addDays(yd,-7)),'au même jour la semaine d’avant');
+    var dow=(new Date(td+'T12:00:00').getDay()+6)%7,ws=A.addDays(td,-dow);
+    add('Cette semaine',sumDays(D,ws,td),sumDays(D,A.addDays(ws,-7),A.addDays(td,-7)),'à la semaine dernière, à ce jour');
+    var ms=td.slice(0,8)+'01',pm=shiftMonths(ms,-1),pe=shiftMonths(td,-1);
+    add('Ce mois-ci',sumDays(D,ms,td),sumDays(D,pm,pe),'au mois dernier, à ce jour');
+    var py=(+td.slice(0,4)-1)+td.slice(4),pys=(+ms.slice(0,4)-1)+ms.slice(4);
+    add('Ce mois-ci, un an avant',sumDays(D,ms,td),sumDays(D,pys,py),'à l’an dernier');
+    return '<div class="card dwc"><div class="dwh"><h3>Comparaisons</h3></div>'+rows.join('')+'</div>';
+  }
+
+  /* vue Direction : l'essentiel, en une colonne, pensée pour le téléphone — mêmes données, mêmes droits */
+  var dirKey=function(){return A.ME?'lago-dirmode-'+A.ME.id:null};
+  function dirOn(){try{var k=dirKey();return A.isAdmin()&&!!k&&localStorage.getItem(k)==='1'}catch(e){return false}}
+  function setDir(on){try{var k=dirKey();if(k){if(on)localStorage.setItem(k,'1');else localStorage.removeItem(k)}}catch(e){}}
+  var DIRORDER=['sales','goal','occ','fill','team','dep','actions'];
+
   /* ---------- widgets qui reprennent les blocs existants de l'accueil ---------- */
   function wrapNode(el,extra){
     if(!el)return null;
@@ -119,7 +249,7 @@ LAGO.register(function(A){
   }
 
   function build(m){
-    var td=A.today(),ctx={td:td,D:dayData(),o:openInfo(),has:{},health:null,sfbanBad:false};
+    var td=A.today(),ctx={td:td,D:dayData(),Dall:money()?caByDay():{},o:openInfo(),has:{},health:null,sfbanBad:false};
     /* 1. on détache les blocs de l'accueil d'origine */
     var cards=$$('.home > .card',m);
     var pick=function(f){var i=cards.findIndex(f);if(i<0)return null;return cards.splice(i,1)[0]};
@@ -148,6 +278,7 @@ LAGO.register(function(A){
     }
     var html={};
     html.sales=salesW(ctx);html.occ=occW(ctx);html.next=nextW(ctx);html.chart=chartW(ctx);
+    html.goal=goalW(ctx);html.fill=fillW(ctx);html.dep=depW(ctx);html.act=actW(ctx);html.cmp=cmpW(ctx);
     Object.keys(html).forEach(function(k){if(html[k])W[k]=html[k]});
     Object.keys(W).forEach(function(k){if(!W[k])delete W[k]});
     /* « à faire » vient en dernier : il ne répète pas ce qui a déjà son widget */
@@ -160,6 +291,10 @@ LAGO.register(function(A){
     return {W:W,ctx:ctx};
   }
 
+  function modeSeg(DIR){
+    if(!A.isAdmin())return '<span></span>';
+    return '<div class="seg dbd-mode" role="group" aria-label="Affichage"><button type="button" data-dbd="mode" data-v="grid" aria-pressed="'+!DIR+'" class="'+(DIR?'':'on')+'">Tableau de bord</button><button type="button" data-dbd="mode" data-v="dir" aria-pressed="'+DIR+'" class="'+(DIR?'on':'')+'">Direction</button></div>';
+  }
   function widgetEl(id,node,size,hidden,idx,n){
     var w=document.createElement('section');
     w.className='dw'+(hidden?' dw-off':'');w.dataset.w=id;w.dataset.s=size;
@@ -174,8 +309,13 @@ LAGO.register(function(A){
   }
 
   function draw(m,B){
-    var A0=arrange(Object.keys(B.W)),L=A0.L,grid=document.createElement('div');grid.className='dbd-grid';
-    A0.order.forEach(function(id){
+    var A0=arrange(Object.keys(B.W)),L=A0.L,grid=document.createElement('div'),DIR=dirOn();grid.className='dbd-grid'+(DIR?' dir':'');
+    if(DIR){
+      DIRORDER.forEach(function(id){if(B.W[id])grid.appendChild(widgetEl(id,B.W[id],'l'))});
+      /* les blocs de l'accueil d'origine qui ne font pas partie de la vue Direction ne doivent pas rester sous la grille */
+      Object.keys(B.W).forEach(function(id){var n=B.W[id];if(DIRORDER.indexOf(id)<0&&n&&typeof n!=='string'&&n.parentNode)n.parentNode.removeChild(n)});
+      A0.hide=[];EDIT=false;
+    }else A0.order.forEach(function(id){
       if(A0.hide.indexOf(id)>=0)return;
       grid.appendChild(widgetEl(id,B.W[id],sizeOf(id,L)));
     });
@@ -183,7 +323,7 @@ LAGO.register(function(A){
     var bar=document.createElement('div');bar.className='dbd-bar';
     bar.innerHTML=EDIT
       ?'<p class="muted dbd-hint">Glissez les blocs (ou utilisez les flèches), changez leur taille, masquez ceux qui ne vous servent pas.</p><div class="dbd-act"><button type="button" class="btn" data-dbd="reset">Réinitialiser</button><button type="button" class="btn primary" data-dbd="done">Terminé</button></div>'
-      :'<span></span><div class="dbd-act"><button type="button" class="btn" data-dbd="edit">'+ic('layout')+'Personnaliser</button></div>';
+      :modeSeg(DIR)+(DIR?'':'<div class="dbd-act"><button type="button" class="btn" data-dbd="edit">'+ic('layout')+'Personnaliser</button></div>');
     var tray='';
     if(EDIT&&hidden.length)tray='<div class="dbd-tray"><b>Blocs masqués</b>'+hidden.map(function(id){return '<button type="button" class="btn" data-dbd="show" data-w="'+id+'">'+ic('plus')+esc(TITLE[id]||id)+'</button>'}).join('')+'</div>';
     var anchor=$('.hero',m)||m.firstChild,sfb=$('.sfban',m);
@@ -218,20 +358,22 @@ LAGO.register(function(A){
     var g=$('.dbd-grid');if(!g)return null;
     var L=getL(),order=$$('.dw',g).map(function(e){return e.dataset.w}),size={};
     $$('.dw',g).forEach(function(e){size[e.dataset.w]=e.dataset.s});
-    var hide=(L.hide||[]).slice();
+    var hide=hideOf(L).slice();
     return {order:order,size:size,hide:hide};
   }
   function persist(patch){var L=getL();Object.keys(patch).forEach(function(k){L[k]=patch[k]});setL(L)}
   function rerender(){var m=$('#main');if(m&&A.view==='accueil'){var f=A.VIEWS&&A.VIEWS.accueil;if(f)f(m)}}
   function saveOrder(){
     var st=domState();if(!st)return;
-    var L=getL(),hidden=(L.hide||[]);
+    var L=getL(),hidden=hideOf(L);
     var all=st.order.concat(hidden.filter(function(h){return st.order.indexOf(h)<0}));
     persist({order:all,size:Object.assign({},L.size||{},st.size)});
   }
   document.addEventListener('click',function(e){
     var g=e.target.closest('[data-dgo]');
     if(g){var p=g.dataset.dgo.split('|');A.go(p[0],p[1]||'');return}
+    var ac=e.target.closest('[data-dact]');
+    if(ac){ACT=ac.dataset.dact==='1'?'1':ac.dataset.dact==='30'?'30':'7';rerender();return}
     var ch=e.target.closest('[data-dch]');
     if(ch){CH=ch.dataset.dch==='30'?'30':'7';rerender();return}
     var d=e.target.closest('[data-dbd]');
@@ -240,7 +382,9 @@ LAGO.register(function(A){
       if(a==='edit'){EDIT=true;rerender()}
       else if(a==='done'){EDIT=false;rerender()}
       else if(a==='reset'){resetL();rerender()}
-      else if(a==='show'){var L=getL();persist({hide:(L.hide||[]).filter(function(x){return x!==d.dataset.w})});rerender()}
+      else if(a==='show'){var L=getL();persist({hide:hideOf(L).filter(function(x){return x!==d.dataset.w})});rerender()}
+      else if(a==='mode'){setDir(d.dataset.v==='dir');rerender()}
+      else if(a==='goal'){goalForm()}
       return;
     }
     var c=e.target.closest('[data-dw]');
@@ -249,7 +393,7 @@ LAGO.register(function(A){
       if(act==='up'&&w.previousElementSibling&&w.previousElementSibling.classList.contains('dw'))grid.insertBefore(w,w.previousElementSibling);
       else if(act==='down'&&w.nextElementSibling&&w.nextElementSibling.classList.contains('dw'))grid.insertBefore(w.nextElementSibling,w);
       else if(act==='size'){w.dataset.s=NEXT[w.dataset.s]||'m';c.textContent=SLAB[w.dataset.s]}
-      else if(act==='hide'){var L2=getL(),h=(L2.hide||[]).slice();if(h.indexOf(id)<0)h.push(id);saveOrder();persist({hide:h});rerender();return}
+      else if(act==='hide'){var L2=getL(),h=hideOf(L2).slice();if(h.indexOf(id)<0)h.push(id);saveOrder();persist({hide:h});rerender();return}
       saveOrder();
       var f=c;if(act==='up'||act==='down'){f=w.querySelector('[data-dw="'+act+'"]');if(f)f.focus()}
     }

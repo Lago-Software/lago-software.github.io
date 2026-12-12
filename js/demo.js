@@ -198,6 +198,14 @@ LAGO.register(function (A) {
       });
     }
 
+    /* acomptes d'exemple pour les événements à venir (ligne « Acompte … », encaissée quelques jours avant) */
+    var dpp = S.products.filter(function (p) { return p.active && /acompte|arrhes/i.test(p.name); })[0];
+    if (dpp) S.events.filter(function (e) { return e.date > td; }).slice(0, 3).forEach(function (ev, i) {
+      var c = { lines: [{ pid: dpp.id, qty: 1 }], disc: { t: 'pct', v: 0 }, clientId: ev.clientId || null, rewardPal: null, event: null, slotDate: td, slotM: null };
+      var T = A.totals(c); if (!T.total) return;
+      S.sales.push(A.finalize(c, [{ m: 'card', amt: T.total }], Date.now() - (2 + i * 3) * 864e5, true));
+    });
+
     /* une suggestion de produit complémentaire d'exemple (désactivable dans Gestion › Suggestions) */
     var acc = park.concat(bar).filter(function (p) { return /chauss|gant|casque|gilet|eau|boisson/i.test(p.name); })[0] || park[0] || bar[0];
     S.settings.upsell = (act.length && acc && act[0].id !== acc.id)
