@@ -338,6 +338,44 @@ h2.t .tot{margin-left:auto;flex:none;font-family:var(--fb);font-weight:800;font-
   #snd{white-space:nowrap;font-size:1.1rem}
 }
 @media (prefers-reduced-motion:reduce){#bg i,.tk,.row.hot,.row.hot .cd span,.row.hot .dot svg,.hb::before,.nw,.wv svg,#ov .big::before,#ov .big::after,#ov .big svg{animation:none!important}.mnc,.pgd i{transition:none!important}}
+
+/* ---------- bowling : les pistes en direct (v168) ---------- */
+#tv.kp{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);grid-template-areas:"top top" "ln sd" "tk tk"}
+#tv.kp.notk{grid-template-areas:"top top" "ln sd"}
+.cln{grid-area:ln}
+.lgrid{flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(var(--lc),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.85rem}
+.lane{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:.4rem;min-height:0;min-width:0;padding:.9rem 1rem;border-radius:1.1rem;border:1px solid var(--line);background:var(--card);overflow:hidden}
+.lane .lh{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.lane .lno{font-family:var(--fd);font-weight:800;font-size:2.6rem;line-height:1;letter-spacing:-.04em}
+.lane .lst{font-weight:800;font-size:1.05rem;text-transform:uppercase;letter-spacing:.06em;padding:.3rem .7rem;border-radius:999px;white-space:nowrap}
+.lane .lt{font-family:var(--fd);font-weight:800;font-size:1.55rem;line-height:1.1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane .ls{font-size:1.1rem;color:var(--mut);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane .lbar{height:.55rem;border-radius:999px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.lane .lbar i{display:block;height:100%;width:calc(var(--p,1)*100%);background:var(--orange);border-radius:999px;transition:width 1s linear}
+.lane.free{background:linear-gradient(180deg,rgba(28,133,83,.10),rgba(28,133,83,.04));border-color:rgba(28,133,83,.35)}
+.lane.free .lst{background:rgba(28,133,83,.14);color:var(--ok)}
+.lane.free .lno{color:var(--ok)}
+.lane.on{background:var(--peach);border-color:rgba(247,99,0,.35)}
+.lane.on .lst{background:rgba(247,99,0,.16);color:var(--orange-d)}
+.lane.on.end .lbar i{animation:lpulse 1s ease-in-out infinite alternate}
+@keyframes lpulse{to{opacity:.45}}
+.lane.soon{background:var(--sky-soft);border-color:var(--sky-line)}
+.lane.soon .lst{background:rgba(49,172,240,.18);color:var(--blue)}
+.lane.blk,.lane.off{background:repeating-linear-gradient(135deg,var(--soft) 0 .7rem,transparent .7rem 1.4rem);color:var(--mut)}
+.lane.blk .lst,.lane.off .lst{background:var(--soft);color:var(--mut);box-shadow:inset 0 0 0 1px var(--line)}
+.lane.off .lno{text-decoration:line-through;text-decoration-thickness:.18rem}
+.th-dark .lane.free{background:rgba(31,164,99,.2);border-color:rgba(95,211,154,.45)}
+.th-dark .lane.free .lno,.th-dark .lane.free .lst{color:#7BE0AE}.th-dark .lane.free .lst{background:rgba(95,211,154,.16)}
+.th-dark .lane.on{background:rgba(247,99,0,.2);border-color:rgba(255,162,92,.45)}
+.lkey{display:flex;gap:1.2rem;flex-wrap:wrap;margin:.9rem 0 0;font-size:1.05rem;color:var(--mut);font-weight:700}
+.lkey i{display:inline-block;width:.9rem;height:.9rem;border-radius:.3rem;margin-right:.4rem;vertical-align:-.1rem}
+.nfl{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.nfl div{display:flex;align-items:baseline;justify-content:space-between;gap:.8rem;padding:.55rem .9rem;border-radius:.9rem;background:var(--soft);font-size:1.3rem;font-weight:700}
+.nfl b{font-family:var(--fd);font-weight:800;font-size:1.55rem}
+@media (orientation:portrait){
+  #tv.kp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,2fr) minmax(0,1fr) auto;grid-template-areas:"top" "ln" "sd" "tk"}
+  #tv.kp.notk{grid-template-rows:auto minmax(0,2fr) minmax(0,1fr);grid-template-areas:"top" "ln" "sd"}
+}
 </style>
 </head>
 <body class="th-light">
@@ -411,6 +449,14 @@ const durL=d=>d<60?d+' min':(d%60?Math.floor(d/60)+' h '+pad(d%60):(d/60)+' h');
 function left(sec){sec=Math.max(0,Math.round(sec));if(sec>=3600)return Math.floor(sec/3600)+' h '+pad(Math.floor(sec%3600/60));return pad(Math.floor(sec/60))+':'+pad(sec%60)}
 
 /* ---------- données reçues : nettoyage strict ---------- */
+/* bowling : occupation des pistes du jour, sans aucun nom — [piste (à partir de 0), début, durée, joueurs par piste, 1 = blocage] */
+function plClean(p,N){
+  if(!p||typeof p!=='object')return null;
+  const n=N(p.n,1,60,0);if(!n)return null;
+  const off=(Array.isArray(p.off)?p.off:[]).slice(0,60).map(x=>N(x,0,n-1,-1)).filter(x=>x>=0);
+  const it=(Array.isArray(p.it)?p.it:[]).slice(0,600).map(a=>Array.isArray(a)?[N(a[0],0,n-1,-1),N(a[1],0,1439,-1),N(a[2],1,720,-1),N(a[3],0,99,0),a[4]===1?1:0]:null).filter(a=>a&&a[0]>=0&&a[1]>=0&&a[2]>0);
+  return{n,off,it};
+}
 function clean(o){
   if(!o||typeof o!=='object'||o.v!==1)return null;
   if(o.off===true)return{v:1,off:true,t:+o.t||0};   /* écran désactivé dans Lago */
@@ -424,11 +470,11 @@ function clean(o){
     qty:u.qty!==false,warn:N(u.warn,1,30,DEF.warn),win:N(u.win,5,180,DEF.win),done:N(u.done,1,60,DEF.done),snd:SNDS.includes(u.snd)?u.snd:DEF.snd,ann:u.ann!==false,voice:u.voice===true};
   const x=o.x===true;
   const brh=Array.isArray(o.brh)&&o.brh.length>=25&&o.brh.length<=30&&o.brh.every(x=>Array.isArray(x)&&HEX.test(x[1]||''))?o.brh.map(x=>[S(x[0],20)||'—',x[1]]):null;
-  const k=['s','r','a'].includes(o.k)?o.k:'s',mn=[];let mc=0;
+  const pl=o.k==='p'?plClean(o.pl,N):null,k=['s','r','a'].includes(o.k)?o.k:o.k==='p'&&pl?'p':'s',mn=[];let mc=0;
   if(Array.isArray(o.mn))for(const g of o.mn.slice(0,14)){if(!Array.isArray(g)||!Array.isArray(g[1]))continue;const L=[];for(const x of g[1].slice(0,40)){if(mc>=160||!Array.isArray(x))continue;const nm=S(x[0],60);if(!nm)continue;L.push([nm,N(x[1],0,10000000,0),N(x[2],0,720,0)]);mc++}if(L.length)mn.push([S(g[0],40),L])}
   let qr=null;if(o.qr&&typeof o.qr==='object'){const n=N(o.qr.n,21,97,0),d=typeof o.qr.d==='string'&&o.qr.d.length<80000&&/^(M\d{1,2} \d{1,2}h\d{1,2}v1h-\d{1,2}z)+$/.test(o.qr.d)?o.qr.d:'';if(n&&d)qr={n,d,l:S(o.qr.l,60),t:S(o.qr.t,60)}}
   const vp=S(o.vc&&o.vc.p,20)||'personne',vc={p:vp,pp:S(o.vc&&o.vc.pp,24)||vp+'s'};
-  return{v:1,k,mi:['fork','tag','bag'].includes(o.mi)?o.mi:(k==='a'?'tag':'fork'),av:o.av===undefined?ui.qty:o.av===true,ln:o.ln===true,mn,qr,fl:N(o.fl,5,240,30),vc,cap:N(o.cap,0,100000,0),brh,bm:o.bm==='text'?'text':'color',bw:S(o.bw,20)||'Partie',st:[10,15,20,30,45,60,90,120].includes(+o.st)?+o.st:15,t:+o.t||0,d:/^\d{4}-\d{2}-\d{2}$/.test(o.d||'')?o.d:'',tz,n:S(o.n,80),it,br,x,o:x?null:N(o.o,0,1440,null),c:x?null:N(o.c,0,1440,null),ui,lg:/^[a-f0-9]{8,64}$/.test(o.lg||'')?o.lg:''};
+  return{v:1,k,pl,mi:['fork','tag','bag'].includes(o.mi)?o.mi:(k==='a'||k==='p'?'tag':'fork'),av:o.av===undefined?ui.qty:o.av===true,ln:o.ln===true,mn,qr,fl:N(o.fl,5,240,30),vc,cap:N(o.cap,0,100000,0),brh,bm:o.bm==='text'?'text':'color',bw:S(o.bw,20)||'Partie',st:[10,15,20,30,45,60,90,120].includes(+o.st)?+o.st:15,t:+o.t||0,d:/^\d{4}-\d{2}-\d{2}$/.test(o.d||'')?o.d:'',tz,n:S(o.n,80),it,br,x,o:x?null:N(o.o,0,1440,null),c:x?null:N(o.c,0,1440,null),ui,lg:/^[a-f0-9]{8,64}$/.test(o.lg||'')?o.lg:''};
 }
 
 /* ---------- signature ---------- */
@@ -678,6 +724,7 @@ function main(M){
   NOW_K=new Set();
   if(DATA.k==='r')return mainR(M);
   if(DATA.k==='a')return mainA(M);
+  if(DATA.k==='p')return mainP(M);
   const ui=M.ui,D=DATA;
   let occ='';
   if(ui.qty&&M.today){
@@ -754,6 +801,45 @@ function rdvCard(M){
     ...nx.slice(0,6).map((x,i)=>`<div class="rv${i?'':' nx'}${nw('n'+x.s+'|'+x.u)}"><b class="tm num">${hm(x.s)}</b><div class="lb"><b>${durL(x.u)}</b><small>${i?'À venir':'Prochain'}${q(x)}</small></div><span class="in num">dans ${X('in',x.s*60,left(x.s*60-now))}</span></div>`)].slice(0,6);
   const body=rows.length?`<div class="rvs">${rows.join('')}</div>`:`<p class="empty">${M.today?'Plus de rendez-vous aujourd’hui.':'Aucun rendez-vous pour le moment.'}</p>`;
   return`<div class="card grow"><h2 class="t"><span class="ic o">${IC2.cal}</span><span class="tx">${esc(ui.t1)}</span></h2>${body}</div>`;
+}
+/* ---------- bowling : chaque piste en direct ---------- */
+const SOON=20;   /* une réservation qui commence dans moins de 20 min : la piste est annoncée « réservée » */
+function laneOf(D,k,nowM){
+  if(D.pl.off.includes(k))return{st:'off'};
+  const L=D.pl.it.filter(a=>a[0]===k).sort((a,b)=>a[1]-b[1]);
+  const cur=L.find(a=>a[1]<=nowM&&nowM<a[1]+a[2]);
+  if(cur){let e=cur[1]+cur[2];if(cur[4]){for(const a of L)if(a[4]&&a[1]<=e&&a[1]+a[2]>e)e=a[1]+a[2];return{st:'blk',e}}return{st:'on',s:cur[1],e,p:cur[3]}}
+  const nx=L.find(a=>a[1]>nowM);
+  if(nx&&nx[1]-nowM<=SOON)return nx[4]?{st:'blk',s:nx[1],e:nx[1]+nx[2],soon:true}:{st:'soon',s:nx[1],p:nx[3]};
+  return{st:'free',until:nx?nx[1]:null};
+}
+function lanesModel(M){
+  const D=DATA,nowM=Math.floor(M.now/60),open=openInfo(M).cl==='on';
+  const L=Array.from({length:D.pl.n},(_,k)=>Object.assign({k},M.today?laneOf(D,k,nowM):{st:'free',until:null}));
+  const free=open?L.filter(x=>x.st==='free').length:0;
+  /* prochaines pistes qui se libèrent (sans réservation juste derrière) */
+  const nx=L.filter(x=>x.st==='on').map(x=>{const after=D.pl.it.filter(a=>a[0]===x.k&&a[1]>=x.e).sort((a,b)=>a[1]-b[1])[0];return{k:x.k,e:x.e,until:after?after[1]:null}}).filter(x=>x.until==null||x.until-x.e>=30).sort((a,b)=>a.e-b.e).slice(0,4);
+  return{L,free,nx,open};
+}
+function laneCard(x,M){
+  const qty=M.ui.qty,pl=n=>n+' joueur'+(n>1?'s':'');
+  if(x.st==='on'){const endSoon=x.e*60-M.now<=300;return`<div class="lane on${endSoon?' end':''}" style="--p:1"><div class="lh"><span class="lno num">${x.k+1}</span><span class="lst">En jeu</span></div><div><div class="lt num">fin ${hm(x.e)}</div><div class="ls num">reste ${X('cd',x.e*60,left(x.e*60-M.now))}${qty&&x.p?' · '+pl(x.p):''}</div></div><div class="lbar" data-p="${x.s*60}:${x.e*60}"><i></i></div></div>`}
+  if(x.st==='soon')return`<div class="lane soon"><div class="lh"><span class="lno num">${x.k+1}</span><span class="lst">Réservée</span></div><div><div class="lt num">à ${hm(x.s)}</div><div class="ls num">dans ${X('in',x.s*60,left(x.s*60-M.now))}${qty&&x.p?' · '+pl(x.p):''}</div></div></div>`;
+  if(x.st==='blk')return`<div class="lane blk"><div class="lh"><span class="lno num">${x.k+1}</span><span class="lst">Bloquée</span></div><div><div class="lt num">${x.soon?'dès '+hm(x.s):'jusqu’à '+hm(x.e)}</div><div class="ls num">${x.soon?'jusqu’à '+hm(x.e):'&nbsp;'}</div></div></div>`;
+  if(x.st==='off')return`<div class="lane off"><div class="lh"><span class="lno num">${x.k+1}</span><span class="lst">Hors service</span></div><div class="ls">&nbsp;</div></div>`;
+  return`<div class="lane free"><div class="lh"><span class="lno num">${x.k+1}</span><span class="lst">Libre</span></div><div><div class="lt num">${x.until!=null?'jusqu’à '+hm(x.until):M.today&&DATA.c!=null?'jusqu’à '+hm(DATA.c):'&nbsp;'}</div></div></div>`;
+}
+function mainP(M){
+  const ui=M.ui,D=DATA,Z=lanesModel(M),n=D.pl.n,pt=innerHeight>innerWidth,lc=pt?(n<=3?n:n<=12?3:n<=20?4:n<=30?5:6):(n<=4?n:n<=12?4:n<=20?5:n<=30?6:8);
+  const lanes=`<div class="card grow" style="display:flex;flex-direction:column"><h2 class="t"><span class="ic o">${IC2.cal}</span><span class="tx">${esc(ui.t1)}</span>${Z.open?`<span class="tot num">${Z.free} / ${n} libre${Z.free>1?'s':''}</span>`:''}</h2>
+    <div class="lgrid" style="--lc:${lc}">${Z.L.map(x=>laneCard(x,M)).join('')}</div>
+    <div class="lkey"><span><i style="background:var(--ok)"></i>Libre</span><span><i style="background:var(--orange)"></i>En jeu</span><span><i style="background:var(--sky)"></i>Réservée bientôt</span><span><i style="background:var(--ghost)"></i>Bloquée ou hors service</span></div></div>`;
+  const oi=openInfo(M);let wb='';
+  if(M.today&&oi.cl==='on')wb=(Z.free>0?`<div class="av"><b class="num">${Z.free}</b><span>piste${Z.free>1?'s':''} libre${Z.free>1?'s':''}<br><small>maintenant</small></span></div>`:'<div class="av full"><b>Complet</b><span>pour le moment</span></div>')
+    +(Z.nx.length?`<p class="sub">Prochaines pistes libres</p><div class="nfl">${Z.nx.map(x=>`<div><span>Piste ${x.k+1}</span><b class="num">${hm(x.e)}</b></div>`).join('')}</div>`:'');
+  else wb=closedAv(M);
+  const walk=`<div class="card${D.mn.length||D.qr?'':' grow'}" style="flex:none"><h2 class="t"><span class="ic g">${IC2.clock}</span><span class="tx">Sans réservation ?</span></h2>${wb}</div>`;
+  return`<div id="tv" class="kp${ui.tick?'':' notk'}">${topBar(M,ostOf(M))}<section class="col cln">${lanes}</section><section class="col csd">${walk}${D.mn.length?menuCard(ui.t2,1,IC2.tag):''}${D.qr?qrCard(D.qr,1):''}</section>${tickOf(ui)}</div>`;
 }
 function mainR(M){
   const ui=M.ui,D=DATA;
@@ -912,17 +998,18 @@ function demoData(){
   DEMO={off:(11*3600+58*60+40-P0)*1000};
   const tz=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return 'Europe/Paris'}})();
   const d=(()=>{const n=new Date(Date.now()+DEMO.off);return n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate())})();
-  const k=['s','r','a'].includes(o.k)?o.k:'s';
-  const IT={s:[[600,90,14],[660,60,8],[705,60,17],[690,60,6],[675,120,9],[720,60,12],[720,90,5],[735,60,10],[750,60,7],[600,60,11]],
+  const k=['s','r','a','p'].includes(o.k)?o.k:'s';
+  const PL={n:(o.pl&&+o.pl.n)||10,off:o.pl&&Array.isArray(o.pl.off)?o.pl.off:[7],it:[[0,690,80,4,0],[1,700,60,3,0],[2,705,60,3,0],[3,720,70,5,0],[4,660,120,0,1],[6,725,50,5,0],[8,640,85,4,0],[9,715,100,5,0]]};
+  const IT={p:[],s:[[600,90,14],[660,60,8],[705,60,17],[690,60,6],[675,120,9],[720,60,12],[720,90,5],[735,60,10],[750,60,7],[600,60,11]],
     r:[[690,90,4],[705,90,2],[715,90,6],[720,90,4],[735,90,3],[750,90,2],[780,90,4],[795,90,5],[1170,90,4],[1185,90,6]],
     a:[[540,45,1],[600,60,1],[660,45,1],[690,45,1],[705,30,1],[705,60,1],[735,45,1],[750,30,1],[810,90,1],[840,30,1],[870,45,1],[930,60,1],[975,30,1]]}[k];
-  const MN={r:[['Entrées',[['Soupe du jour',700,0],['Salade de chèvre chaud',1050,0],['Terrine maison',900,0],['Œuf parfait, crème de champignons',1100,0]]],['Plats',[['Plat du jour',1450,0],['Entrecôte, frites maison',2400,0],['Pavé de saumon, riz noir',2100,0],['Risotto aux cèpes',1800,0],['Burger du chef',1700,0]]],['Desserts',[['Café gourmand',850,0],['Moelleux au chocolat',750,0],['Tarte du moment',700,0]]],['Boissons',[['Limonade artisanale',450,0],['Verre de vin',550,0],['Bière pression',500,0],['Café',220,0]]]],
+  const MN={p:[['Parties',[['Partie de bowling, par joueur',550,0],['Partie enfant (– 12 ans), par joueur',450,0],['Partie après 18 h, par joueur',650,0]]],['Formules',[['Anniversaire enfant, par enfant',1100,0],['Bowling à volonté',2200,0]]]],r:[['Entrées',[['Soupe du jour',700,0],['Salade de chèvre chaud',1050,0],['Terrine maison',900,0],['Œuf parfait, crème de champignons',1100,0]]],['Plats',[['Plat du jour',1450,0],['Entrecôte, frites maison',2400,0],['Pavé de saumon, riz noir',2100,0],['Risotto aux cèpes',1800,0],['Burger du chef',1700,0]]],['Desserts',[['Café gourmand',850,0],['Moelleux au chocolat',750,0],['Tarte du moment',700,0]]],['Boissons',[['Limonade artisanale',450,0],['Verre de vin',550,0],['Bière pression',500,0],['Café',220,0]]]],
     a:[['Femme',[['Coupe femme',4500,45],['Coupe femme cheveux longs',5500,60],['Brushing court',2500,30],['Brushing long',3500,45],['Couleur',5500,60],['Mèches',7500,90]]],['Homme',[['Coupe homme',2500,30],['Coupe et barbe',3500,45],['Taille de barbe',1500,15]]],['Enfant',[['Coupe enfant',1800,30]]]]};
-  const TK={s:'Bienvenue ! Chaussettes antidérapantes obligatoires · Anniversaires : réservez à l’accueil · Wifi gratuit',r:'Menu du jour à 14,50 € · Terrasse ouverte · Privatisation sur demande',a:'Offre étudiants -20 % le mardi · Cartes cadeaux disponibles'};
-  const T3={r:{t1:'La carte',t2:'Aujourd’hui',t3:'Réservez une table'},a:{t1:'Prochains rendez-vous',t2:'Nos prestations',t3:'Prenez rendez-vous'},s:{}};
-  const DH={s:[600,1140],r:[690,1380],a:[540,1140]}[k];
-  const c=clean({v:1,t:Date.now(),d,tz,n:o.n||{s:'Parc de démonstration',r:'Restaurant de démonstration',a:'Salon de démonstration'}[k],it:IT,br:o.br,brh:o.brh,bm:o.bm,bw:o.bw,st:o.st,cap:o.cap||{s:200,r:40,a:4}[k],o:DH[0],c:DH[1],ui:Object.assign({},DEF,{tick:TK[k]},T3[k],o.ui||{}),lg:'',
-    k,ln:o.ln,mn:Array.isArray(o.mn)?o.mn:(MN[k]||[]),qr:o.qr,fl:o.fl||(k==='r'?60:30),vc:o.vc||{p:k==='r'?'couvert':k==='a'?'client':'personne'}});
+  const TK={p:'Location de chaussures comprise · Anniversaires : réservez à l’accueil · Bar ouvert tous les jours',s:'Bienvenue ! Chaussettes antidérapantes obligatoires · Anniversaires : réservez à l’accueil · Wifi gratuit',r:'Menu du jour à 14,50 € · Terrasse ouverte · Privatisation sur demande',a:'Offre étudiants -20 % le mardi · Cartes cadeaux disponibles'};
+  const T3={p:{t1:'Nos pistes',t2:'Nos tarifs',t3:'Réservez vos pistes'},r:{t1:'La carte',t2:'Aujourd’hui',t3:'Réservez une table'},a:{t1:'Prochains rendez-vous',t2:'Nos prestations',t3:'Prenez rendez-vous'},s:{}};
+  const DH={p:[600,1440],s:[600,1140],r:[690,1380],a:[540,1140]}[k];
+  const c=clean({v:1,t:Date.now(),d,tz,n:o.n||{s:'Parc de démonstration',r:'Restaurant de démonstration',a:'Salon de démonstration',p:'Bowling de démonstration'}[k],pl:k==='p'?PL:undefined,it:IT,br:o.br,brh:o.brh,bm:o.bm,bw:o.bw,st:o.st,cap:o.cap||{s:200,r:40,a:4,p:0}[k],o:DH[0],c:DH[1],ui:Object.assign({},DEF,{tick:TK[k]},T3[k],o.ui||{}),lg:'',
+    k,ln:o.ln,mn:Array.isArray(o.mn)?o.mn:(MN[k]||[]),qr:o.qr,fl:o.fl||(k==='r'?60:30),vc:o.vc||{p:k==='r'?'couvert':k==='a'?'client':k==='p'?'joueur':'personne'}});
   if(typeof o.logo==='string'&&IMGOK.test(o.logo)&&o.logo.length<2000000)setLogo(o.logo,typeof o.logoD==='string'&&IMGOK.test(o.logoD)&&o.logoD.length<2000000?o.logoD:'');
   return c;
 }

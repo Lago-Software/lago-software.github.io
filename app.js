@@ -5637,7 +5637,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v167';
+const LAGO_V='v168';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -12434,11 +12434,12 @@ const TV_DEF=()=>({on:false,k:'',pub:null,priv:null,th:'light',t1:'',t2:'',t3:''
 const TV_TXT={t1:'Prochains départs',t2:'En piste',t3:'Terminé',m3:'Merci de quitter les pistes'};
 /* v93 : l'écran s'adapte au métier — s : loisirs (sessions, bracelets) · r : restaurant (carte, places) · a : salon (rendez-vous, tarifs) */
 const tvTplId=()=>(S.settings.tpl&&S.settings.tpl.id)||'';
-function tvKind(t){t=t||tvCfg();if(t.mode==='s'||t.mode==='r'||t.mode==='a')return t.mode;const id=tvTplId();return id==='restaurant'||id==='boutique'?'r':id==='coiffeur'||id==='institut-de-beaute'?'a':'s'}
+function tvKind(t){t=t||tvCfg();if(t.mode==='p')return piOn()?'p':'s';if(t.mode==='s'||t.mode==='r'||t.mode==='a')return t.mode;if(piOn())return 'p';const id=tvTplId();return id==='restaurant'||id==='boutique'?'r':id==='coiffeur'||id==='institut-de-beaute'?'a':'s'}
 function tvTxtDef(k){
   k=k||tvKind();const id=tvTplId(),park=!id||id==='parc-trampoline';
   if(k==='r')return id==='boutique'?{t1:'Nos produits',t2:'Aujourd’hui',t3:'Retrouvez-nous en ligne',m3:''}:{t1:'La carte',t2:'Aujourd’hui',t3:'Réservez une table',m3:''};
   if(k==='a'){const d=tv('departs');return{t1:/départ/i.test(d)?'Prochains rendez-vous':d,t2:'Nos prestations',t3:'Prenez rendez-vous',m3:''}}
+  if(k==='p')return{t1:'Nos pistes',t2:'Nos tarifs',t3:'Réservez vos pistes',m3:''};
   return{t1:tv('departs'),t2:park?'En piste':'En cours',t3:'Terminé',m3:park?'Merci de quitter les pistes':'Merci de rejoindre l’accueil'};
 }
 /* rubriques du catalogue affichables (catégorie › sous-catégorie), dans l'ordre de la caisse */
@@ -12451,7 +12452,7 @@ function tvGroups(){
   });
   return out;
 }
-function tvMenuSel(t,k){t=t||tvCfg();k=k||tvKind(t);const G=tvGroups();if(Array.isArray(t.mg)&&(t.mgT||'')===tvTplId()&&(t.mgK||k)===k)return G.filter(g=>t.mg.includes(g.key));const cats=k==='r'?(tvTplId()==='boutique'?['park','bar','event']:['park','bar']):k==='a'?['park']:[];return G.filter(g=>cats.includes(g.cat))}
+function tvMenuSel(t,k){t=t||tvCfg();k=k||tvKind(t);const G=tvGroups();if(Array.isArray(t.mg)&&(t.mgT||'')===tvTplId()&&(t.mgK||k)===k)return G.filter(g=>t.mg.includes(g.key));const cats=k==='r'?(tvTplId()==='boutique'?['park','bar','event']:['park','bar']):k==='a'||k==='p'?['park']:[];return G.filter(g=>cats.includes(g.cat))}
 function tvMenu(t,k){let n=0;return tvMenuSel(t,k).slice(0,14).map(g=>[String(g.title).slice(0,40),g.ps.filter(()=>n++<160).slice(0,40).map(p=>[String(p.name).slice(0,60),Math.max(0,Math.round(+p.price)),k==='a'&&+p.dur>0?Math.min(720,Math.round(+p.dur)):0])]).filter(g=>g[1].length)}
 function tvFl(t,k){if(k==='r')return 60;if(k==='a'){const d=tvMenuSel(t,k).flatMap(g=>g.ps).map(p=>+p.dur||0).filter(x=>x>=5);return d.length?Math.min(240,Math.min(...d)):30}return 30}
 const tvQrOn=(t,k)=>{t=t||tvCfg();return t.qrOn==null?(k||tvKind(t))!=='s':!!t.qrOn};
@@ -12464,7 +12465,15 @@ function tvQr(t,k){
   let l='';if(u!==tvLagoLink()){try{const U=new URL(u);l=(U.host.replace(/^www\./,'')+(U.pathname.length>1?U.pathname.replace(/\/$/,''):'')).slice(0,40)}catch(e){}}
   const ui=tvUi(t);return{n,d,l,t:k==='s'?'Réservez en ligne':ui.t3};
 }
-function tvMore(t){const k=tvKind(t);return{k,mi:k==='a'?'tag':tvTplId()==='boutique'?'bag':'fork',av:!!t.qty&&(+S.settings.cap||0)>0&&tvTplId()!=='boutique',ln:!!t.lgn,mn:k==='s'?[]:tvMenu(t,k),qr:tvQr(t,k),fl:tvFl(t,k),vc:{p:NOUN(),pp:PLUR()}}}
+/* v168 : écran TV d'un bowling — pour chaque piste : [piste, début, durée, joueurs par piste, 1 si blocage].
+   Aucune donnée client : ni nom, ni téléphone, comme pour les autres écrans. */
+function tvPl(){
+  const c=piCfg(),ds=today(),it=[],N=(v,lo,hi,d)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=lo&&v<=hi?v:d};
+  (S.pistesRes||[]).forEach(r=>{if(r.date!==ds)return;(r.lanes||[]).forEach(k=>it.push([N(k,0,59,0),N(r.start,0,1439,0),N(r.dur,1,720,60),r.blk?0:N(r.ppl||Math.ceil((+r.people||0)/Math.max(1,(r.lanes||[]).length)),0,99,0),r.blk?1:0]))});
+  webArr().forEach(b=>{if(b.date!==ds||!b.pi||!(b.st==='ok'||b.st==='full'||b.st==='done'))return;b.pi.lanes.forEach(k=>it.push([N(k,0,59,0),N(b.start,0,1439,0),N(b.pi.dur,1,720,60),N(b.pi.ppl,0,99,0),0]))});
+  return{n:c.n,off:c.off.slice(0,60),it:it.sort((a,b)=>a[1]-b[1]||a[0]-b[0]).slice(0,600)};
+}
+function tvMore(t){const k=tvKind(t);return{k,...(k==='p'?{pl:tvPl()}:{}),mi:k==='a'||k==='p'?'tag':tvTplId()==='boutique'?'bag':'fork',av:!!t.qty&&(+S.settings.cap||0)>0&&tvTplId()!=='boutique',ln:!!t.lgn,mn:k==='s'?[]:tvMenu(t,k),qr:tvQr(t,k),fl:tvFl(t,k),vc:{p:NOUN(),pp:PLUR()}}}
 /* luminosité d'un logo (aperçu des réglages : pastille claire/foncée comme sur la télé) */
 const TVLUM={};
 function tvLum(src){
@@ -12608,21 +12617,24 @@ function vSetTv(m){
   const tpl=S.settings.tpl&&tplGet(S.settings.tpl.id),tplL=tpl?tpl.label:'Parc de trampolines';
   const intro={s:'Une télé ou une tablette à l’accueil affiche en direct les sessions en cours avec leur compte à rebours, les prochains départs et les sessions terminées. Un carillon et une annonce vocale préviennent à chaque fin de session : vos clients savent quand sortir, l’équipe n’a plus à le crier.',
     r:tvTplId()==='boutique'?'Une télé en vitrine ou en boutique affiche vos produits avec leurs prix, en pages qui défilent seules, vos horaires et un QR code vers votre site. Elle se met à jour toute seule : changez un prix dans Lago, la télé suit.':'Une télé en salle ou en vitrine affiche votre carte avec les prix, les places disponibles et un QR code pour réserver une table. Elle se met à jour toute seule : changez un prix dans Lago, la télé suit.',
-    a:'Une télé ou une tablette dans le salon affiche les rendez-vous du jour (sans aucun nom), vos prestations avec leurs tarifs, les prochains créneaux libres et un QR code pour prendre rendez-vous.'}[k];
+    a:'Une télé ou une tablette dans le salon affiche les rendez-vous du jour (sans aucun nom), vos prestations avec leurs tarifs, les prochains créneaux libres et un QR code pour prendre rendez-vous.',
+    p:'Une télé à l’accueil ou au-dessus des pistes affiche chaque piste en direct : libre, en jeu avec le temps restant et l’heure de fin, réservée bientôt, bloquée ou hors service. Les clients sans réservation voient tout de suite les pistes libres et les prochaines qui se libèrent, avec vos tarifs et un QR code pour réserver. Aucun nom n’est affiché.'}[k];
   const lg=tvLogoSrc(),ld=tvLogoDSrc(),li=lg?tvLum(lg):null,box=li&&li.o>=.95;
   const plL=!!(li&&!box&&li.l>.82),plD=!!(lg&&!ld&&(!li||(!box&&li.l<.55)));
   const titles={s:[['t2','Titre des sessions en cours'],['t1','Titre des départs'],['t3','Titre des sessions terminées'],['m3','Message de fin',140]],
     r:[['t1','Titre de la carte'],['t2','Titre de la colonne du jour'],['t3','Titre du QR code']],
-    a:[['t1','Titre des rendez-vous'],['t2','Titre des prestations'],['t3','Titre du QR code']]}[k];
+    a:[['t1','Titre des rendez-vous'],['t2','Titre des prestations'],['t3','Titre du QR code']],
+    p:[['t1','Titre des pistes'],['t2','Titre des tarifs'],['t3','Titre du QR code']]}[k];
   const tf=titles.map(([id,l,mx])=>tvTxt(id,l,t[id],mx||60,D[id]));
   const rowsOf=L=>{let h='';for(let i=0;i<L.length;i+=2)h+=`<div class="g2">${L[i]}${L[i+1]||'<div></div>'}</div>`;return h};
-  const qtyL={s:'Afficher le nombre de personnes',r:'Afficher les places disponibles',a:'Afficher les créneaux libres'}[k];
+  const qtyL={s:'Afficher le nombre de personnes',r:'Afficher les places disponibles',a:'Afficher les créneaux libres',p:'Afficher le nombre de joueurs sur chaque piste'}[k];
   const G=tvGroups(),sel=new Set(tvMenuSel(t,k).map(g=>g.key));
   const qu=tvQrUrl(t),qon=tvQrOn(t,k),qm=qon&&qu?tvQr(t,k):null,lagoQ=qu&&qu===tvLagoLink();
   const qmsg=!qon?'':!qu?'Aucun lien : indiquez l’adresse de la page de réservation de votre site, ou activez la réservation en ligne de Lago.':!qm?'Ce lien est trop long pour un QR code : indiquez une adresse plus courte.':lagoQ?'Le QR code mène à votre page de réservation Lago.':'Le QR code mène à <b>'+esc(qm.l||qu)+'</b>.';
   const see={s:'<li><b>En piste</b> : une couleur de bracelet (ou une heure de départ) par ligne, avec le compte à rebours. La prochaine fin grossit et clignote.</li><li><b>Prochains départs</b> : l’heure, la couleur à porter et le nombre de personnes.</li><li><b>Terminé</b> : les sessions à faire sortir, avec votre message.</li><li>Votre logo, l’horloge, la jauge des présents, le texte défilant, et un écran plein à chaque fin de session.</li>',
     r:'<li><b>La carte</b> : vos plats et boissons avec leurs prix, en pages qui défilent seules.</li><li><b>Aujourd’hui</b> : ouvert ou fermé, et les places disponibles maintenant et dans la journée.</li><li><b>QR code</b> : vos clients réservent une table depuis leur téléphone.</li><li>Votre logo, l’horloge et le texte défilant.</li>',
-    a:'<li><b>Rendez-vous du jour</b> : l’heure, la durée et l’avancement, sans aucun nom.</li><li><b>Prestations</b> : vos tarifs et durées, en pages qui défilent seules.</li><li><b>Créneaux libres</b> : pour les clients sans rendez-vous.</li><li><b>QR code</b> : prise de rendez-vous en ligne.</li><li>Votre logo, l’horloge et le texte défilant.</li>'}[k];
+    a:'<li><b>Rendez-vous du jour</b> : l’heure, la durée et l’avancement, sans aucun nom.</li><li><b>Prestations</b> : vos tarifs et durées, en pages qui défilent seules.</li><li><b>Créneaux libres</b> : pour les clients sans rendez-vous.</li><li><b>QR code</b> : prise de rendez-vous en ligne.</li><li>Votre logo, l’horloge et le texte défilant.</li>',
+    p:'<li><b>Nos pistes</b> : chaque piste en direct, libre, en jeu (avec le temps restant et l’heure de fin), réservée bientôt, bloquée ou hors service, sans aucun nom.</li><li><b>Sans réservation ?</b> : les pistes libres maintenant et les prochaines qui se libèrent.</li><li><b>Tarifs</b> : vos parties et locations, en pages qui défilent seules.</li><li><b>QR code</b> : réservation de pistes en ligne.</li><li>Votre logo, l’horloge et le texte défilant.</li>'}[k];
   m.innerHTML=`<div class="payset"><div class="paycol">
    <div class="card"><h3>Écran TV</h3>
     <p class="muted" style="margin:0 0 10px">${intro}</p>
@@ -12640,8 +12652,8 @@ function vSetTv(m){
     <p class="muted" style="margin:10px 0 0">${k==='s'?'Touchez l’écran de la télé (ou appuyez sur OK) une fois pour autoriser le son, puis « Plein écran ». ':'Sur la télé, choisissez « Plein écran ». '}L’écran reste allumé et se met à jour tout seul. Gardez Lago ouvert sur au moins un appareil, la caisse par exemple.</p></div>`:''}
    <div class="card"><h3>Type d’écran</h3>
     <p class="muted" style="margin:0 0 10px">La télé s’adapte à votre activité. « Automatique » suit votre métier (${esc(tplL)}).</p>
-    ${paySeg('mode',[['auto','Automatique'],['s','Loisirs'],['r','Restaurant, bar'],['a','Salon, institut']],t.mode||'auto').replace(/data-payset=/g,'data-tvset=')}
-    <p class="muted" style="margin:10px 0 0">${{s:'<b>Loisirs</b> : sessions en cours avec compte à rebours, prochains départs, couleurs des bracelets, carillon de fin.',r:'<b>Restaurant</b> : carte et prix, places disponibles, horaires du jour, QR code pour réserver.',a:'<b>Salon</b> : rendez-vous du jour sans nom, prestations et tarifs, créneaux libres, QR code pour réserver.'}[k]}</p></div>
+    ${paySeg('mode',[['auto','Automatique'],['s','Loisirs'],...(piOn()?[['p','Bowling, pistes']]:[]),['r','Restaurant, bar'],['a','Salon, institut']],t.mode||'auto').replace(/data-payset=/g,'data-tvset=')}
+    <p class="muted" style="margin:10px 0 0">${{s:'<b>Loisirs</b> : sessions en cours avec compte à rebours, prochains départs, couleurs des bracelets, carillon de fin.',r:'<b>Restaurant</b> : carte et prix, places disponibles, horaires du jour, QR code pour réserver.',a:'<b>Salon</b> : rendez-vous du jour sans nom, prestations et tarifs, créneaux libres, QR code pour réserver.',p:'<b>Bowling</b> : chaque piste en direct (libre, en jeu avec le temps restant, réservée bientôt, bloquée), les pistes libres pour les clients sans réservation, vos tarifs et un QR code pour réserver.'}[k]}</p></div>
    <div class="card"><h3>Logo</h3>
     ${lg?`<div class="tvlg"><div class="tvlg-t"><span class="${plL?'pl pn':''}${box?' bx':''}"><img src="${lg}" alt=""></span><small>Fond clair</small></div><div class="tvlg-t dk"><span class="${plD?'pl pw':''}${box?' bx':''}"><img src="${ld||lg}" alt=""></span><small>Fond sombre</small></div></div>`:'<p class="muted" style="margin:0 0 10px">Aucun logo : la télé affiche le nom de votre établissement.</p>'}
     <div class="acts" style="margin-top:10px"><label class="btn ${lg?'':'primary'}" for="tv_logof">${lg?'Changer le logo':'Choisir un logo'}</label><input type="file" id="tv_logof" accept="image/png,image/jpeg,image/webp" hidden>${lg?btn('tv_logo_rm','Retirer'):''}</div>
@@ -12654,15 +12666,15 @@ function vSetTv(m){
     ${rowsOf(tf)}
     ${k==='s'?`<div class="g2">${tvSel('warn','Mettre en avant la fin',t.warn,[2,3,5,10],'min avant')}${tvSel('win','Départs affichés',t.win,[15,30,45,60,90],'min à l’avance')}</div>
     <div class="g2">${tvSel('done','Sessions terminées affichées',t.done,[5,10,15,20],'min')}<div class="field"><label>&nbsp;</label><label class="wchk"><input type="checkbox" data-tvf="qty" ${t.qty?'checked':''}> ${qtyL}</label></div></div>`
-    :tvTplId()==='boutique'?'':`<label class="wchk"><input type="checkbox" data-tvf="qty" ${t.qty?'checked':''}> ${qtyL}</label>${(+S.settings.cap||0)>0?'':`<p class="muted" style="margin:6px 0 0">Indiquez votre capacité (Paramètres › Établissement › Sessions) pour afficher ${k==='r'?'les places':'les créneaux'} disponibles.</p>`}`}</div>
-   ${k==='s'?'':`<div class="card"><h3>${k==='r'?(tvTplId()==='boutique'?'Produits affichés':'Carte affichée'):'Prestations affichées'}</h3>
+    :tvTplId()==='boutique'?'':`<label class="wchk"><input type="checkbox" data-tvf="qty" ${t.qty?'checked':''}> ${qtyL}</label>${(+S.settings.cap||0)>0||k==='p'?'':`<p class="muted" style="margin:6px 0 0">Indiquez votre capacité (Paramètres › Établissement › Sessions) pour afficher ${k==='r'?'les places':'les créneaux'} disponibles.</p>`}`}</div>
+   ${k==='s'?'':`<div class="card"><h3>${k==='r'?(tvTplId()==='boutique'?'Produits affichés':'Carte affichée'):k==='p'?'Tarifs affichés':'Prestations affichées'}</h3>
     <p class="muted" style="margin:0 0 8px">Les noms et les prix viennent de votre catalogue : modifiez-les dans le catalogue, la télé suit. Choisissez les rubriques à montrer :</p>
     ${G.length?`<div class="tvmg">${G.map(g=>`<label class="wchk"><input type="checkbox" data-tvmg="${esc(g.key)}" ${sel.has(g.key)?'checked':''}> ${esc(g.label)} <span class="muted">· ${g.ps.length}</span></label>`).join('')}</div>`:'<p class="muted">Aucun produit actif avec un prix dans le catalogue.</p>'}</div>`}
    <div class="card"><h3>QR code</h3>
     <label class="wchk"><input type="checkbox" data-tvf="qrOn" ${qon?'checked':''}> Afficher un QR code pour réserver</label>
     ${qon?`<div style="margin-top:10px">${tvTxt('qrUrl','Lien du QR code',t.qrUrl,300,tvLagoLink()?'Laisser vide : votre page de réservation Lago':'https://votre-site.fr/reservation')}</div>
     <p class="muted" style="margin:0">${qmsg}</p>${qm?`<div style="display:flex;justify-content:center;margin:10px 0 0"><div style="background:#fff;padding:8px;border-radius:12px;line-height:0">${qrSvg(qu,150)}</div></div>`:''}`:''}</div>
-   <div class="card"><h3>Texte défilant</h3>${tvTxt('tick','Message en bas de l’écran (laisser vide pour le masquer)',t.tick,400,{s:'Ex. Chaussettes obligatoires · Anniversaires : à l’accueil',r:'Ex. Menu du jour à 14,50 € · Terrasse ouverte · Privatisation sur demande',a:'Ex. Offre étudiants -20 % le mardi · Cartes cadeaux disponibles'}[k],1)}</div>
+   <div class="card"><h3>Texte défilant</h3>${tvTxt('tick','Message en bas de l’écran (laisser vide pour le masquer)',t.tick,400,{s:'Ex. Chaussettes obligatoires · Anniversaires : à l’accueil',r:'Ex. Menu du jour à 14,50 € · Terrasse ouverte · Privatisation sur demande',a:'Ex. Offre étudiants -20 % le mardi · Cartes cadeaux disponibles',p:'Ex. Chaussures fournies · Anniversaires et séminaires : à l’accueil · Cartes cadeaux disponibles'}[k],1)}</div>
    ${k==='s'?`<div class="card"><h3>Son et annonces</h3>
     <div class="field"><label>Son à chaque fin de session</label>${paySeg('snd',TV_SND,t.snd).replace(/data-payset=/g,'data-tvset=')}</div>
     <label class="wchk"><input type="checkbox" data-tvf="voice" ${t.voice?'checked':''}> Annonce vocale (« Bracelet orange, votre session est terminée »)</label>
@@ -12671,7 +12683,7 @@ function vSetTv(m){
   </div><div class="paycol tvside">
    <div class="card"><h3>Ce que voit la télé</h3>
     <ul class="muted tvlist">${see}</ul>
-    <p class="muted" style="margin:8px 0 0">Aucune donnée client n’est envoyée à la télé : seulement les horaires, les durées et le nombre de personnes de la journée${k==='s'?'':', avec la carte et les prix'}, signés par Lago. Personne ne peut y afficher autre chose.</p></div>
+    <p class="muted" style="margin:8px 0 0">Aucune donnée client n’est envoyée à la télé : seulement les horaires, les durées${k==='p'?', les numéros de piste':''} et le nombre de personnes de la journée${k==='s'?'':k==='p'?', avec vos tarifs':', avec la carte et les prix'}, signés par Lago. Personne ne peut y afficher autre chose.</p></div>
    ${t.k&&cl?`<div class="card"><h3>Règles Firebase</h3><p class="muted" style="margin:0 0 8px">Ce sont les mêmes règles que pour la réservation en ligne et le paiement : si vous les avez déjà collées, rien à refaire (même après un nouveau code). Sinon, dans Firebase › Realtime Database › Règles, remplacez tout par ce texte, puis « Publier ».</p>
     <textarea id="tv_rules" readonly rows="8" onclick="this.select()" style="font:12px/1.4 ui-monospace,monospace;width:100%">${esc(webRules())}</textarea>
     <div class="acts" style="margin-top:8px">${btn('tv_copy','Copier les règles','','data-what="rules"')}<button class="btn" data-act="fb_diag">Tester la connexion</button></div><div class="fbd" aria-live="polite"></div></div>
