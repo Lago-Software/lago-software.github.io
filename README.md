@@ -45,6 +45,17 @@ Menu **Bulletins** (après le chat) : chaque employé ne voit que **ses** bullet
 - Changement de mot de passe par l’employé : ses bulletins restent lisibles. Réinitialisation par l’administrateur ou par code e-mail : l’ancien secret est perdu, les anciens bulletins passent en « À renvoyer » et l’administrateur les dépose de nouveau (un nouveau dépôt du même mois remplace l’ancien).
 - Les bulletins sont stockés dans les données partagées (`S.bulletins`, limite totale 20 Mo : supprimer les anciens si besoin).
 
+## Interface (v172)
+
+Refonte de l’interface, sans changer les données, les droits ni les règles fiscales :
+
+- **Design** : feuille de style `ui.css` (palette Lago, police Inter, composants uniformes, mode sombre conservé).
+- **Bienvenue** : trois parcours (se connecter, créer, rejoindre), démonstration isolée de vos données et assistant de configuration par secteur (`js/welcome.js`, `js/boot-demo.js`).
+- **Navigation** (`js/nav.js`) : `Ctrl+K` / `⌘K` (recherche et actions rapides selon les droits), favoris par utilisateur, cloche de notifications alimentée par les données réelles, menu réductible.
+- **Accueil** (`js/dashboard.js`) : blocs déplaçables, redimensionnables (S/M/L) et masquables, graphique comparé à la période précédente ; accueil simplifié pour les employés (aucun montant). La disposition est enregistrée par appareil.
+- **Caisse** (`js/caisse.js`) : plein écran, mode Rush, panier à gauche ou à droite, raccourcis (`/` recherche, `F2` payer, `F4` mettre en attente), panier toujours visible sur tablette.
+- Les modules se branchent sur `app.js` par `LAGO.register` (passerelle `LAGO.api`) ; `app.js` n’a reçu que des crochets.
+
 ## Mises à jour
 
 L'appli installée se met à jour toute seule : elle compare son numéro de version à celui de `sw.js` au démarrage, à chaque retour au premier plan et toutes les 10 minutes. Si rien n'est en cours (ticket vide, aucune fenêtre ouverte), elle se recharge sans rien perdre ; sinon une bannière propose « Mettre à jour ». « Mon compte » permet aussi de lancer la vérification à la main, et on peut tirer l'écran vers le bas pour actualiser.
