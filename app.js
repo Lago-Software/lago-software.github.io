@@ -10077,7 +10077,9 @@ document.addEventListener('click',async e=>{
   else if(a==='sf_clear'){try{localStorage.removeItem(ERRK)}catch(err){}const m=document.getElementById('sub');if(m)vSetHealth(m)}
 });
 /* accueil de l'administrateur : un bandeau seulement s'il y a quelque chose à voir */
-function vHome(m){
+/* v172 : l'accueil se dessine comme avant (mêmes blocs, mêmes droits), puis js/dashboard.js les range en widgets */
+function vHome(m){vHomeLegacy(m);lagoCall('home',m)}
+function vHomeLegacy(m){
   vHomeY(m);
   try{poHome(m)}catch(e){console.warn(e)}
   if(!isAdmin())return;

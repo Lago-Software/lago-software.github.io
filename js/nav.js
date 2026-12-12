@@ -151,6 +151,7 @@ LAGO.register(function(A){
     }catch(e){}
     return L;
   }
+  window.LAGO.notifItems=items;
   function bellRefresh(){
     var b=$('#ntfbtn');if(!b)return;
     var n=items().length,c=$('.gb-bn',b);
