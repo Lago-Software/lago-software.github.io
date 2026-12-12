@@ -1246,6 +1246,8 @@ function bookApplyOld(){
 function addLineQuiet(id){const l=cart.lines.find(l=>l.pid===id);if(l)l.qty++;else cart.lines.push({pid:id,qty:1})}
 
 /* ---------- panier ---------- */
+/* point d'extension du ticket : js/upsell.js y affiche les suggestions de produits complémentaires (jamais ajoutés sans clic) */
+function cartExtra(T){try{return window.LAGO&&LAGO.cartExtra?LAGO.cartExtra(T,cart)||'':''}catch(e){return ''}}
 function drawCartBase(){
   if(cart.rewardPal&&!rewardOf(cart))cart.rewardPal=null;
   const T=totals(cart),left=slotCheck(T),cl=cart.clientId?clientById(cart.clientId):null,lv=cl?level(cl.pts):null;
@@ -1265,6 +1267,7 @@ function drawCartBase(){
       <button class="ix only-m" data-act="closecart" aria-label="Fermer le ticket">${ic('x')}</button></div></div>
     <div class="sec">${clientHtml}${rwHtml}${slotInfo}${evInfo}</div>
     <div class="lines">${lines||`<div class="cart-empty">Touchez un produit pour l’ajouter au ticket.</div>`}</div>
+    ${cartExtra(T)}
     <div class="tot">${T.L.length?`<button class="linkbtn" data-act="tdisc">${showDisc||cart.disc.v?'Masquer les remises':'Ajouter une remise'}</button>`:''}${T.L.length&&(showDisc||cart.disc.v)?`<div class="disc" role="group" aria-label="Remise">${discs.map(([t,v,l])=>`<button class="chip ${cart.disc.t===t&&cart.disc.v===v?'on':''}" data-act="disc" data-t="${t}" data-v="${v}">${l}</button>`).join('')}</div>`:''}
       ${T.disc?`<div class="r"><span>Sous-total</span><span class="num">${eur(T.sub)}</span></div>`:''}
       ${T.promo?`<div class="r"><span>Remise</span><span class="num">− ${eur(T.promo)}</span></div>`:''}
@@ -15907,6 +15910,11 @@ init();
   try{A['prod']=prod}catch(e){}
   try{A['slotOk']=slotOk}catch(e){}
   try{A['addLineQuiet']=addLineQuiet}catch(e){}
+  try{A['TABS']=TABS}catch(e){}
+  try{A['SUBS']=SUBS}catch(e){}
+  try{A['CATS']=CATS}catch(e){}
+  try{A['drawCart']=drawCart}catch(e){}
+  try{A['drawGrid']=drawGrid}catch(e){}
   try{A['finalize']=finalize}catch(e){}
   try{A['number']=number}catch(e){}
   try{A['seedClosures']=seedClosures}catch(e){}

@@ -198,6 +198,12 @@ LAGO.register(function (A) {
       });
     }
 
+    /* une suggestion de produit complémentaire d'exemple (désactivable dans Gestion › Suggestions) */
+    var acc = park.concat(bar).filter(function (p) { return /chauss|gant|casque|gilet|eau|boisson/i.test(p.name); })[0] || park[0] || bar[0];
+    S.settings.upsell = (act.length && acc && act[0].id !== acc.id)
+      ? { on: true, rules: [{ id: A.uid(), on: true, name: 'Séances → accessoire', trig: { pid: act[0].id, min: 3 }, sug: { pid: acc.id, mode: 'same', n: 1 }, minTotal: 0, days: [], note: 'Pratique pour tout le groupe' }] }
+      : { on: true, rules: [] };
+
     /* contrôle visuel du jour et clôtures des jours précédents */
     S.checks = A.seedChecks();
     var y = S.checks[A.addDays(td, -1)];
