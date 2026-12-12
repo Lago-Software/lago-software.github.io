@@ -1,0 +1,33 @@
+const {chromium}=require('playwright');
+const base='http://localhost:8874/index.html';
+(async()=>{const b=await chromium.launch();const errs=[];let ok=true;const T=(n,c,x)=>{if(!c)ok=false;console.log((c?'OK  ':'FAIL')+' '+n+(x!==undefined?' → '+x:''))};
+const ctx=await b.newContext({locale:'fr-FR',viewport:{width:1440,height:900}});const p=await ctx.newPage();
+p.on('pageerror',e=>errs.push(e.message));
+await p.goto(base);await p.waitForSelector('.gw');
+await p.evaluate(()=>{sessionStorage.setItem('lago-demo','1');sessionStorage.setItem('lago-demo-fresh','1')});
+await p.goto(base);await p.waitForSelector('#demobar');await p.waitForTimeout(1500);
+await p.evaluate(()=>LAGO.api.go('caisse','cx_vente'));await p.waitForTimeout(800);
+const n0=await p.evaluate(()=>LAGO.api.S.sales.length);
+console.log(await p.evaluate(()=>[...document.querySelectorAll('#main [data-act]')].slice(0,40).map(e=>e.dataset.act).join(',')));
+
+const before=await p.evaluate(()=>LAGO.api.S.sales.length);
+const cnt=await p.locator('#main [data-act="add"]').count();let added=0;
+for(let i=0;i<cnt&&added<2;i++){await p.evaluate(()=>LAGO.api.closeModal());await p.locator('#main [data-act="add"]').nth(i).click({timeout:3000}).catch(()=>{});await p.waitForTimeout(250);const has=await p.evaluate(()=>!!document.querySelector('#modal .modal'));if(has){await p.evaluate(()=>LAGO.api.closeModal());continue}added++}
+console.log('articles ajoutés',added);
+const cartTxt=await p.locator('#main [data-act="pay"]').first().innerText();console.log('bouton payer:',cartTxt.replace(/\n/g,' '));
+T('bouton payer visible',await p.locator('#main [data-act="pay"]').first().isVisible());
+await p.locator('#main [data-act="pay"]').first().click();await p.waitForTimeout(600);
+console.log('modal:',(await p.evaluate(()=>{const m=document.querySelector('#modal');return m?m.innerText.slice(0,200).replace(/\n/g,' | '):'aucun'})));
+await p.screenshot({path:'/tmp/refonte/lot4/caisse_pay.png'});
+await p.locator('#modal [data-act="pcash"]').click();await p.waitForTimeout(900);
+console.log('après espèces:',await p.evaluate(()=>{const m=document.querySelector('#modal');return m?m.innerText.slice(0,160).replace(/\n/g,' | '):'aucun modal'}));
+await p.locator('#modal button',{hasText:'Montant exact'}).click();await p.waitForTimeout(200);console.log('après exact:',await p.evaluate(()=>{const m=document.querySelector('#modal');return m?[...m.querySelectorAll('button')].map(b=>(b.dataset.act||'')+':'+b.innerText.trim()).join(' ; '):'aucun'}));
+await p.locator('#modal button',{hasText:'Valider'}).last().click({timeout:5000}).catch(e=>console.log('valider?',e.message.slice(0,80)));await p.waitForTimeout(1200);
+console.log('fin:',await p.evaluate(()=>{const m=document.querySelector('#modal');return m?m.innerText.slice(0,200).replace(/\n/g,' | '):'aucun modal'}));
+await p.locator('#modal button',{hasText:'Terminer'}).click({timeout:5000});await p.waitForTimeout(1500);
+await p.screenshot({path:'/tmp/refonte/lot4/caisse_after.png'});
+const after=await p.evaluate(()=>LAGO.api.S.sales.length);
+T('vente enregistrée',after===before+1,before+' → '+after);
+const last=await p.evaluate(()=>{const s=LAGO.api.S.sales[LAGO.api.S.sales.length-1];window.__L=JSON.stringify(s.lines.map(l=>[l.name,l.qty,l.price,l.cat,l.slot||l.dt||null]));return {total:s.total,no:s.no,pay:s.pay,lines:s.lines.length,seal:!!(s.hash||s.seal||s.h)}});console.log(JSON.stringify(last), await p.evaluate(()=>window.__L));
+const sumL=await p.evaluate(()=>LAGO.api.S.sales[LAGO.api.S.sales.length-1].lines.reduce((a,l)=>a+Math.round(l.price*(l.qty||1)),0));T('total = somme des lignes, en espèces, un seul règlement',last.total===sumL&&last.pay.length===1&&last.pay[0].m==='cash'&&last.pay[0].amt===last.total,last.total+' / '+sumL);
+console.log(errs.length?'ERRORS '+errs:'0 erreur JS');console.log(ok?'TOUT OK':'ECHEC');await b.close()})();

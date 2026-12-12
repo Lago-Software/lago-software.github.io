@@ -56,6 +56,20 @@ Refonte de l’interface, sans changer les données, les droits ni les règles f
 - **Caisse** (`js/caisse.js`) : plein écran, mode Rush, panier à gauche ou à droite, raccourcis (`/` recherche, `F2` payer, `F4` mettre en attente), panier toujours visible sur tablette.
 - Les modules se branchent sur `app.js` par `LAGO.register` (passerelle `LAGO.api`) ; `app.js` n’a reçu que des crochets.
 
+## Deuxième passe (v173)
+
+- **Caisse rapide** (`js/slots.js`) : le créneau est proposé automatiquement (prochain créneau disponible), 2 appuis pour une vente standard ; la sélection manuelle reste possible.
+- **Démonstration commerciale** (`js/demo.js`, `js/boot-demo.js`) : horloge simulée uniquement en démo (samedi 14 h 15 par défaut), 12 métiers, visite guidée en 5 étapes, bouton « Créer mon établissement gratuitement ». Aucun horaire ni jour d'un vrai établissement n'est modifié.
+- **Suggestions** (`js/upsell.js`, Gestion › Suggestions) : produits complémentaires configurables ; rien n'est jamais ajouté au ticket sans validation explicite.
+- **Personnalisation de la caisse** (`js/caisse-perso.js`) : glisser-déposer (souris, doigt) ou flèches, taille et couleur des dalles, favoris par utilisateur, raccourcis de quantité, packs (Gestion › Packs), tickets en attente visibles.
+- **Tableau de bord** : une seule fonction de référence pour les effectifs (« en poste maintenant » = présents, « planifiés » = prévus aujourd'hui) ; widgets facultatifs (objectifs, remplissage à venir, acomptes, ventes par activité, comparaisons) ; vue **Direction** pour téléphone (administrateur).
+- **Architecture** : les données (`js/data-modeles.js`, `js/data-images.js`) et les règles de photos de dalles (`js/tiles.js`) sont sorties d'`app.js` (−265 Ko) ; l'outil de traduction lit aussi `js/*.js`.
+
+### Tests
+
+- `for f in tests/*.test.js; do node $f; done` : tests unitaires des modules purs et tests d'identité avant/après extraction (`tests/baseline/`).
+- `NODE_PATH=$(npm root -g) bash tests/e2e/run.sh` : parcours dans un vrai navigateur (Playwright) sur ordinateur, tablette et téléphone, mode sombre, hors ligne, permissions. Un test par nom : `bash tests/e2e/run.sh perso_e2e`.
+
 ## Mises à jour
 
 L'appli installée se met à jour toute seule : elle compare son numéro de version à celui de `sw.js` au démarrage, à chaque retour au premier plan et toutes les 10 minutes. Si rien n'est en cours (ticket vide, aucune fenêtre ouverte), elle se recharge sans rien perdre ; sinon une bannière propose « Mettre à jour ». « Mon compte » permet aussi de lancer la vérification à la main, et on peut tirer l'écran vers le bas pour actualiser.

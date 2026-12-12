@@ -1,0 +1,27 @@
+const {chromium}=require('playwright');
+const base='http://localhost:8874/index.html';
+(async()=>{const b=await chromium.launch();let ok=true;const T=(n,c,x)=>{if(!c)ok=false;console.log((c?'OK  ':'FAIL')+' '+n+(x!==undefined?' → '+x:''))};
+const ctx=await b.newContext({locale:'fr-FR',viewport:{width:1280,height:800},serviceWorkers:'allow'});const p=await ctx.newPage();const errs=[];
+p.on('pageerror',e=>errs.push(e.message));
+await p.goto(base);await p.waitForSelector('.gw');
+await p.waitForFunction(()=>navigator.serviceWorker&&navigator.serviceWorker.controller||false,null,{timeout:15000}).catch(()=>{});
+await p.reload();await p.waitForSelector('.gw');await p.waitForTimeout(3000);
+const c=await p.evaluate(async()=>{const k=await caches.keys();const o={};for(const n of k){const cc=await caches.open(n);o[n]=(await cc.keys()).map(r=>new URL(r.url).pathname)}return o});
+const names=Object.keys(c);T('cache du service worker créé',names.length>0,names.join(','));
+const files=c[names[0]]||[];
+for(const f of ['/app.js','/ui.css','/js/tiles.js','/js/data-modeles.js','/js/data-images.js','/js/caisse-perso.js','/js/upsell.js','/js/demo.js','/js/boot-demo.js','/js/slots.js','/js/dashboard.js'])T('en cache : '+f,files.includes(f));
+const reg=await p.evaluate(()=>navigator.serviceWorker.getRegistrations().then(r=>r.length));T('service worker enregistré',reg>=1,reg);
+await ctx.setOffline(true);
+await p.reload();await p.waitForSelector('.gw',{timeout:15000});T('hors ligne : écran d’accueil chargé depuis le cache',true);
+await p.evaluate(()=>{sessionStorage.setItem('lago-demo','1');sessionStorage.setItem('lago-demo-fresh','1');sessionStorage.setItem('lago-demo-sector','parc-trampoline')});
+await p.goto(base);await p.waitForSelector('#demobar',{timeout:20000});await p.waitForTimeout(1500);
+T('hors ligne : la démo démarre',await p.evaluate(()=>!!window.LAGO&&!!LAGO.api&&LAGO.api.S.sales.length>100),await p.evaluate(()=>LAGO.api.S.sales.length));
+await p.evaluate(()=>LAGO.api.go('caisse','cx_vente'));await p.waitForTimeout(800);
+const tiles=await p.locator('#main [data-act="add"]').count();T('hors ligne : caisse affichée',tiles>10,tiles);
+const imgs=await p.evaluate(()=>[...document.querySelectorAll('#grid img.tl')].filter(i=>i.complete&&i.naturalWidth>0).length);T('hors ligne : photos de dalles affichées depuis le cache',imgs>0,imgs);
+// une vente hors ligne
+await p.locator('#main [data-act="add"]').nth(4).click({timeout:3000}).catch(()=>{});await p.waitForTimeout(300);
+const n0=await p.evaluate(()=>LAGO.api.S.sales.length);
+T('hors ligne : aucun JS en erreur',errs.length===0,errs.join(' | ').slice(0,200));
+await ctx.setOffline(false);
+console.log(ok?'TOUT OK':'ECHEC');await b.close()})();

@@ -485,6 +485,8 @@ body.pos-full .cart{top:12px}
 @media (min-width:700px){.bk-next{min-height:84px}.bk-next b{font-size:34px}}
 /* la visite guidée s'efface quand une fenêtre est ouverte (elle ne cache jamais une fenêtre de vente) */
 body:has(#modal .scrim) .dm-tour{display:none}
+/* l'offre de visite ne doit pas masquer les boutons du bas de la caisse : elle se range tant que la caisse est ouverte */
+body:has(#grid) .dm-offer{display:none}
 .dm-offer{right:auto;left:16px;width:min(320px,calc(100vw - 24px))}
 @media (max-width:899px){.dm-offer{left:12px;right:12px;width:auto}}
 
@@ -572,3 +574,7 @@ body.pos-org #grid .tile img{-webkit-user-drag:none;pointer-events:none}
   .dbd-mode button{flex:1;min-height:46px;font-size:15px}
 }
 .dbd-grid.dir .ponow .pogr,.dbd-grid.dir .ponow .po-soon,.dbd-grid.dir .ponow .podone{display:none}
+
+/* caisse sur téléphone : le ticket est en position fixe dans .pos. Un effet d'apparition qui reste appliqué à .pos (animation à remplissage « both »)
+   en ferait le repère de ce ticket, qui se retrouverait en bas de la page, hors de l'écran. .pos n'est donc jamais animée. */
+#main>.pos:nth-child(n){animation:none}
