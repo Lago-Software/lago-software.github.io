@@ -204,6 +204,11 @@ LAGO.register(function (A) {
       ? { on: true, rules: [{ id: A.uid(), on: true, name: 'Séances → accessoire', trig: { pid: act[0].id, min: 3 }, sug: { pid: acc.id, mode: 'same', n: 1 }, minTotal: 0, days: [], note: 'Pratique pour tout le groupe' }] }
       : { on: true, rules: [] };
 
+    /* un pack d'exemple (modifiable dans Gestion › Packs) */
+    S.settings.packs = (act.length && acc && act[0].id !== acc.id)
+      ? [{ id: A.uid(), on: true, name: 'Pack groupe', tcol: '#206EA8', items: [{ pid: act[0].id, qty: 3 }, { pid: acc.id, qty: 3 }] }]
+      : [];
+
     /* contrôle visuel du jour et clôtures des jours précédents */
     S.checks = A.seedChecks();
     var y = S.checks[A.addDays(td, -1)];

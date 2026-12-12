@@ -25,16 +25,19 @@ LAGO.register(function(A){
       +btn('full','maximize','Plein écran',FULL,'Cacher le menu pour vendre plus vite (Échap pour quitter)')
       +btn('rush','bolt','Mode Rush',RUSH,'Grandes dalles, sans recherche : pour les heures de pointe')
       +btn('hand','panel',LEFT?'Panier à gauche':'Panier à droite',LEFT,'Mettre le panier du côté de la main qui encaisse')
-      +'<button type="button" class="pt-b pt-i" data-pt="keys" aria-label="Raccourcis clavier" title="Raccourcis clavier">'+ic('command')+'</button></div>';
+      +'<button type="button" class="pt-b pt-i" data-pt="keys" aria-label="Raccourcis clavier" title="Raccourcis clavier">'+ic('command')+'</button>'
+      +(function(){try{return window.LAGO&&LAGO.posToolsX?LAGO.posToolsX()||'':''}catch(e){return ''}})()+'</div>';
   }
   function mount(){
     if(!onSell()){if(FULL){FULL=false;apply();exitFs()}return}
     if($('.pos-tools'))return;
-    var p=$('.pos');if(p)p.insertAdjacentHTML('beforebegin',tools());
+    var p=$('.pos-perso')||$('.pos');if(p)p.insertAdjacentHTML('beforebegin',tools());
   }
 
   function enterFs(){try{var e=document.documentElement;if(e.requestFullscreen&&!document.fullscreenElement)e.requestFullscreen().catch(function(){})}catch(x){}}
   function exitFs(){try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){})}catch(x){}}
+  /* un autre module (caisse-perso) a changé ses boutons de la barre : on la redessine */
+  document.addEventListener('lago:postools',function(){var t=$('.pos-tools');if(t)t.outerHTML=tools()});
   document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&FULL){FULL=false;apply()}});
 
   function keysModal(){

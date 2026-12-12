@@ -1,0 +1,40 @@
+/* tests de la logique pure du module caisse-perso (ordre, favoris, packs) — node tests/caisse-perso.test.js */
+const L = require('../js/caisse-perso.js');
+let ok = 0, ko = 0;
+const t = (n, f) => { try { f(); ok++; console.log('  ok  ' + n); } catch (e) { ko++; console.log('  ÉCHEC ' + n + ' → ' + e.message); } };
+const eq = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a) + ' ≠ ' + JSON.stringify(b)); };
+const P = ids => ids.map(id => ({ id }));
+const ids = l => l.map(p => p.id);
+
+t('sans ordre mémorisé : liste inchangée', () => eq(ids(L.sortBy(P(['a', 'b', 'c']), [])), ['a', 'b', 'c']));
+t('ordre mémorisé appliqué', () => eq(ids(L.sortBy(P(['a', 'b', 'c']), ['c', 'a', 'b'])), ['c', 'a', 'b']));
+t('produit nouveau : à la suite, dans son ordre d’origine', () => eq(ids(L.sortBy(P(['a', 'n1', 'b', 'n2']), ['b', 'a'])), ['b', 'a', 'n1', 'n2']));
+t('produit supprimé dans l’ordre : ignoré', () => eq(ids(L.sortBy(P(['a', 'b']), ['zz', 'b', 'a'])), ['b', 'a']));
+t('ne modifie pas la liste d’origine', () => { const l = P(['a', 'b']); L.sortBy(l, ['b', 'a']); eq(ids(l), ['a', 'b']); });
+t('déplacer avant', () => eq(L.moveInOrder([], ['a', 'b', 'c', 'd'], 'd', 'b', false), ['a', 'd', 'b', 'c']));
+t('déplacer après', () => eq(L.moveInOrder([], ['a', 'b', 'c', 'd'], 'a', 'c', true), ['b', 'c', 'a', 'd']));
+t('déplacer à partir d’un ordre existant', () => eq(L.moveInOrder(['c', 'b', 'a'], ['a', 'b', 'c'], 'a', 'c', false), ['a', 'c', 'b']));
+t('déplacer sur soi-même : rien ne bouge', () => eq(L.moveInOrder([], ['a', 'b', 'c'], 'b', 'b', true), ['a', 'b', 'c']));
+t('un déplacement garde tous les produits (aucun perdu, aucun doublon)', () => { const r = L.moveInOrder(['b'], ['a', 'b', 'c', 'd'], 'c', 'a', false); eq(r.slice().sort(), ['a', 'b', 'c', 'd']); });
+t('flèches : voisin avant / après', () => { eq(L.neighbour(['a', 'b', 'c'], 'b', -1), { target: 'a', after: false }); eq(L.neighbour(['a', 'b', 'c'], 'b', 1), { target: 'c', after: true }); });
+t('flèches : aux extrémités → rien', () => { eq(L.neighbour(['a', 'b'], 'a', -1), null); eq(L.neighbour(['a', 'b'], 'b', 1), null); eq(L.neighbour(['a'], 'x', 1), null); });
+t('flèche puis déplacement = échange avec le voisin', () => { const nb = L.neighbour(['a', 'b', 'c'], 'b', 1); eq(L.moveInOrder([], ['a', 'b', 'c'], 'b', nb.target, nb.after), ['a', 'c', 'b']); });
+t('favoris : ajout puis retrait, sans muter', () => { const f = ['a']; const g = L.toggle(f, 'b'); eq(f, ['a']); eq(g, ['a', 'b']); eq(L.toggle(g, 'a'), ['b']); eq(L.toggle(undefined, 'x'), ['x']); });
+
+const prods = { s: { id: 's', active: true, jumper: true, price: 1400 }, c: { id: 'c', active: true, price: 250 }, e: { id: 'e', active: true, event: true, price: 9000 }, x: { id: 'x', active: false, price: 100 }, t2: { id: 't2', active: true, jumper: true, price: 900 } };
+const prodOf = id => prods[id];
+const priceOf = id => (prods[id] || {}).price;
+t('total du pack = somme des prix habituels × quantités', () => eq(L.packTotal({ items: [{ pid: 's', qty: 3 }, { pid: 'c', qty: 3 }] }, priceOf), 3 * 1400 + 3 * 250));
+t('nombre d’articles', () => eq(L.packCount({ items: [{ pid: 's', qty: 3 }, { pid: 'c', qty: 2 }] }), 5));
+t('pack valide : session + chaussettes', () => eq(L.packCheck({ name: 'Famille', items: [{ pid: 's', qty: 3 }, { pid: 'c', qty: 3 }] }, prodOf).ok, true));
+t('pack sans nom refusé', () => eq(L.packCheck({ name: ' ', items: [{ pid: 's', qty: 1 }] }, prodOf).ok, false));
+t('pack vide refusé', () => eq(L.packCheck({ name: 'A', items: [] }, prodOf).ok, false));
+t('produit désactivé ou supprimé refusé', () => { eq(L.packCheck({ name: 'A', items: [{ pid: 'x', qty: 1 }] }, prodOf).ok, false); eq(L.packCheck({ name: 'A', items: [{ pid: 'zz', qty: 1 }] }, prodOf).ok, false); });
+t('événement refusé dans un pack', () => eq(L.packCheck({ name: 'A', items: [{ pid: 'e', qty: 1 }] }, prodOf).ok, false));
+t('deux produits à créneau refusés', () => eq(L.packCheck({ name: 'A', items: [{ pid: 's', qty: 1 }, { pid: 't2', qty: 1 }] }, prodOf).ok, false));
+t('quantité hors 1–99 refusée', () => { eq(L.packCheck({ name: 'A', items: [{ pid: 'c', qty: 0 }] }, prodOf).ok, false); eq(L.packCheck({ name: 'A', items: [{ pid: 'c', qty: 100 }] }, prodOf).ok, false); });
+t('doublon refusé', () => eq(L.packCheck({ name: 'A', items: [{ pid: 'c', qty: 1 }, { pid: 'c', qty: 2 }] }, prodOf).ok, false));
+t('plan : articles sans créneau ajoutés, produit à créneau via la réservation', () => { const p = L.packPlan({ name: 'F', items: [{ pid: 's', qty: 3 }, { pid: 'c', qty: 3 }] }, prodOf); eq(p.ok, true); eq(p.now, [{ pid: 'c', qty: 3 }]); eq(p.slot, { pid: 's', qty: 3 }); });
+t('plan : pack sans créneau → tout est ajouté, pas de réservation', () => { const p = L.packPlan({ name: 'F', items: [{ pid: 'c', qty: 2 }] }, prodOf); eq(p.slot, null); eq(p.now.length, 1); });
+t('plan d’un pack invalide : rien n’est ajouté', () => { const p = L.packPlan({ name: 'F', items: [{ pid: 'x', qty: 2 }] }, prodOf); eq(p.ok, false); eq(p.now, []); eq(p.slot, null); });
+console.log(ko ? ko + ' échec(s)' : ok + ' tests réussis'); process.exit(ko ? 1 : 0);

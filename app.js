@@ -597,15 +597,19 @@ const tileMode=()=>S.settings&&S.settings.tileMode==='col'?'col':'img';
 const tmtogHtml=()=>{const c=tileMode()==='col';return `<button type="button" class="tmtog" data-act="tilemode" data-m="toggle" aria-label="${c?'Afficher les dalles avec des images':'Afficher les dalles en couleurs'}" title="${c?'Dalles en couleurs : passer aux images':'Dalles avec images : passer aux couleurs'}">${ic(c?'img':'pal')}</button>`};
 function tileInk(hex){const n=parseInt(hex.slice(1),16),f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};const L=.2126*f(n>>16&255)+.7152*f(n>>8&255)+.0722*f(n&255);return L>.18?'#1A1206':'#FFFFFF'}
 function catHex(c){try{const v=getComputedStyle(document.documentElement).getPropertyValue(c.v).trim();return isHex(v)?v:''}catch(e){return''}}
+/* points d'extension de la caisse (js/caisse-perso.js) : ordre des dalles, favoris, packs, quantité ; sans module, rien ne change */
+const lagoX=(n,...a)=>{try{const f=window.LAGO&&window.LAGO[n];return typeof f==='function'?f(...a):null}catch(e){return null}};
 function drawGrid(){
-  const nq=norm(q),cc={},colMode=tileMode()==='col';
-  const list=S.products.filter(p=>p.active&&(nq||fcat==='all'||p.cat===fcat)&&(nq||!fsub||p.scat===fsub)&&(!nq||norm(p.name).includes(nq)));
-  $('#grid').innerHTML=list.length?list.map(p=>tileHtml(p,cc,colMode,'add',(cart.lines.find(l=>l.pid===p.id)||{}).qty||0)).join(''):`<div class="empty" style="grid-column:1/-1">Aucun produit trouvé.</div>`;
+  const nq=norm(q),cc={},colMode=tileMode()==='col',sp=fcat==='fav'||fcat==='packs';
+  let list=S.products.filter(p=>p.active&&(nq||fcat==='all'||sp||p.cat===fcat)&&(nq||sp||!fsub||p.scat===fsub)&&(!nq||norm(p.name).includes(nq)));
+  list=lagoX('gridList',list,{fcat,nq})||list;
+  const extra=lagoX('gridExtra',{fcat,nq,n:list.length})||'';
+  $('#grid').innerHTML=(list.length||extra)?list.map(p=>tileHtml(p,cc,colMode,'add',(cart.lines.find(l=>l.pid===p.id)||{}).qty||0)).join('')+extra:`<div class="empty" style="grid-column:1/-1">Aucun produit trouvé.</div>`;
 }
 function tileHtml(p,cc,colMode,act,n){
   const c=cat(p.cat),hx=isHex(p.tcol)?p.tcol:(cc[c.id]!==undefined?cc[c.id]:(cc[c.id]=catHex(c)));
-  const tc=hx||`var(${c.v})`,tt=hx?tileInk(hx):'#FFFFFF';
-  return `<button type="button" class="tile${colMode?' ct':''}" data-act="${act}" data-id="${p.id}" style="--cat:var(${c.v});--tc:${tc};--tt:${tt}">${n?`<span class="badge">${n}</span>`:''}
+  const tc=hx||`var(${c.v})`,tt=hx?tileInk(hx):'#FFFFFF',x=act==='add'?lagoX('tileX',p):null;
+  return `<button type="button" class="tile${colMode?' ct':''}${x?x.cls:''}" data-act="${act}" data-id="${p.id}" style="--cat:var(${c.v});--tc:${tc};--tt:${tt}">${x?x.html:''}${n?`<span class="badge">${n}</span>`:''}
       ${colMode?'':art(p)}<span class="n">${esc(p.name)}</span><span class="p num">${eur(p.price)}</span></button>`}
 function slotCheck(T){
   if(T.jumpers>0&&cart.slotM!=null){const left=leftFor(cart.slotDate,cart.slotM,T.dur);if(T.jumpers>left)return left}
@@ -1185,14 +1189,16 @@ const roomFree=(ds,h,room,dur=2)=>!S.events.some(e=>e.date===ds&&e.room===room&&
 
 /* ---------- réservation guidée (jour, heure, personnes) ---------- */
 let book=null;
-function tapProduct(id){
-  const p=prod(id);
-  if(p.jumper&&cart.slotM!=null&&sameSlotAdd(p)){addLineQuiet(id);drawCart();drawGrid();toast('Ajouté · départ '+fm(cart.slotM));return}
-  if(p.jumper||p.event)openBook(id,false);else addToCart(id)}
+function tapProduct(id,nOpt){
+  const p=prod(id),n=Math.max(1,Math.min(99,Math.floor(+nOpt||+lagoX('posMul')||1)));
+  if(p.jumper&&cart.slotM!=null&&sameSlotAdd(p,n)){for(let i=0;i<n;i++)addLineQuiet(id);drawCart();drawGrid();toast('Ajouté'+(n>1?' ×'+n:'')+' · départ '+fm(cart.slotM));lagoX('posMulDone');return}
+  if(p.jumper||p.event){openBook(id,false);if(n>1&&book&&!book.ev){book.qty=Math.max(1,Math.min(n,S.settings.cap-totals(cart).jumpers));renderBook()}}
+  else{addToCart(id);if(n>1){const l=cart.lines.find(l=>l.pid===id);if(l){l.qty+=n-1;drawCart();drawGrid()}}}
+  lagoX('posMulDone')}
 /* ticket déjà placé sur un départ : on ajoute au même départ, sans rouvrir la fenêtre, si la capacité et la durée le permettent */
-function sameSlotAdd(p){
+function sameSlotAdd(p,n=1){
   const T=totals(cart);if(!T.jumpers||cart.slotM==null||!slotOk(T))return false;
-  return leftFor(cart.slotDate,cart.slotM,Math.max(T.dur,p.dur||60))>=T.jumpers+1}
+  return leftFor(cart.slotDate,cart.slotM,Math.max(T.dur,p.dur||60))>=T.jumpers+n}
 function openBookOld(id,change){
   const p=prod(id),ev=!!p.event;
   book={pid:id,change,ev,qty:1,date:ev?(cart.event?cart.event.date:today()):cart.slotDate,h:ev?(cart.event?cart.event.h:null):cart.slotH,
@@ -2163,7 +2169,7 @@ function layoutBlocks(items){
 }
 function drawChips(){
   const all=[...CATS];
-  $('#chips').innerHTML=all.map(c=>`<button class="cat ${fcat===c.id?'on':''}" style="--cat:var(${c.v||'--ink'})" data-act="fcat" data-id="${c.id}">${c.name}</button>`).join('');
+  $('#chips').innerHTML=(lagoX('chipsPre',fcat)||'')+all.map(c=>`<button class="cat ${fcat===c.id?'on':''}" style="--cat:var(${c.v||'--ink'})" data-act="fcat" data-id="${c.id}">${c.name}</button>`).join('')+(lagoX('chipsPost',fcat)||'');
   drawSubs();
 }
 /* ---------- planning staff façon feuille « Vacances de la Toussaint » ---------- */
@@ -15783,6 +15789,8 @@ MTL.push(['Bulletins','doc','bulletins','',[]]);
 })();
 await i18nBoot();
 init();
+/* crochet « cart » : appelé après chaque dessin du ticket (barre des tickets en attente du module caisse-perso) */
+drawCart=(o=>function(){const r=o.apply(this,arguments);try{lagoCall('cart')}catch(e){}return r})(drawCart);
 /* ---- v172 : construction de LAGO.api, puis démarrage des modules (js/*.js chargés avant app.js) ---- */
 {
   const A={};
@@ -15914,6 +15922,10 @@ init();
   try{A['SUBS']=SUBS}catch(e){}
   try{A['CATS']=CATS}catch(e){}
   try{A['drawCart']=drawCart}catch(e){}
+  try{A['tapProduct']=tapProduct}catch(e){}
+  try{A['hm']=hm}catch(e){}
+  try{A['clientName']=clientName}catch(e){}
+  try{A['drawChips']=drawChips}catch(e){}
   try{A['drawGrid']=drawGrid}catch(e){}
   try{A['finalize']=finalize}catch(e){}
   try{A['number']=number}catch(e){}
