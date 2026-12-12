@@ -1,0 +1,20 @@
+{
+ "modeles": "158f337ce40976646ba59277ccef690ca1c7baf4a5234fdd2636c65a2f97f566",
+ "sessImg": "ee48c562ccda942b761cfba0b14a72a4173b9ea74cb1d05b13acb0fabf2f952f",
+ "nModeles": 12,
+ "nImg": 3,
+ "ids": [
+  "parc-trampoline",
+  "laser-game",
+  "coiffeur",
+  "restaurant",
+  "bowling",
+  "karting",
+  "accrobranche",
+  "salle-d-escalade",
+  "escape-game",
+  "parc-indoor",
+  "institut-de-beaute",
+  "boutique"
+ ]
+}

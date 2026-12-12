@@ -1,0 +1,12 @@
+{
+ "n": 11552,
+ "nonEmpty": 4628,
+ "rules": 193,
+ "tiles": 123,
+ "tilesHash": "9937e4eebd75261a23b6522704a9bbd5d5c5084a3650c185a3233965d8fb8c06",
+ "hash": "2fed61a4997f51857ef158161f00b716da8364a359626fb523b20fdf26ecb16c",
+ "sample": {
+  "eau|parc-trampoline": "trampoline-park-eau",
+  "brushing|coiffeur": "coiffure-brushing"
+ }
+}
