@@ -1,9 +1,9 @@
 # Langues de Lago
 
 Lago peut être traduit dans n’importe quelle langue **sans toucher au code** : une langue = un fichier JSON.
-Langues disponibles : français (langue d’origine), anglais, espagnol, allemand, italien, portugais (Portugal), néerlandais, polonais, catalan et suédois — chacune complète (6 247 textes).
+Langues disponibles : français (langue d’origine), anglais, espagnol, allemand, italien, portugais (Portugal), néerlandais, polonais, catalan, suédois, danois, norvégien et finnois — chacune complète (6 247 textes).
 
-Pages publiques seulement (réservation, paiement, inscription — 366 textes, l’appli reste en français pour ces langues) : danois, norvégien, finnois, grec, roumain, tchèque, hongrois, turc, russe, ukrainien, arabe, hébreu, chinois (simplifié), japonais, coréen. Elles sont marquées `"pub":true` dans `langues.json` : le sélecteur de l’appli les masque, celui des pages publiques les affiche. Une langue devient disponible dans l’appli quand ses 6 247 textes sont traduits : on retire alors `"pub":true`.
+Pages publiques seulement (réservation, paiement, inscription — 366 textes, l’appli reste en français pour ces langues) : grec, roumain, tchèque, hongrois, turc, russe, ukrainien, arabe, hébreu, chinois (simplifié), japonais, coréen. Elles sont marquées `"pub":true` dans `langues.json` : le sélecteur de l’appli les masque, celui des pages publiques les affiche. Une langue devient disponible dans l’appli quand ses 6 247 textes sont traduits : on retire alors `"pub":true`.
 
 ## Ajouter une langue (ex. espagnol)
 
