@@ -1,8 +1,8 @@
 {
   "id": "bowling",
-  "version": 2,
+  "version": 3,
   "label": "Bowling",
-  "resume": "Parties, location de chaussures, bar, anniversaires et soirées d’entreprise.",
+  "resume": "Pistes réservées selon le nombre de joueurs, parties, chaussures, bar, anniversaires et soirées d’entreprise.",
   "settings": {
     "catNames": [
       "Parties",
@@ -63,7 +63,7 @@
       "places_par_creneau": 60,
       "delai_minimum_minutes": 120,
       "jours_a_l_avance": 60,
-      "personnes_max": 10,
+      "personnes_max": 20,
       "message": "Chaussures de bowling fournies sur place."
     },
     "message_accueil": "Bonne journée à toute l’équipe !",
@@ -140,9 +140,40 @@
           ]
         ]
       }
-    ]
+    ],
+    "pistes": {
+      "actif": true,
+      "nombre": 12,
+      "en_ligne": "",
+      "minutes_par_joueur": 10,
+      "joueurs_max_par_piste": 6,
+      "parties_max": 3,
+      "intervalle_minutes": 5,
+      "arrivee_avant_minutes": 15,
+      "fin_avant_fermeture_minutes": 5,
+      "cote_a_cote": true,
+      "produit_partie": "Partie, par joueur",
+      "produit_soiree": "Partie en soirée, par joueur",
+      "soiree_a_partir_de": "18:00"
+    }
   },
   "products": [
+    {
+      "name": "Partie, par joueur",
+      "cat": "park",
+      "price": 6.5,
+      "tva": 10,
+      "scat": "Jeu",
+      "art": "quille"
+    },
+    {
+      "name": "Partie en soirée, par joueur",
+      "cat": "park",
+      "price": 7.5,
+      "tva": 10,
+      "scat": "Jeu",
+      "art": "quille"
+    },
     {
       "name": "Partie 1 h par joueur",
       "cat": "park",
