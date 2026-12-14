@@ -2,7 +2,7 @@
 LAGO.register(function(A){
   'use strict';
   var API='https://lago-cloud.leherice-h.workers.dev/v1/qonto/';
-  var state={connected:false,configured:false,accounts:[],transactions:[],busy:false,error:''};
+  var state={connected:false,configured:false,accounts:[],transactions:[],busy:false,error:'',loaded:false};
   var esc=A.esc;
   function auth(){var c=A.cloudCfg&&A.cloudCfg();return c&&c.r&&c.o?{r:c.r,o:c.o}:null}
   async function post(name,data){
@@ -27,7 +27,7 @@ LAGO.register(function(A){
     if(!A.isAdmin())return;
     state.error='';try{var s=await post('status');state.connected=s.connected;state.configured=s.configured;
       if(state.connected){var a=await post('accounts');state.accounts=a.accounts||[]}
-    }catch(e){state.error=e.message}render()
+    }catch(e){state.error=e.message}state.loaded=true;state.busy=false;render()
   }
   document.addEventListener('click',async function(e){
     var b=e.target.closest&&e.target.closest('[data-qonto]');if(!b)return;
@@ -41,12 +41,11 @@ LAGO.register(function(A){
     state.busy=false;render()
   });
   A.TABS.params.push(['qonto','Qonto']);
-  A.SUBS.qonto=render;
+  A.SUBS.qonto=function(){render();if(!state.loaded&&!state.busy){state.busy=true;post('status').then(async function(s){state.connected=s.connected;state.configured=s.configured;if(state.connected){var a=await post('accounts');state.accounts=a.accounts||[]}}).catch(function(e){state.error=e.message}).finally(function(){state.loaded=true;state.busy=false;render()})}};
   if(new URLSearchParams(location.search).has('qonto')){
     var result=new URLSearchParams(location.search).get('qonto');
     history.replaceState(null,'',location.pathname+'#params');
-    setTimeout(function(){A.go('params','qonto');if(result==='connected')A.toast('Qonto est connecté');else A.toast('Connexion Qonto non terminée');status()},0)
+    setTimeout(function(){A.go('params','qonto');if(result==='connected')A.toast('Qonto est connecté');else A.toast('Connexion Qonto non terminée')},0)
   }
-  A.hook('params',function(){if(A.tab.params==='qonto')status()});
   var st=document.createElement('style');st.textContent='.qonto-card{max-width:760px;padding:20px;border:1px solid var(--line,#E3E8F2);border-radius:16px;background:var(--card,#fff)}.qonto-card h3{margin:0 0 6px}.qonto-card p{color:var(--muted,#5A6B8C);margin:0 0 12px}.qonto-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.qonto-status{white-space:nowrap;padding:6px 10px;border-radius:20px;background:#F1F4F8;color:#526078;font-size:12px}.qonto-status.on{background:#E7F7EF;color:#16764B}.qonto-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.qonto-note,.qonto-error{margin-top:12px!important}.qonto-error{color:#B3261E!important}.qonto-transactions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--line,#E3E8F2)}.qonto-transactions label{width:100%;font-weight:600}.qonto-transactions select{min-width:220px;max-width:100%;padding:10px;border:1px solid var(--line,#E3E8F2);border-radius:8px}.qonto-list{margin-top:22px}.qonto-list h4{margin:0 0 8px}.qonto-row{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--line,#E3E8F2)}.qonto-row span{min-width:0}.qonto-row b,.qonto-row small{display:block}.qonto-row b{overflow:hidden;text-overflow:ellipsis}.qonto-row small{color:var(--muted,#5A6B8C);margin-top:3px}.qonto-row strong{white-space:nowrap}';document.head.appendChild(st);
 });
