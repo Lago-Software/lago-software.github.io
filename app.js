@@ -524,6 +524,12 @@ function head(title,actions=''){
 }
 /* Une fenêtre déjà ouverte est mise à jour sur place : plus de fermeture/réouverture (animation, flou, défilement remis en haut)
    à chaque choix. Le défilement et le champ actif sont conservés tant que le titre reste le même. */
+let modalOpener=null;
+const modalTabbables=m=>[...m.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(e=>e.getClientRects().length&&e.getAttribute('aria-hidden')!=='true');
+function focusModal(m){
+  const t=m.querySelector('[autofocus]')||modalTabbables(m)[0];
+  try{if(t)t.focus({preventScroll:true});else{m.tabIndex=-1;m.focus({preventScroll:true})}}catch(e){}
+}
 function showModal(html){
   const host=$('#modal'),m=host.querySelector('.scrim>.modal');
   if(m){
@@ -532,11 +538,20 @@ function showModal(html){
     const keep=!!h2(t)&&(h2(t)===h2(m)||tr(h2(t))===h2(m)),st=m.scrollTop,ae=document.activeElement,aid=ae&&m.contains(ae)&&ae.id?ae.id:'';
     let ss=null;try{if(aid&&ae.selectionStart!=null)ss=[ae.selectionStart,ae.selectionEnd]}catch(e){}
     m.innerHTML=html;m.scrollTop=keep?st:0;
-    if(aid){const n=document.getElementById(aid);if(n&&m.contains(n)){try{n.focus({preventScroll:true});if(ss)n.setSelectionRange(ss[0],ss[1])}catch(e){}}}
+    const active=aid?document.getElementById(aid):null;
+    if(active&&m.contains(active)){try{active.focus({preventScroll:true});if(ss)active.setSelectionRange(ss[0],ss[1])}catch(e){}}
+    else focusModal(m);
     return;
   }
-  host.innerHTML=`<div class="scrim" data-act="scrim"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`}
-function closeModal(){$('#modal').innerHTML='';pay=null}
+  modalOpener=document.activeElement===document.body?null:document.activeElement;
+  host.innerHTML=`<div class="scrim" data-act="scrim"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+  const dlg=host.querySelector('.scrim>.modal');if(dlg)focusModal(dlg);
+}
+function closeModal(){
+  const opener=modalOpener;modalOpener=null;
+  $('#modal').innerHTML='';pay=null;
+  if(opener&&opener.isConnected&&!opener.disabled&&opener.getClientRects().length){try{opener.focus({preventScroll:true})}catch(e){}}
+}
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2400)}
 const mh=t=>`<div class="mh"><h2>${t}</h2><button class="ix" data-act="close" aria-label="Fermer">${ic('x')}</button></div>`;
 
@@ -11288,7 +11303,16 @@ document.addEventListener('submit',e=>{
     save();closeModal();vProducts($('#sub'));toast('Produit enregistré');
   }
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+document.addEventListener('keydown',e=>{
+  const m=$('#modal .modal');if(!m)return;
+  if(e.key==='Escape'){closeModal();return}
+  if(e.key!=='Tab')return;
+  const L=modalTabbables(m),a=document.activeElement;
+  if(!L.length){e.preventDefault();focusModal(m);return}
+  const first=L[0],last=L[L.length-1];
+  if(e.shiftKey&&(!m.contains(a)||a===first)){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&(!m.contains(a)||a===last)){e.preventDefault();first.focus()}
+});
 window.addEventListener('hashchange',route);
 
 /* ---- v73 : sous-menus de la caisse (encaisser, ventes en attente, ventes validées, avoirs, clôture) ---- */
