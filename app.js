@@ -15829,6 +15829,7 @@ init();
   try{A['pendingCount']=pendingCount}catch(e){}
   try{A['accs']=accs}catch(e){}
   try{A['cloudOn']=cloudOn}catch(e){}
+  try{A['cloudCfg']=cloudCfg}catch(e){}
   try{A['signupOk']=signupOk}catch(e){}
   try{A['gateShell']=gateShell}catch(e){}
   try{A['gateStart']=gateStart}catch(e){}
