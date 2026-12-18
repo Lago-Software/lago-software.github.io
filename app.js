@@ -13900,13 +13900,13 @@ const gd=()=>{const g=S.settings.guide;return g&&typeof g==='object'?g:(S.settin
 const gDone=()=>{const g=gd();return g.done&&typeof g.done==='object'?g.done:(g.done={})};
 const gSee=(v,t)=>{try{return !opHidden(v)&&(!t||tabsFor(v).some(x=>x[0]===t))}catch(e){return true}};
 const GSTEPS=[
- {id:'demo',t:'Effacer les exemples',d:'Les ventes, clients et plannings d’exemple servent à découvrir Lago. Quand vous êtes prêt, supprimez-les dans « Données de démonstration » : vos réglages sont conservés.',v:'params',tab:'pgen',b:'Ouvrir Général',on:()=>{try{return demoCount()>0}catch(e){return false}}},
  {id:'etab',t:'Le nom de votre établissement',d:'Vérifiez le nom et l’e-mail d’envoi : ils apparaissent sur les tickets et dans les e-mails à vos clients. Réglez aussi le fond de caisse.',v:'params',tab:'pgen',b:'Ouvrir Général'},
  {id:'hours',t:'Vos horaires et votre capacité',d:'Indiquez vos jours et heures d’ouverture, et combien de personnes vous accueillez en même temps.',v:'params',tab:'ppark',b:'Régler les horaires'},
  {id:'prod',t:'Vos produits et vos prix',d:'Lago démarre avec seulement 3 produits d’exemple. Touchez un produit pour changer son nom, son prix TTC et sa TVA, ou « Nouveau produit » pour ajouter les vôtres.',v:'gestion',tab:'produits',b:'Ouvrir les produits'},
  {id:'ideas',t:'Besoin d’idées ? (facultatif)',d:'Ajoutez d’un coup les produits habituels de votre métier, puis supprimez ceux dont vous n’avez pas besoin. Choisissez « Ajouter les produits manquants » : vos produits ne sont pas touchés.',v:'params',tab:'pmetier',b:'Voir les exemples de mon métier'},
  {id:'team',t:'Votre équipe',d:'Ajoutez vos employés, puis créez leur compte ou envoyez-leur le lien d’équipe. Chacun ne voit que ce que vous autorisez.',v:'params',tab:'pteam',b:'Ajouter mon équipe'},
  {id:'sale',t:'Une première vente pour essayer',d:'Touchez un produit, encaissez, puis regardez le ticket. Les totaux se retrouvent ensuite dans Gestion › Rapports de caisse.',v:'caisse',tab:'',b:'Ouvrir la caisse'},
+ {id:'demo',t:'Nettoyer les données d’exemple (facultatif)',d:'Après avoir découvert la caisse, supprimez les ventes, clients et plannings de démonstration depuis « Données de démonstration ». Vos réglages et vos produits restent en place.',v:'params',tab:'pgen',b:'Gérer les exemples',on:()=>{try{return demoCount()>0}catch(e){return false}}},
  {id:'web',t:'Réservation en ligne (facultatif)',d:'Si vos clients réservent eux-mêmes, activez la page de réservation et copiez son lien sur votre site ou vos réseaux.',v:'params',tab:'pweb',b:'Régler la réservation en ligne'},
  {id:'save',t:'Sauvegarde et installation',d:'Téléchargez de temps en temps une copie de vos données. Ajoutez aussi Lago à l’écran d’accueil de chaque appareil pour l’ouvrir comme une application.',v:'params',tab:'psante',b:'Ouvrir Santé'}
 ];
