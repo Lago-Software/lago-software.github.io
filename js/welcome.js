@@ -112,7 +112,7 @@ LAGO.register(function(A){
         '<div class="field" style="margin:0"><label for="wz_name">Nom de votre établissement</label><input id="wz_name" maxlength="80" autocomplete="organization" placeholder="Ex. '+A.esc(t.label)+' Dupont" value="'+A.esc(W.name)+'"></div>'+
         '<div class="tps">'+
           '<div><b>Catégories</b><span>'+s.cats.map(function(c){return A.esc(c.n)+' ('+c.k+')'}).join(', ')+'</span></div>'+
-          '<div><b>Produits</b><span>Un catalogue de départ, par exemple '+s.ex.map(A.esc).join(', ')+'</span></div>'+
+          '<div><b>Produits</b><span>'+'Au départ, '+s.st.length+' produits : '+s.st.map(A.esc).join(', ')+'</span></div>'+
           (s.hours?'<div><b>Horaires</b><span>'+A.esc(s.hours)+'</span></div>':'')+
           (s.cap?'<div><b>Capacité</b><span>'+s.cap+' personnes en même temps</span></div>':'')+
         '</div>'+
