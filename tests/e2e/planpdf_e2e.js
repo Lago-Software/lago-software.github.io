@@ -32,6 +32,9 @@ for(const pid of ['p0','pt']){
   if(dated)got.splice(got.indexOf('Congé'),1); /* le mot « Congé » de la légende */
   const A=want.map(norm).sort().join('|'),B=got.map(norm).sort().join('|');
   T(pid+' : mêmes blocs qu’à l’écran ('+want.length+')',A===B,A===B?'':'écran='+A+'\n   pdf='+B);
+  const lowTxt=await p.$$eval('.banner',e=>e.map(x=>x.textContent).filter(t=>/sous le minimum/.test(t)));
+  T(pid+' : plus d’alerte « sous le minimum » à l’écran',lowTxt.length===0,lowTxt.join('|').slice(0,80));
+  T(pid+' : plus d’alerte « sous le minimum » dans le PDF',!W.some(w=>/sous le minimum/.test(w)));
   T(pid+' : légende et couverture',W.includes('Présent')&&W.includes('Gestion')&&W.includes('Équipe'));
   T(pid+' : congé '+(dated?'affiché':'absent de la semaine type'),dated?W.includes('Congé'):!W.includes('Congé'));
   T(pid+' : plus de liste en texte (pas de ligne « Mon : 10h-12h »)',!W.some(w=>/^(10h-12h|12h-14h|14h-16h|16h-18h)$/.test(w)));

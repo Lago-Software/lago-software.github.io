@@ -4155,10 +4155,10 @@ function pdfPlanning(p){
       cells:DAYN.map((nm,d)=>blocks(s,d))}});
   const cov=DAYN.map((nm,d)=>{const mn=plMinCov(p,d);return{k:mn,cls:plCls(mn)}});
   const low=[];for(let d=0;d<7;d++)for(let i=0;i<nrows(p,d);i++){if(plCnt(p,d,null,null,i)<MIN_STAFF)low.push(DAYN[d].slice(0,3)+' '+PSL[i])}
-  const note=low.length?tr(low.length+' créneau'+(low.length>1?'x':'')+' sous le minimum de '+MIN_STAFF+' personnes ('+low.slice(0,4).join(', ')+(low.length>4?'…':'')+').'):tr('Tous les créneaux respectent le minimum de '+MIN_STAFF+' personnes.');
+  const note=low.length?'':tr('Tous les créneaux respectent le minimum de '+MIN_STAFF+' personnes.');
   const legend=[{t:'w',l:tr('Présent')},{t:'g',l:tr('Gestion')},...(dated?[{t:'l',l:tr('Congé')}]:[])];
   const bytes=pdfBuild('Planning de l’équipe',p.name+(p.from?' · '+prange(p):''),'Planning équipe',w=>{
-    w.plan({days,rows,cov,legend,hdr:tr('Heures par semaine'),cvl:tr('Équipe'),gl:tr('Gest.'),lvl:tr('Congé'),legendNote:tr('Équipe')+' = '+tr('Effectif minimum en poste'),note,noteTone:low.length?'warn':'ok'});
+    w.plan({days,rows,cov,legend,hdr:tr('Heures par semaine'),cvl:tr('Équipe'),gl:tr('Gest.'),lvl:tr('Congé'),legendNote:tr('Équipe')+' = '+tr('Effectif minimum en poste'),note,noteTone:'ok'});
   },{v2:1,land:1});
   saveBytes('Planning-'+p.name.replace(/\s+/g,'-')+'.pdf',bytes,'application/pdf');
 }
@@ -7418,7 +7418,7 @@ function vTeam(m){
   m.innerHTML=`<div class="plpg"><div class="plan-h"><div class="plh-t"><h2 class="plan-t">${esc(p.name)}</h2><p class="muted">${prange(p)}</p></div>
      <div class="plact sc"><button class="btn" data-act="planpdf">PDF</button>${isAdmin()?`<button class="btn" data-act="planarch">Sauvegardes</button><button class="btn" data-act="planedit" data-id="${p.id}">Modifier</button><button class="btn primary" data-act="plannew">${ic('plus')}Nouveau planning</button>`:`<span class="pill">Consultation seule</span>`}</div></div>
     <div class="plrow"><div class="chips pch">${chips}</div><div class="seg plview" role="group" aria-label="Affichage"><button type="button" class="${wk?'':'on'}" data-act="plwk" data-k="jour">Jour</button><button type="button" class="${wk?'on':''}" data-act="plwk" data-k="semaine">Semaine</button></div></div>
-    ${low.length?`<div class="banner"><span>${low.length} créneau${low.length>1?'x':''} sous le minimum de ${MIN_STAFF} personnes (${low.slice(0,4).join(', ')}${low.length>4?'…':''}).</span></div>`:`<div class="banner ok"><span>Tous les créneaux respectent le minimum de ${MIN_STAFF} personnes.</span></div>`}
+    ${low.length?'':`<div class="banner ok"><span>Tous les créneaux respectent le minimum de ${MIN_STAFF} personnes.</span></div>`}
     ${td>=0?poCard('plan'):''}
     ${wk?plWeekHtml(p,td):plStrip(p,plSel,td)}
     ${wk?'':`<div class="plday${dir?' sl'+(dir>0?'r':'l'):''}">${dayCard(p,plSel,null)}</div>`}
