@@ -598,7 +598,7 @@ body.pos-org #grid .tile img{-webkit-user-drag:none;pointer-events:none}
 .till-bar .tb-b svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .till-bar .tb-b[aria-pressed=false]{opacity:.65}
 .till-off .tb-b{border-color:var(--line);color:var(--ink)}
-@media (max-width:700px){.till-bar{padding:8px 10px;gap:6px 10px}.till-bar [data-tb=look]{display:none}.till-bar .tb-clock{font-size:16px}}
+@media (max-width:700px){.till-bar{padding:8px 10px;gap:6px 10px}.till-bar .tb-clock{font-size:16px}}
 
 /* ticket façon papier de caisse */
 body.till .pos>.cart{background:#FFFEF9;border:0;box-shadow:0 14px 34px rgba(10,31,77,.18),0 0 0 1px rgba(10,31,77,.05)}
@@ -658,4 +658,110 @@ body.till .pos>.cart .tot .r.big>span:first-child{-webkit-text-fill-color:curren
   .till-keys{display:none}
   body.till .pos>.cart .tot .r.big{font-size:26px;padding:6px 12px 8px}
   body.till .pos>.cart .till-keys+.btn-pay,body.till .pos>.cart .btn-pay{background:var(--pay)!important;color:#fff!important;border:0!important;min-height:52px}
+}
+
+/* ===== Caisse v2 (v176) : disposition « caisse de supermarché » — écrans de 901 px et plus (tablette paysage, ordinateur) =====
+   Un seul écran, sans défilement de page : produits à gauche (la grille défile seule), ticket à droite avec ses grosses touches.
+   Ce qui sert rarement (plein écran, Rush, quantités, organiser, sons, tickets en attente) est rangé dans le menu « Options ».
+   En dessous de 901 px, rien de ceci ne s'applique. Tout est annulé par « Classique » (body sans .till). */
+.till-more{display:none}
+.till-more.open{display:block;margin:0 0 10px;padding:10px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);max-height:42vh;overflow:auto;flex:none}
+.till-more .till-set{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.till-more .tb-close{margin-left:auto}
+.till-more .tb-b{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:3px 12px;font-size:13px;font-weight:600;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.till-more .tb-b svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.till-more .tb-b[aria-pressed=false]{opacity:.7}
+.till-bar .tb-opt{min-height:36px;padding:3px 12px;font-size:13px}
+.till-bar .tb-mul{padding:1px 7px;border-radius:999px;background:#FFB547;color:#1A1206;font-size:12px;font-weight:800}
+.till-bar .tb-mul[hidden]{display:none}
+@media (min-width:700px){
+  /* barre de caisse : une seule ligne, discrète */
+  body.till .till-bar{flex-wrap:nowrap;margin:0 0 8px;padding:6px 10px;min-height:46px}
+  body.till .till-bar .tb-clock{margin-left:auto}
+
+  /* menu « Options » : un tiroir par-dessus le ticket (côté du ticket) — la colonne des produits ne bouge jamais */
+  body.till{--till-cw:400px}
+  body.till .pos{position:relative}
+  body.till .till-more.open{position:absolute;top:0;bottom:0;right:0;width:var(--till-cw);margin:0;max-height:none;z-index:30;padding:14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:0 18px 44px rgba(10,31,77,.22)}
+  body.till.pos-left .till-more.open{right:auto;left:0}
+
+  /* un écran fixe : la page ne défile plus, seule la grille des produits défile */
+  body.till .pos{height:calc(100vh - var(--till-top,12px) - 12px);align-items:stretch}
+  body.till .pos>section{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%}
+  body.till .pos>section>*{flex:none}
+  body.till .pos>section>.grid{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;padding:2px 6px 12px 2px;margin-right:-6px;overscroll-behavior:contain}
+  body.till .pos>.cart{height:100%;max-height:none!important;position:relative!important;top:auto!important}
+
+  /* recherche et catégories : une seule ligne chacune, grosses touches */
+  body.till .pos .search{margin:0 0 8px}
+  body.till .pos .search input{height:48px;font-size:16px}
+  body.till .pos>section>.chips{flex-wrap:nowrap;margin:0 0 8px;padding-bottom:2px}
+  body.till .pos>section>.chips .chip{flex:none;min-height:46px;padding:0 18px;font-size:15px;font-weight:700;white-space:nowrap}
+  body.till .pos>section>.chips.sub .chip{min-height:38px;font-size:13px;font-weight:600;padding:0 14px}
+  body.till .pos>section>.chips[hidden]{display:none}
+
+  /* dalles : un peu plus larges, noms lisibles à bout de bras */
+  body.till .pos .grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))!important;gap:10px}
+  body.till .pos .tile{min-height:148px}
+  body.till .pos .tile .n{font-size:14px;font-weight:700;line-height:1.2}
+
+  /* barre de fonctions du bas : fixée sous la grille, jamais par-dessus */
+  body.till .pos>section>.cbar{position:static;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;width:auto;max-width:none;margin:10px 0 0;padding:0;border:0;border-radius:0;background:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  body.till .pos>section>.cbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:58px;padding:6px 8px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);box-shadow:none;font-size:13px;font-weight:700;color:var(--ink)}
+  body.till .pos>section>.cbar button:hover{background:var(--surface)}
+  body.till .pos>section>.cbar button.x{color:var(--bad)}
+  body.till .pos>section>.cbar button:disabled{opacity:.4}
+  body.till .pos>section>.cbar button.go{display:none}
+
+  /* ticket : on retire ce qui double la barre de fonctions (client vide, lien « remise », code promo replié) */
+  body.till .pos>.cart .sec .pick:not(.set){display:none}
+  body.till .pos>.cart .sec:not(:has(.set,.info,.rwd)){display:none}
+  body.till .pos>.cart .tot .linkbtn[data-act="tdisc"]{display:none}
+  body.till .pos>.cart:not(:has(.tot .disc)) .x3in{display:none}
+  body.till .pos>.cart .lines{flex:1 1 auto;min-height:0;overflow-y:auto}
+  body.till .pos>.cart .cl{min-height:64px;padding-block:8px}
+  body.till .pos>.cart .cl-n{font-size:15px}
+  body.till .pos>.cart .cl-t{font-size:17px}
+  body.till .pos>.cart .step button{width:40px;height:40px}
+  body.till .pos>.cart .step b{min-width:24px;font-size:18px}
+  body.till .pos>.cart .tot .r.big{font-size:40px;padding:10px 16px 12px}
+
+  body.till .pos>.cart .cl-u{white-space:nowrap;font-size:12px}
+  body.till .pos>.cart .cl>div:first-child{min-width:0;overflow-wrap:break-word}
+
+  /* touches de paiement : larges, hautes, faciles à viser */
+  .till-keys{gap:12px;margin:6px 0 4px}
+  .tk{min-height:88px;font-size:17px;gap:6px;border-radius:16px}
+  .tk svg{width:30px;height:30px}
+  body.till .pos>.cart .till-keys+.btn-pay{min-height:52px;font-size:15px}
+}
+@media (min-width:700px) and (max-width:1180px){
+  body.till{--till-cw:372px}
+  body.till .pos{grid-template-columns:minmax(0,1fr) 372px!important}
+  body.till.pos-left .pos{grid-template-columns:372px minmax(0,1fr)!important}
+  body.till .pos>.cart .step button{width:36px;height:36px}
+  body.till .pos>.cart .step b{min-width:20px;font-size:16px}
+  body.till .pos>.cart .cl{gap:6px}
+  body.till .pos>.cart .cl-t{font-size:16px}
+  body.till .pos>.cart .tot .r.big{font-size:34px}
+  .tk{min-height:76px}
+}
+
+/* tablette en portrait (700–900 px) : menu du bas présent, barre de fonctions réaffichée, ticket un peu plus large */
+@media (min-width:700px) and (max-width:900px){
+  body.till{--cartw:372px}
+  body.till .pos .grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))!important}
+  body.till .pos{height:calc(100vh - var(--till-top,12px) - 96px)}
+  body.till .pos>section>.cbar{display:grid;gap:6px}
+  body.till .pos>section>.cbar button{font-size:12px;padding:6px 3px}
+}
+/* ticket : noms en police lisible (les montants gardent la police de ticket) */
+body.till .pos>.cart .cl-n{font-family:inherit;letter-spacing:0}
+/* téléphone : barre de caisse sur une seule ligne */
+@media (max-width:699px){
+  body.till .till-bar{flex-wrap:nowrap}
+  body.till .till-bar .tb-id{flex:1 1 auto;min-width:0}
+  body.till .till-bar .tb-id b{max-width:none}
+  body.till .till-bar .tb-sep,body.till .till-bar .tb-id>span:last-child,body.till .till-bar .tb-op{display:none}
+  body.till .till-bar .tb-clock{margin-left:0;font-size:15px}
 }

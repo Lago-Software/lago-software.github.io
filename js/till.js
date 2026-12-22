@@ -9,7 +9,7 @@ LAGO.register(function (A) {
   var esc = A.esc, ic = A.ic, B = document.body;
   var get = function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
   var put = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } };
-  var ON = get('lago-pos-till', '1') === '1', SND = get('lago-pos-snd', '1') === '1';
+  var ON = get('lago-pos-till', '1') === '1', SND = get('lago-pos-snd', '1') === '1', OPEN = false;   /* OPEN : menu « Options » ouvert (se referme au rechargement) */
 
   function onSell() { return A.view === 'caisse' && (!A.tab || !A.tab.caisse || A.tab.caisse === 'cx_vente') && !!$('.pos'); }
 
@@ -47,15 +47,17 @@ LAGO.register(function (A) {
       + (me ? '<span class="tb-op">' + esc(me) + '</span>' : '')
       + '<span class="tb-st off" id="tbSt"' + (on ? ' hidden' : '') + '>' + stHtml(on) + '</span>'
       + '<span class="tb-clock" id="tbClock">' + clock() + '</span>'
-      + '<button type="button" class="tb-b tb-i" data-tb="snd" aria-pressed="' + (SND ? 'true' : 'false') + '" aria-label="Sons de caisse" title="' + (SND ? 'Couper les sons de caisse' : 'Activer les sons de caisse') + '">' + snd() + '</button>'
-      + '<button type="button" class="tb-b" data-tb="look" title="Revenir à l’affichage habituel">Classique</button></div>';
+      + '<button type="button" class="tb-b tb-opt" data-tb="opts" aria-expanded="' + (OPEN ? 'true' : 'false') + '" aria-controls="tillMore" title="Plein écran, mode Rush, quantités, organiser, sons…">' + ic('dots') + '<span>Options</span><b class="tb-mul" hidden></b></button></div>';
   }
+  function sndBtn() { return '<button type="button" class="tb-b tb-i" data-tb="snd" aria-pressed="' + (SND ? 'true' : 'false') + '" aria-label="Sons de caisse" title="' + (SND ? 'Couper les sons de caisse' : 'Activer les sons de caisse') + '">' + snd() + '<span class="tb-t">Sons</span></button>'; }
+  function lookBtn() { return '<button type="button" class="tb-b" data-tb="look" title="Revenir à l’affichage habituel">Classique</button>'; }
   function classicChip() {
     return '<div class="till-bar till-off"><span class="tb-id"><b>Affichage classique</b></span>'
       + '<button type="button" class="tb-b" data-tb="look">Look caisse</button></div>';
   }
   function mount() {
     B.classList.toggle('till', ON);
+    compactNav();
     if (!onSell() || $('.till-bar')) return;
     var sec = $('.pos>section');
     if (ON && sec) { sec.insertAdjacentHTML('afterbegin', bar()); relocate(); return; }
@@ -97,7 +99,8 @@ LAGO.register(function (A) {
     }
     var t = e.target.closest('[data-tb]');
     if (t) {
-      if (t.dataset.tb === 'snd') { SND = !SND; put('lago-pos-snd', SND ? '1' : '0'); if (SND) tone(1480, 0, 0.07, 0.05, 'square'); remount(); }
+      if (t.dataset.tb === 'opts') { var mo = $('#tillMore'); if (mo) { OPEN = mo.classList.toggle('open'); document.querySelectorAll('.tb-opt').forEach(function (x) { x.setAttribute('aria-expanded', OPEN ? 'true' : 'false'); }); } fitSoon(); }
+      else if (t.dataset.tb === 'snd') { SND = !SND; put('lago-pos-snd', SND ? '1' : '0'); if (SND) tone(1480, 0, 0.07, 0.05, 'square'); remount(); }
       else if (t.dataset.tb === 'look') { ON = !ON; put('lago-pos-till', ON ? '1' : '0'); remount(); }
       return;
     }
@@ -108,20 +111,50 @@ LAGO.register(function (A) {
   var md = $('#modal');
   if (md) new MutationObserver(function () { if (md.querySelector('.success') && !md.dataset.tillRang) { md.dataset.tillRang = '1'; cling(); } else if (!md.querySelector('.success')) delete md.dataset.tillRang; }).observe(md, { childList: true, subtree: true });
 
-  /* le ticket démarre en haut de l'écran : les outils (plein écran, Rush…) et les tickets en attente passent dans la colonne des produits */
+  /* les outils (plein écran, Rush, quantités, organiser…) et les tickets en attente se rangent dans le menu « Options » (écrans ≥ 901 px ; en dessous, ils restent affichés) */
+  function more(sec) {
+    var m = sec.querySelector(':scope>.till-more');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'till-more' + (OPEN ? ' open' : ''); m.id = 'tillMore';
+      m.innerHTML = '<div class="till-set">' + sndBtn() + lookBtn() + '<button type="button" class="tb-b tb-close" data-tb="opts" aria-label="Fermer les options">' + ic('x') + '<span class="tb-t">Fermer</span></button></div>';
+      var bar = sec.querySelector(':scope>.till-bar'); sec.insertBefore(m, bar ? bar.nextElementSibling : sec.firstElementChild);
+    }
+    return m;
+  }
   function relocate() {
     if (!ON || !onSell()) return;
     var sec = $('.pos>section'); if (!sec) return;
-    var bar = sec.querySelector(':scope>.till-bar'), anchor = bar ? bar.nextElementSibling : sec.firstElementChild;
-    ['.pos-tools', '.pos-perso'].forEach(function (q) { var n = $('#main>' + q); if (n) sec.insertBefore(n, anchor); });
+    var m = more(sec);
+    ['.pos-tools', '.pos-perso'].forEach(function (q) { var n = $('#main>' + q); if (n) m.appendChild(n); });
+    syncOpt();
+  }
+  /* un multiplicateur de quantité actif (×3…) ou le mode Rush reste visible sur le bouton Options, même menu fermé */
+  function syncOpt() {
+    var b = $('.tb-opt .tb-mul'); if (!b) return;
+    var q = $('#tillMore .qk.on'), v = q ? q.textContent.trim() : (B.classList.contains('pos-rush') ? 'Rush' : '');
+    b.hidden = !v; b.textContent = v;
+  }
+  A.hook('cart', function () { try { syncOpt(); } catch (e) { } });
+  document.addEventListener('click', function () { setTimeout(syncOpt, 0); });
+  /* un scanner (ou le clavier) : « Entrée » ajoute le produit quand la recherche n'en laisse qu'un */
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || !ON || e.target.id !== 'q') return;
+    var t = document.querySelectorAll('#grid .tile[data-act="add"]');
+    if (t.length !== 1) return;
+    e.preventDefault(); t[0].click();
+    e.target.value = ''; e.target.dispatchEvent(new Event('input', { bubbles: true })); e.target.focus();
+  });
+  /* tablette : le menu de gauche passe en mode compact le temps de la vente (il se rouvre tout seul en changeant d'écran) */
+  function compactNav() {
+    if (ON && onSell() && window.innerWidth > 900 && window.innerWidth <= 1366) B.classList.add('navmini');
   }
   /* le ticket garde toujours son total et ses touches à l'écran : sa hauteur suit la place restante, ses lignes défilent */
   var raf = 0;
   function fit() {
     raf = 0;
-    var c = $('.pos>.cart'); if (!c) return;
-    if (!ON || window.innerWidth < 700) { c.style.removeProperty('--till-top'); return; }
-    c.style.setProperty('--till-top', Math.max(12, Math.round(c.getBoundingClientRect().top)) + 'px');
+    var c = $('.pos>.cart'), p = $('.pos'); if (!c || !p) return;
+    if (!ON || window.innerWidth < 700) { p.style.removeProperty('--till-top'); return; }
+    p.style.setProperty('--till-top', Math.max(12, Math.round(p.getBoundingClientRect().top)) + 'px');
   }
   function fitSoon() { if (!raf) raf = requestAnimationFrame(fit); }
   document.addEventListener('scroll', fitSoon, true);
