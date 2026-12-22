@@ -59,8 +59,8 @@ const nSales=p=>p.evaluate(()=>LAGO.api.S.sales.length);
  const geo=await p.evaluate(()=>{const t=document.querySelector('.tot .r.big').getBoundingClientRect(),k=document.querySelector('.till-keys').getBoundingClientRect(),pay=document.querySelector('.btn-pay').getBoundingClientRect();return{totBottom:t.bottom,keysBottom:k.bottom,payBottom:pay.bottom,vh:innerHeight}});
  T('total, touches et « Encaisser » visibles sans défiler',geo.payBottom<=geo.vh+1,JSON.stringify(geo));
  T('ticket : « Accompagnateur » tient sur une ligne (pas de coupure en milieu de mot)',await p.evaluate(()=>{const n=[...document.querySelectorAll('#cart .cl-n')].find(e=>/Accompagnateur/.test(e.textContent)),r=document.createRange();r.selectNodeContents(n);return r.getClientRects().length===1}));
- const lcd=await p.evaluate(()=>{const e=document.querySelector('.tot .r.big>span:last-child'),c=getComputedStyle(e);return{fill:c.webkitTextFillColor,color:c.color,txt:e.textContent.trim()}});
- T('afficheur lisible (chiffres vert clair, pas transparents)',lcd.fill==='rgb(124, 255, 178)',JSON.stringify(lcd));
+ const lcd=await p.evaluate(()=>{const e=document.querySelector('.tot .r.big>span:last-child'),c=getComputedStyle(e),bg=getComputedStyle(document.querySelector('.tot .r.big')).backgroundColor;const L=s=>{const m=s.match(/[\d.]+/g).map(Number);const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(m[0])+.7152*f(m[1])+.0722*f(m[2])};const a=L(c.webkitTextFillColor),b=L(bg),k=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);return{fill:c.webkitTextFillColor,bg,contraste:Math.round(k*10)/10,txt:e.textContent.trim()}});
+ T('total lisible : chiffres foncés sur fond clair, contraste ≥ 7, ni transparent ni vert fluo',lcd.contraste>=7&&lcd.fill!=='rgba(0, 0, 0, 0)'&&lcd.fill!=='rgb(124, 255, 178)',JSON.stringify(lcd));
  /* Espèces → la fenêtre d'encaissement habituelle, directement sur le pavé des espèces */
  const n0=await nSales(p),tot=await p.evaluate(()=>document.querySelector('.tot .r.big>span:last-child').textContent.trim());
  await p.click('.till-keys [data-tk="cash"]');await p.waitForTimeout(500);

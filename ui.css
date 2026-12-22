@@ -765,3 +765,39 @@ body.till .pos>.cart .cl-n{font-family:inherit;letter-spacing:0}
   body.till .till-bar .tb-sep,body.till .till-bar .tb-id>span:last-child,body.till .till-bar .tb-op{display:none}
   body.till .till-bar .tb-clock{margin-left:0;font-size:15px}
 }
+
+/* ===== Caisse sobre (v177) : moins « futuriste » — barre claire, total en gros chiffres noirs, touches plates, ticket simple ===== */
+body.till .till-bar:not(.till-off){background:var(--surface-2);color:var(--ink);border:1px solid var(--line);box-shadow:none;border-radius:10px}
+body.till .till-bar .tb-id{letter-spacing:0;text-transform:none;font-size:14px}
+body.till .till-bar:not(.till-off) .tb-op{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+body.till .till-bar .tb-dot,body.till .till-bar .tb-dot.off{box-shadow:none}
+body.till .till-bar .tb-clock{letter-spacing:0;font-size:16px}
+body.till .till-bar .tb-st.off{color:#B45309}
+body.till .till-bar:not(.till-off) .tb-b{border-color:var(--line);background:var(--surface);color:var(--ink)}
+body.till .till-bar:not(.till-off) .tb-b:hover{background:var(--surface-2)}
+/* ticket : une feuille blanche simple, polices habituelles, filets fins */
+body.till .pos>.cart,:root[data-theme="dark"] body.till .pos>.cart{background:var(--surface);border:1px solid var(--line);box-shadow:none}
+body.till .pos>.cart::before{display:none!important}
+body.till .pos>.cart .cart-h h2{font-family:inherit;font-size:17px;letter-spacing:0;text-transform:none}
+body.till .pos>.cart .lines{border-top:1px solid var(--line)}
+body.till .pos>.cart .cl{border-bottom:1px solid var(--line)}
+body.till .pos>.cart .tot{border-top:1px solid var(--line)}
+body.till .pos>.cart .cl-n,body.till .pos>.cart .cl-u,body.till .pos>.cart .cl-t,body.till .pos>.cart .gh,body.till .pos>.cart .tot .r{font-family:inherit;font-variant-numeric:tabular-nums}
+/* total : gros chiffres noirs sur fond clair (plus d'afficheur vert) */
+body.till .pos>.cart .tot .r.big{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:none;text-shadow:none;font-family:inherit;font-weight:800;letter-spacing:0}
+body.till .pos>.cart .tot .r.big>span:first-child{color:var(--muted)!important;-webkit-text-fill-color:currentColor!important;opacity:1;font-size:13px;letter-spacing:.04em;font-weight:700}
+body.till .pos>.cart .tot .r.big>span:last-child{color:var(--ink)!important;-webkit-text-fill-color:currentColor!important}
+/* touches de paiement : plates, couleurs franches */
+.tk{border-radius:10px;box-shadow:none;letter-spacing:.04em;font-weight:700;transition:filter .08s}
+.tk[data-tk=cash]{background:#2E7D4F}
+.tk[data-tk=card]{background:#1F5F99}
+.tk:active:not(:disabled){transform:none;box-shadow:none;filter:brightness(.88)}
+@media (min-width:700px){.tk{border-radius:10px}}
+/* dalles : retour au style habituel (pas de relief) */
+body.till .pos .tile:not(.pk):not(.pe){box-shadow:0 1px 2px rgba(10,31,77,.06),0 8px 20px rgba(10,31,77,.07);border-radius:12px}
+body.till .pos .tile:not(.pk):not(.pe):active{transform:none;filter:brightness(.96);box-shadow:0 1px 2px rgba(10,31,77,.06)}
+@media (min-width:700px){
+  body.till .pos>section>.cbar button{border-radius:10px}
+  body.till .till-more.open{border-radius:12px}
+  body.till .pos>.cart{border-radius:14px}
+}
