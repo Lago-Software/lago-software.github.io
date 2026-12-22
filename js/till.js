@@ -33,6 +33,8 @@ LAGO.register(function (A) {
   }
   function beep() { if (SND) tone(1480, 0, 0.07, 0.05, 'square'); }
   function cling() { if (SND) { tone(1318, 0, 0.18, 0.07); tone(1760, 0.09, 0.5, 0.07); } }
+  /* lecteur de code-barres (js/scan.js) : bip court si le produit est ajouté, deux sons graves si le code est inconnu */
+  document.addEventListener('lago:scan', function (e) { if (e.detail && e.detail.ok) beep(); else if (SND) { tone(196, 0, 0.16, 0.07, 'sawtooth'); tone(147, 0.17, 0.26, 0.07, 'sawtooth'); } });
 
   /* ---------- barre de caisse ---------- */
   function clock() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
@@ -139,6 +141,7 @@ LAGO.register(function (A) {
   /* un scanner (ou le clavier) : « Entrée » ajoute le produit quand la recherche n'en laisse qu'un */
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' || !ON || e.target.id !== 'q') return;
+    var md = document.querySelector('#modal'); if (md && md.children.length) return;   /* une fenêtre est ouverte (paiement…) : on n'ajoute rien derrière */
     var t = document.querySelectorAll('#grid .tile[data-act="add"]');
     if (t.length !== 1) return;
     e.preventDefault(); t[0].click();

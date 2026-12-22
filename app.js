@@ -601,7 +601,7 @@ function catHex(c){try{const v=getComputedStyle(document.documentElement).getPro
 const lagoX=(n,...a)=>{try{const f=window.LAGO&&window.LAGO[n];return typeof f==='function'?f(...a):null}catch(e){return null}};
 function drawGrid(){
   const nq=norm(q),cc={},colMode=tileMode()==='col',sp=fcat==='fav'||fcat==='packs';
-  let list=S.products.filter(p=>p.active&&(nq||fcat==='all'||sp||p.cat===fcat)&&(nq||sp||!fsub||p.scat===fsub)&&(!nq||norm(p.name).includes(nq)));
+  let list=S.products.filter(p=>p.active&&(nq||fcat==='all'||sp||p.cat===fcat)&&(nq||sp||!fsub||p.scat===fsub)&&(!nq||norm(p.name).includes(nq)||(nq.length>=4&&p.bc&&norm(p.bc).includes(nq))));
   list=lagoX('gridList',list,{fcat,nq})||list;
   const extra=lagoX('gridExtra',{fcat,nq,n:list.length})||'';
   $('#grid').innerHTML=(list.length||extra)?list.map(p=>tileHtml(p,cc,colMode,'add',(cart.lines.find(l=>l.pid===p.id)||{}).qty||0)).join('')+extra:`<div class="empty" style="grid-column:1/-1">Aucun produit trouvé.</div>`;
@@ -772,7 +772,7 @@ function slotDetailOld(h){
 function vProducts(m){
   m.innerHTML=bar(`${salleOn()?`<button class="btn" data-act="algprint">${ic('ticket')}Tableau des allergènes</button>`:''}<button class="btn primary" data-act="newprod">${ic('plus')}Nouveau produit</button>`)+
     CATS.map(c=>{const l=S.products.filter(p=>p.cat===c.id);return `<div class="card" style="margin-bottom:14px;--cat:var(${c.v})"><h3 style="display:flex;align-items:center;gap:8px"><span class="dot"></span>${c.name}</h3>
-    ${l.length?l.map(p=>`<button class="row rowbtn${p.active?'':' pof'}" data-act="editprod" data-id="${p.id}"><span class="grow"><b>${esc(p.name)}</b><span class="muted">${p.scat?esc(p.scat)+' · ':''}TVA ${p.tva} %${(p.alg&&p.alg.length)?' · allergènes : '+p.alg.map(algN).join(', '):''}${p.jumper?' · compte comme '+NOUN():''}${p.active?'':' · masqué en caisse'}</span></span><b class="num">${eur(p.price)}</b></button>`).join(''):'<p class="muted">Aucun produit dans cette catégorie.</p>'}</div>`}).join('');
+    ${l.length?l.map(p=>`<button class="row rowbtn${p.active?'':' pof'}" data-act="editprod" data-id="${p.id}"><span class="grow"><b>${esc(p.name)}</b><span class="muted">${p.scat?esc(p.scat)+' · ':''}TVA ${p.tva} %${(p.alg&&p.alg.length)?' · allergènes : '+p.alg.map(algN).join(', '):''}${p.jumper?' · compte comme '+NOUN():''}${p.bc?' · code-barres '+esc(p.bc):''}${p.active?'':' · masqué en caisse'}</span></span><b class="num">${eur(p.price)}</b></button>`).join(''):'<p class="muted">Aucun produit dans cette catégorie.</p>'}</div>`}).join('');
 }
 function prodForm(id){
   if(!canEdit()){toast('Réservé à l’administrateur');return}
@@ -784,6 +784,7 @@ function prodForm(id){
     <div class="field"><label for="pp">Prix TTC (€)</label><input id="pp" inputmode="decimal" required value="${inEur(p.price)}"></div></div>
     <div class="field"><label for="psub">Sous-catégorie</label><select id="psub">${subOpts(p.cat,p.scat)}</select></div>
     <div class="field"><label for="pt">TVA</label><select id="pt">${[5.5,10,20].map(t=>`<option value="${t}" ${p.tva===t?'selected':''}>${String(t).replace('.',',')} %</option>`).join('')}</select></div>
+    <div class="field"><label for="pbc">Code-barres (facultatif)</label><input id="pbc" inputmode="text" autocomplete="off" maxlength="40" value="${esc(p.bc||'')}" placeholder="Cliquez ici, puis scannez le produit"><p class="muted" style="font-size:13px;margin:2px 0 0">À la caisse, scanner ce code ajoute le produit au ticket. Une douchette USB ou Bluetooth suffit.</p></div>
     <div class="field"><label>Image du produit</label><div class="imgpick"><div id="pimgprev">${p.img?`<img class="art" src="${p.img}" alt="">`:(id?art(p):'<span class="muted">Image par défaut</span>')}</div><div><label class="btn" for="pimgf">Choisir une image</label><input type="file" id="pimgf" accept="image/*" hidden><button type="button" class="btn" data-act="pimgrm">Retirer</button></div></div></div>
     <div class="field"><label>Couleur de la dalle</label><p class="muted" style="font-size:13px;margin:2px 0 0">Utilisée quand la caisse affiche les dalles en couleurs (Paramètres › Caisse). Sans choix : la couleur de la catégorie.</p>
       <input type="hidden" id="ptc" value="${isHex(p.tcol)?p.tcol:''}">
@@ -3776,7 +3777,7 @@ function qChips(){const el=$('#qchips');if(!el)return;el.innerHTML=[['all','Tous
 function qGrid(){
   const g=$('#grid');if(!g||!qd)return;
   const nq=norm(qq),cc={},colMode=tileMode()==='col';
-  const list=S.products.filter(p=>p.active&&(nq||qcat==='all'||p.cat===qcat)&&(!nq||norm(p.name).includes(nq)));
+  const list=S.products.filter(p=>p.active&&(nq||qcat==='all'||p.cat===qcat)&&(!nq||norm(p.name).includes(nq)||(nq.length>=4&&p.bc&&norm(p.bc).includes(nq))));
   const cnt=p=>qd.lines.filter(l=>l.pid===p.id).reduce((a,l)=>a+l.qty,0);
   g.innerHTML=list.map(p=>tileHtml(p,cc,colMode,'qpadd',cnt(p))).join('')+`<button type="button" class="tile qfree" data-act="qaddfree" style="--tc:transparent;--tt:var(--ink)"><span class="n">${ic('plus')} Ligne libre</span><span class="p">Désignation et prix libres</span></button>`;
   try{fitGrid()}catch(e){}
@@ -11296,6 +11297,9 @@ document.addEventListener('submit',e=>{
   }else if(e.target.id==='pform'&&!e.target.dataset.plan){
     const id=e.target.dataset.id,o={name:$('#pn').value.trim(),cat:$('#pc').value,price:parseEur($('#pp').value),tva:+$('#pt').value,jumper:$('#pj').checked,active:$('#pa').checked};
     if(!o.name)return;
+    const bcv=String(($('#pbc')||{}).value||'').replace(/[\s\u0000-\u001f\u007f]+/g,''),bcK=s=>/^\d+$/.test(s)?s.replace(/^0+(?=\d)/,''):s.toUpperCase();
+    if(bcv){const dup=S.products.find(x=>x.id!==id&&x.bc&&bcK(x.bc)===bcK(bcv));if(dup){toast('Ce code-barres est déjà celui de « '+dup.name+' »');$('#pbc').focus();return}}
+    o.bc=bcv||undefined;
     if(pimg!==undefined)o.img=pimg||undefined;
     if(pimg===null){o.tile=undefined;o.tileOff=1}
     const tcv=($('#ptc')||{}).value;o.tcol=isHex(tcv)?tcv.toUpperCase():undefined;
