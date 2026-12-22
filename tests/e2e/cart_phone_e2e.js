@@ -15,7 +15,7 @@ await p.locator(`#main [data-act="add"][data-id="${id}"]`).first().click();await
 await p.locator('#cartbar').click();await p.waitForTimeout(600);
 let v=await inView();T(nm+' ticket ouvert par la barre : dans l’écran, pleine largeur',v.bottom<=v.vh+1&&v.top>=0&&v.x===0&&v.w===v.vw,JSON.stringify(v));
 T(nm+' bouton Encaisser visible',v.payVisible);
-await p.locator('.cart-scrim').click({position:{x:180,y:110}});await p.waitForTimeout(500);
+await p.locator('.cart-scrim').click({position:{x:180,y:Math.round(v.top)-8}});   /* juste au-dessus du tiroir (sa hauteur dépend de son contenu) */await p.waitForTimeout(500);
 T(nm+' ticket refermé par le voile',!(await p.evaluate(()=>document.body.classList.contains('cart-open'))));
 // 2. réservation guidée (s'ouvre automatiquement)
 const sid=await p.evaluate(()=>LAGO.api.S.products.find(x=>x.name==='Session 1 h').id);

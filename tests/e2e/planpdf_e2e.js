@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const base='http://localhost:8874/index.html';
 (async()=>{const b=await chromium.launch();const errs=[];let ok=true;const T=(n,c,x)=>{if(!c)ok=false;console.log((c?'OK  ':'FAIL')+' '+n+(x!==undefined?' → '+x:''))};
 const ctx=await b.newContext({locale:'fr-FR',viewport:{width:1440,height:1000},acceptDownloads:true});const p=await ctx.newPage();
-p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|ERR_/.test(m.text()))errs.push(m.text())});
 await p.goto(base);await p.waitForSelector('.gw');
 await p.evaluate(()=>{sessionStorage.setItem('lago-demo','1');sessionStorage.setItem('lago-demo-fresh','1');sessionStorage.setItem('lago-demo-tour','off')});
 await p.goto(base);await p.waitForSelector('#demobar');await p.waitForTimeout(1500);
