@@ -698,6 +698,7 @@ body.till .pos>.cart .tot .r.big>span:first-child{-webkit-text-fill-color:curren
   body.till .pos>section>.chips{flex-wrap:nowrap;margin:0 0 8px;padding-bottom:2px}
   body.till .pos>section>.chips .chip{flex:none;min-height:46px;padding:0 18px;font-size:15px;font-weight:700;white-space:nowrap}
   body.till .pos>section>.chips.sub .chip{min-height:38px;font-size:13px;font-weight:600;padding:0 14px}
+  body.till .pos>section>.chips.sub{overflow-x:auto;scrollbar-width:none}
   body.till .pos>section>.chips[hidden]{display:none}
 
   /* dalles : un peu plus larges, noms lisibles à bout de bras */

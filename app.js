@@ -5663,7 +5663,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v177';
+const LAGO_V='v178';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -11010,6 +11010,7 @@ function tplSummary(t){
     cats:CATS.map((x,i)=>({n:names[i],k:cnt[x.id]})),
     n:t.products.length,
     ex:t.products.slice(0,4).map(p=>p.name+' '+tplEur(p.price)),
+    st:tplStarter(t.products).map(p=>p.name+' '+tplEur(p.price)),
     hours:tplHoursText(t),
     cap:c.capacite,staff:c.equipe_minimum,
     hidden:[...(c.modules_masques||[]).map(tplNavLabel),...(c.onglets_masques||[]).map(tplTabLabel)],

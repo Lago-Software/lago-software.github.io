@@ -7,7 +7,7 @@ ROOT=$(pwd); PORT=${PORT:-8899}
 python3 -m http.server $PORT >/dev/null 2>&1 & SRV=$!
 trap 'kill $SRV 2>/dev/null' EXIT
 sleep 1; mkdir -p /tmp/refonte /tmp/refonte2 /tmp/refonte/lot4 /tmp/lago-e2e
-LIST=${@:-"demo_e2e wz2_e2e slot_e2e upsell_e2e perso_e2e dash2_e2e cart_phone_e2e touchdrag_e2e offline_e2e perm_e2e sale_e2e nav_e2e dash_e2e pos_e2e release_smoke planpdf_e2e till_e2e scan_e2e"}
+LIST=${@:-"demo_e2e wz2_e2e slot_e2e upsell_e2e perso_e2e dash2_e2e cart_phone_e2e touchdrag_e2e offline_e2e perm_e2e sale_e2e nav_e2e dash_e2e pos_e2e release_smoke planpdf_e2e till_e2e scan_e2e newvenue_e2e"}
 KO=0
 for t in $LIST; do
   sed "s/localhost:8874/localhost:$PORT/g" tests/e2e/$t.js > /tmp/lago-e2e/$t.js
