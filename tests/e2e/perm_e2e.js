@@ -26,7 +26,7 @@ const canEdit=await p.evaluate(()=>{const A=LAGO.api;const before=JSON.stringify
 T('employé : isAdmin faux',!canEdit);
 // caisse : packs et favoris visibles, organisation limitée
 await p.evaluate(()=>LAGO.api.go('caisse','cx_vente'));await p.waitForTimeout(800);
-const hasOrg=await p.locator('[data-pp="org"]').count();if(hasOrg){await p.locator('[data-pp="org"]').first().click();await p.waitForTimeout(300);
+await p.evaluate(()=>{const b=document.querySelector('[data-tb=opts]'),m=document.getElementById('tillMore');if(b&&m&&!m.classList.contains('open'))b.click()});await p.waitForTimeout(200);const hasOrg=await p.locator('[data-pp="org"]').count();if(hasOrg){await p.locator('[data-pp="org"]').first().click();await p.waitForTimeout(300);
  const panel=await p.evaluate(()=>document.querySelector('.pos-org')?document.querySelector('.pos-org').innerText.replace(/\n/g,' | ').slice(0,200):'');console.log('panneau Organiser employé :',panel);
  await p.locator('#grid .tile').first().click({force:true}).catch(()=>{});await p.waitForTimeout(300);
  const pan2=await p.evaluate(()=>[...document.querySelectorAll('.pos-org [data-act],.pos-org button')].map(e=>(e.dataset.act||e.dataset.pp||e.innerText).toString().slice(0,18)).join(','));console.log('actions employé :',pan2);

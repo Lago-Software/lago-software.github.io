@@ -9,6 +9,7 @@ await p.evaluate(()=>{sessionStorage.setItem('lago-demo','1');sessionStorage.set
 await p.goto(base);await p.waitForSelector('#demobar');await p.waitForTimeout(1500);
 await p.evaluate(()=>LAGO.api.go('caisse','cx_vente'));await p.waitForTimeout(900);
 T(nm+' barre d’outils',await p.locator('.pos-tools').count()===1);
+await p.evaluate(()=>{const b=document.querySelector('[data-tb=opts]'),m=document.getElementById('tillMore');if(b&&m&&!m.classList.contains('open'))b.click()});await p.waitForTimeout(200);
 await p.screenshot({path:`/tmp/refonte/lot5/${nm}_normal.png`});
 const box=async()=>p.evaluate(()=>{const c=document.querySelector('.cart').getBoundingClientRect(),s=document.querySelector('.pos>section').getBoundingClientRect();return {cartLeft:Math.round(c.left),cartW:Math.round(c.width),secLeft:Math.round(s.left),vis:c.width>0&&c.bottom>0&&c.top<innerHeight}});
 const b0=await box();console.log(nm,'panier',JSON.stringify(b0));
@@ -23,6 +24,7 @@ await p.screenshot({path:`/tmp/refonte/lot5/${nm}_rush.png`});
 // persistance
 await p.reload();await p.waitForSelector('#demobar');await p.waitForTimeout(1500);
 await p.evaluate(()=>LAGO.api.go('caisse','cx_vente'));await p.waitForTimeout(800);
+await p.evaluate(()=>{const b=document.querySelector('[data-tb=opts]'),m=document.getElementById('tillMore');if(b&&m&&!m.classList.contains('open'))b.click()});await p.waitForTimeout(200);
 T(nm+' rush conservé après rechargement',await p.evaluate(()=>document.body.classList.contains('pos-rush')));
 await p.locator('[data-pt="rush"]').click();
 if(w>=1000){

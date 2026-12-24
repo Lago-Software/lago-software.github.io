@@ -10,7 +10,7 @@ await p.goto(base);await p.waitForSelector('#demobar');await p.waitForTimeout(15
 await p.evaluate(()=>{LAGO.api.go('caisse','cx_vente')});await p.waitForTimeout(800);
 // catégorie sans créneau pour avoir des dalles simples
 await p.evaluate(()=>{LAGO.api.S.settings.posLay={ord:[],w:{}};LAGO.api.drawGrid()});
-await p.locator('[data-pp="org"]').first().tap();await p.waitForTimeout(300);
+await p.evaluate(()=>{const b=document.querySelector('[data-tb=opts]'),m=document.getElementById('tillMore');if(b&&m&&!m.classList.contains('open'))b.click()});await p.waitForTimeout(200);await p.locator('[data-pp="org"]').first().tap();await p.waitForTimeout(300);
 const ids=async()=>p.evaluate(()=>[...document.querySelectorAll('#grid .tile[data-act="add"]')].map(t=>t.dataset.id));
 const o=await ids();
 await p.evaluate(()=>{const g=document.querySelector('#grid');const y=g.getBoundingClientRect().top+scrollY-110;window.scrollTo(0,Math.max(0,y))});await p.waitForTimeout(250);

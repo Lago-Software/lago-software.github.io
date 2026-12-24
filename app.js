@@ -601,7 +601,7 @@ function catHex(c){try{const v=getComputedStyle(document.documentElement).getPro
 const lagoX=(n,...a)=>{try{const f=window.LAGO&&window.LAGO[n];return typeof f==='function'?f(...a):null}catch(e){return null}};
 function drawGrid(){
   const nq=norm(q),cc={},colMode=tileMode()==='col',sp=fcat==='fav'||fcat==='packs';
-  let list=S.products.filter(p=>p.active&&(nq||fcat==='all'||sp||p.cat===fcat)&&(nq||sp||!fsub||p.scat===fsub)&&(!nq||norm(p.name).includes(nq)));
+  let list=S.products.filter(p=>p.active&&(nq||fcat==='all'||sp||p.cat===fcat)&&(nq||sp||!fsub||p.scat===fsub)&&(!nq||norm(p.name).includes(nq)||(nq.length>=4&&p.bc&&norm(p.bc).includes(nq))));
   list=lagoX('gridList',list,{fcat,nq})||list;
   const extra=lagoX('gridExtra',{fcat,nq,n:list.length})||'';
   $('#grid').innerHTML=(list.length||extra)?list.map(p=>tileHtml(p,cc,colMode,'add',(cart.lines.find(l=>l.pid===p.id)||{}).qty||0)).join('')+extra:`<div class="empty" style="grid-column:1/-1">Aucun produit trouvé.</div>`;
@@ -772,7 +772,7 @@ function slotDetailOld(h){
 function vProducts(m){
   m.innerHTML=bar(`${salleOn()?`<button class="btn" data-act="algprint">${ic('ticket')}Tableau des allergènes</button>`:''}<button class="btn primary" data-act="newprod">${ic('plus')}Nouveau produit</button>`)+
     CATS.map(c=>{const l=S.products.filter(p=>p.cat===c.id);return `<div class="card" style="margin-bottom:14px;--cat:var(${c.v})"><h3 style="display:flex;align-items:center;gap:8px"><span class="dot"></span>${c.name}</h3>
-    ${l.length?l.map(p=>`<button class="row rowbtn${p.active?'':' pof'}" data-act="editprod" data-id="${p.id}"><span class="grow"><b>${esc(p.name)}</b><span class="muted">${p.scat?esc(p.scat)+' · ':''}TVA ${p.tva} %${(p.alg&&p.alg.length)?' · allergènes : '+p.alg.map(algN).join(', '):''}${p.jumper?' · compte comme '+NOUN():''}${p.active?'':' · masqué en caisse'}</span></span><b class="num">${eur(p.price)}</b></button>`).join(''):'<p class="muted">Aucun produit dans cette catégorie.</p>'}</div>`}).join('');
+    ${l.length?l.map(p=>`<button class="row rowbtn${p.active?'':' pof'}" data-act="editprod" data-id="${p.id}"><span class="grow"><b>${esc(p.name)}</b><span class="muted">${p.scat?esc(p.scat)+' · ':''}TVA ${p.tva} %${(p.alg&&p.alg.length)?' · allergènes : '+p.alg.map(algN).join(', '):''}${p.jumper?' · compte comme '+NOUN():''}${p.bc?' · code-barres '+esc(p.bc):''}${p.active?'':' · masqué en caisse'}</span></span><b class="num">${eur(p.price)}</b></button>`).join(''):'<p class="muted">Aucun produit dans cette catégorie.</p>'}</div>`}).join('');
 }
 function prodForm(id){
   if(!canEdit()){toast('Réservé à l’administrateur');return}
@@ -784,6 +784,7 @@ function prodForm(id){
     <div class="field"><label for="pp">Prix TTC (€)</label><input id="pp" inputmode="decimal" required value="${inEur(p.price)}"></div></div>
     <div class="field"><label for="psub">Sous-catégorie</label><select id="psub">${subOpts(p.cat,p.scat)}</select></div>
     <div class="field"><label for="pt">TVA</label><select id="pt">${[5.5,10,20].map(t=>`<option value="${t}" ${p.tva===t?'selected':''}>${String(t).replace('.',',')} %</option>`).join('')}</select></div>
+    <div class="field"><label for="pbc">Code-barres (facultatif)</label><input id="pbc" inputmode="text" autocomplete="off" maxlength="40" value="${esc(p.bc||'')}" placeholder="Cliquez ici, puis scannez le produit"><p class="muted" style="font-size:13px;margin:2px 0 0">À la caisse, scanner ce code ajoute le produit au ticket. Une douchette USB ou Bluetooth suffit.</p></div>
     <div class="field"><label>Image du produit</label><div class="imgpick"><div id="pimgprev">${p.img?`<img class="art" src="${p.img}" alt="">`:(id?art(p):'<span class="muted">Image par défaut</span>')}</div><div><label class="btn" for="pimgf">Choisir une image</label><input type="file" id="pimgf" accept="image/*" hidden><button type="button" class="btn" data-act="pimgrm">Retirer</button></div></div></div>
     <div class="field"><label>Couleur de la dalle</label><p class="muted" style="font-size:13px;margin:2px 0 0">Utilisée quand la caisse affiche les dalles en couleurs (Paramètres › Caisse). Sans choix : la couleur de la catégorie.</p>
       <input type="hidden" id="ptc" value="${isHex(p.tcol)?p.tcol:''}">
@@ -2607,7 +2608,7 @@ function pdfBuild(title,sub,foot,fn,o){
   const X=o.fr?(s=>s):(s=>{if(typeof s!=='string'||!s)return s;if(s.charCodeAt(0)===0x2060)return s.slice(1);const m=/^(\d+\.\s)([\s\S]+)$/.exec(s);return m?m[1]+tr(m[2]):tr(s)}),
     XV=o.fr?(s=>s):trx;
   title=X(title);sub=X(sub);foot=X(foot);if(o.badge)o.badge=[X(o.badge[0]),o.badge[1]];
-  const W=595,H=842,M=V2?40:42,pages=[],imgs=[],pim={};let cur,y;
+  const W=o.land?842:595,H=o.land?595:842,M=V2?40:42,pages=[],imgs=[],pim={};let cur,y;
   const st=S.settings,LG=st.logoJ?{bin:atob(st.logoJ.split(',')[1]),w:st.logoW,h:st.logoH}:null;
   const MAP={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','…':'...','•':'-','→':'->','€':'\x80','œ':'\x9c','Œ':'\x8c','„':'"','‚':',','‹':'<','›':'>','−':'-'};
   const encRaw=s=>String(s==null?'':s).replace(/ /g,' ').replace(/[’‘“”–—…•→€œŒ„‚‹›−]/g,c=>MAP[c]).replace(/[^\x00-\xff]/g,pdfLat).replace(/[^\x09\x20-\xff]/g,'?').replace(/\t/g,' ');
@@ -2697,6 +2698,54 @@ function pdfBuild(title,sub,foot,fn,o){
           rr(M,y-h,CW,h,8,T.bg,T.bd,.8);for(let j=0;j<nn;j++)op(M+14,y-19-j*14,ls[i+j],10.5,0,empty?MUT:INK);y-=h;i+=nn;if(i<ls.length)np()}
         y-=6},
       p:(t,sz=10)=>{wrapT(t,CW,sz,0).forEach(l=>{need(sz+5);op(M,y,l,sz,0,INK);y-=sz+4})},
+      /* grille de planning façon écran : une ligne par personne, une colonne par jour, blocs de couleur avec horaires ; sp = {days,rows,cov,hdr,legend,note,noteTone} (textes déjà traduits) */
+      plan:sp=>{
+        const hx=h=>{const n=parseInt(String(h).replace('#',''),16);return isFinite(n)?[n>>16,n>>8&255,n&255]:[120,130,150]},
+          rg=h=>hx(h).map(v=>(v/255).toFixed(3)).join(' '),mixw=(h,t)=>hx(h).map(v=>((v+(255-v)*t)/255).toFixed(3)).join(' '),
+          NW=128,DW=(CW-NW)/7,HH=sp.days.some(d=>d.n)?34:26,n=sp.rows.length,LG=sp.legend.length?30:0,CVH=30,GAP=2.5,
+          noteLs=sp.note?wrapT(sp.note,CW-28,9.5,1):[],NH=noteLs.length?noteLs.length*13+16:0;
+        const hdr=()=>{
+          op(M+4,y-HH/2-3,sp.hdr,8,0,MUT);
+          sp.days.forEach((d,j)=>{const cx=M+NW+j*DW+DW/2;
+            if(d.n){opC(cx,y-12,d.a,8.5,0,MUT);opC(cx,y-HH+9,String(d.n),14,1,INK)}else opC(cx,y-HH/2-3.5,d.f,10.5,1,INK)});
+          rect(M,y-HH,CW,.9,'0.80 0.84 0.91');y-=HH};
+        need(HH+Math.min(n,3)*30+10);hdr();
+        /* hauteur de chaque ligne : 28 au minimum, plus si la personne a plusieurs blocs le même jour ; le reste de la page est réparti (44 au plus) */
+        const mh=sp.rows.map(r=>{const k=Math.max(1,...r.cells.map(c=>c.length));return k===1?28:9+k*12+GAP*(k-1)}),
+          room=y-bottom-CVH-LG-NH-8,ex=n?Math.max(0,Math.min(16,(room-mh.reduce((a,b)=>a+b,0))/n)):0;
+        sp.rows.forEach((r,ri)=>{
+          const rh=mh[ri]+ex;
+          if(y-rh<bottom){np();hdr()}
+          const cy=y-rh/2;
+          rr(M+4,cy-10,20,20,10,rg(r.col));opC(M+14,cy-2.7,r.ini,7.5,1,r.ink==='#FFFFFF'?WHITE:NAVY);
+          op(M+30,cy+1.5,clip(r.name,NW-34,10.5,1),10.5,1,INK);op(M+30,cy-9.5,clip(r.hrs,NW-34,8,0),8,0,MUT);
+          r.cells.forEach((bl,j)=>{const x0=M+NW+j*DW+3,bw=DW-6,k=bl.length;
+            if(!k){opC(x0+bw/2,cy-3,'·',11,0,'0.72 0.76 0.83');return}
+            const inner=rh-9,bh=k===1?Math.min(inner,26):Math.min(15,(inner-GAP*(k-1))/k),tot=bh*k+GAP*(k-1),fs=bh<14?7.5:9;
+            bl.forEach((b,q)=>{const by=cy+tot/2-bh*(q+1)-GAP*q,tx=x0+bw/2,ty=by+bh/2-fs*.33;
+              if(b[0]==='lv'){rr(x0,by,bw,bh,5,TONE.warn.bg,TONE.warn.bd,.7);opC(tx,ty,sp.lvl,fs,1,TONE.warn.fg)}
+              else if(b[0]==='g'){
+                rr(x0,by,bw,bh,5,mixw(r.col,.82));
+                cur.push('q '+rrp(x0,by,bw,bh,5)+' W n');for(let t=-bh;t<bw;t+=5)seg(mixw(r.col,.55),1.1,[[x0+t,by],[x0+t+bh,by+bh]]);cur.push('Q');
+                rr(x0,by,bw,bh,5,null,rg(r.col),1);
+                opC(tx,ty,sp.gl+(b[2]?' '+b[2]:''),fs-.5,1,INK)}
+              else{rr(x0,by,bw,bh,5,rg(r.col));opC(tx,ty,b[2]||'',fs,1,r.ink==='#FFFFFF'?WHITE:NAVY)}})});
+          y-=rh;rect(M,y,CW,.6,HAIR)});
+        /* couverture : minimum de personnes en poste, par jour */
+        need(CVH+LG+NH+8);
+        op(M+4,y-CVH/2-3,sp.cvl,9,1,MUT);
+        sp.cov.forEach((c,j)=>{const T=TONE[c.cls]||TONE.mute,cx=M+NW+j*DW+DW/2;rr(cx-12,y-CVH/2-8,24,16,8,T.bg,T.bd,.8);opC(cx,y-CVH/2-3,String(c.k),9.5,1,T.fg)});
+        y-=CVH;
+        if(LG){let lx=M+4;const ly=y-14;
+          sp.legend.forEach(L=>{
+            if(L.t==='w')rr(lx,ly-3,16,10,3,rg('#1E50D8'));
+            else if(L.t==='g'){rr(lx,ly-3,16,10,3,'0.86 0.90 0.98');cur.push('q '+rrp(lx,ly-3,16,10,3)+' W n');for(let t=-10;t<16;t+=4)seg('0.62 0.72 0.93',1,[[lx+t,ly-3],[lx+t+10,ly+7]]);cur.push('Q');rr(lx,ly-3,16,10,3,null,'0.38 0.55 0.90',.8)}
+            else rr(lx,ly-3,16,10,3,TONE.warn.bg,TONE.warn.bd,.7);
+            op(lx+22,ly-.5,L.l,8.5,0,MUT);lx+=22+tw(L.l,8.5,0)+16});
+          if(sp.legendNote)op(lx+4,ly-.5,clip(sp.legendNote,W-M-lx-8,8,0),8,0,MUT);
+          y-=LG}
+        if(NH){const T=TONE[sp.noteTone]||TONE.mute;y-=8;rr(M,y-NH,CW,NH,8,T.bg,T.bd,.8);noteLs.forEach((l,i)=>op(M+14,y-16-i*13,l,9.5,1,T.fg));y-=NH}
+      },
       chips:(label,list)=>{
         const L=(list||[]).filter(x=>String(x||'').trim());need(44);op(M,y-8,label,8,0,MUT);y-=18;
         if(!L.length){op(M,y-8,'-',10.5,0,MUT);y-=22;return}
@@ -3728,7 +3777,7 @@ function qChips(){const el=$('#qchips');if(!el)return;el.innerHTML=[['all','Tous
 function qGrid(){
   const g=$('#grid');if(!g||!qd)return;
   const nq=norm(qq),cc={},colMode=tileMode()==='col';
-  const list=S.products.filter(p=>p.active&&(nq||qcat==='all'||p.cat===qcat)&&(!nq||norm(p.name).includes(nq)));
+  const list=S.products.filter(p=>p.active&&(nq||qcat==='all'||p.cat===qcat)&&(!nq||norm(p.name).includes(nq)||(nq.length>=4&&p.bc&&norm(p.bc).includes(nq))));
   const cnt=p=>qd.lines.filter(l=>l.pid===p.id).reduce((a,l)=>a+l.qty,0);
   g.innerHTML=list.map(p=>tileHtml(p,cc,colMode,'qpadd',cnt(p))).join('')+`<button type="button" class="tile qfree" data-act="qaddfree" style="--tc:transparent;--tt:var(--ink)"><span class="n">${ic('plus')} Ligne libre</span><span class="p">Désignation et prix libres</span></button>`;
   try{fitGrid()}catch(e){}
@@ -4098,15 +4147,18 @@ document.addEventListener('change',e=>{
   rd.readAsText(f);t.value='';
 });
 function pdfPlanning(p){
+  /* même grille que la vue Semaine à l'écran ; la semaine type n'affiche ni dates ni congés (ce n'est pas une semaine précise) */
+  const dated=!p.base&&!!p.from,ds7=plWeekDates(p),blocks=plWeekBlocks(p,ds7,!dated),vs=visStaff();
+  const days=DAYN.map((nm,d)=>({a:nm.slice(0,3),f:nm,n:dated?+ds7[d].slice(8):0}));
+  const rows=vs.map(s=>{const col=scol(s),h=planHours(p,s.id);
+    return{name:fname(s),ini:initials(s.name),col,ink:inkOn(col),
+      hrs:h.w||h.g?plHF(h.w||h.g)+(h.w&&h.g?' + '+plHF(h.g)+' '+tr('gestion'):'')+(!h.w&&h.g?' '+tr('gestion'):''):tr('Repos'),
+      cells:DAYN.map((nm,d)=>blocks(s,d))}});
+  const cov=DAYN.map((nm,d)=>{const mn=plMinCov(p,d);return{k:mn,cls:plCls(mn)}});
+  const legend=[{t:'w',l:tr('Présent')},{t:'g',l:tr('Gestion')},...(dated?[{t:'l',l:tr('Congé')}]:[])];
   const bytes=pdfBuild('Planning de l’équipe',p.name+(p.from?' · '+prange(p):''),'Planning équipe',w=>{
-    w.sec('Heures par semaine');
-    S.staff.forEach(s=>{const h=planHours(p,s.id);w.kv(s.name,plHn(h.w)+' h'+(h.g?' '+tr('+ '+plHn(h.g)+' h de gestion'):''))});
-    for(let d=0;d<7;d++){
-      w.sec(tr(DAYN[d])+(nrows(p,d)>5?' '+tr('(nocturne)'):''));
-      for(let i=0;i<nrows(p,d);i++){const c=(p.cells[d]||{})[i]||{},wl=S.staff.filter(s=>c[s.id]==='w'&&plLen(plTmplSeg(p,d,i,s.id))>0).map(s=>fname(s)+plTag(p,d,i,s.id)),gl=S.staff.filter(s=>c[s.id]==='g').map(fname);
-        w.kv(PSL[i],(wl.join(', ')||'-')+(gl.length?'   '+tr('| Gestion : '+gl.join(', ')):''))}
-    }
-  });
+    w.plan({days,rows,cov,legend,hdr:tr('Heures par semaine'),cvl:tr('Équipe'),gl:tr('Gest.'),lvl:tr('Congé'),legendNote:tr('Équipe')+' = '+tr('Effectif minimum en poste')});
+  },{v2:1,land:1});
   saveBytes('Planning-'+p.name.replace(/\s+/g,'-')+'.pdf',bytes,'application/pdf');
 }
 
@@ -5611,7 +5663,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v174';
+const LAGO_V='v178';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -7324,14 +7376,19 @@ function plWeekDates(p){
   else mon=addDays(p.from,-dowOf(p.from));
   return Array.from({length:7},(_,d)=>addDays(mon,d));
 }
-function plWeekHtml(p,td){
-  const ds7=plWeekDates(p),t=today(),vs=visStaff();
-  const blocks=(s,d)=>{
-    if(onLeave(s.id,ds7[d]))return [['lv','Congé','']];
+/* blocs d'une personne un jour donné : [type, libellé, horaires] — partagé par l'écran et le PDF (noLeave : semaine type, sans les congés de la semaine en cours) */
+function plWeekBlocks(p,ds7,noLeave){
+  return (s,d)=>{
+    if(!noLeave&&onLeave(s.id,ds7[d]))return [['lv','Congé','']];
     const n=nrows(p,d),dc=p.cells[d]||{},o=[];
     for(let i=0;i<n;i++){const v=(dc[i]||{})[s.id];if(v&&((dc[i-1]||{})[s.id]||'')!==v)o.push([v,v==='g'?'Gestion':'',plBlock(p,d,null,dc,i,s.id,v)])}
     return o;
   };
+}
+/* minimum de personnes en poste sur les créneaux d'un jour */
+function plMinCov(p,d){const n=nrows(p,d);let mn=99;for(let i=0;i<n;i++)mn=Math.min(mn,plCnt(p,d,null,null,i));return mn===99?0:mn}
+function plWeekHtml(p,td){
+  const ds7=plWeekDates(p),t=today(),vs=visStaff(),blocks=plWeekBlocks(p,ds7);
   const split=txt=>{const a=String(txt).split('–');return a.length===2?`<i>${esc(a[0])}</i><i class="sep">–</i><i>${esc(a[1])}</i>`:`<i>${esc(txt)}</i>`};
   const head=DAYN.map((nm,d)=>`<th scope="col"><button type="button" class="wkh${ds7[d]===t?' today':''}" data-act="plwkday" data-d="${d}" aria-label="${nm} ${dshort(ds7[d])} : voir le détail du jour"><b>${nm.slice(0,3)}</b><span>${+ds7[d].slice(8)}</span></button></th>`).join('');
   const body=vs.map(s=>{
@@ -7341,7 +7398,7 @@ function plWeekHtml(p,td){
       const inner=!bl.length?`<span class="wkoff">·</span>`:bl.map(b=>b[0]==='lv'?`<span class="wkb lv">Congé</span>`:`<span class="wkb ${b[0]}" style="--c:${col};color:${b[0]==='g'?'var(--ink-2)':inkOn(col)}">${b[0]==='g'?`<em>Gest.</em>`:''}${split(b[2])}</span>`).join('');
       return `<td class="${ds7[d]===t?'today':''}"><button type="button" class="wkc" data-act="plwkday" data-d="${d}" aria-label="${esc(fname(s))}, ${nm} : ${bl.length?bl.map(b=>b[0]==='lv'?'congé':(b[0]==='g'?'gestion ':'')+b[2]).join(' et '):'repos'}">${inner}</button></td>`}).join('');
     return `<tr><th class="pn" scope="row"><span class="pnc"><span class="pav" style="background:${col};color:${inkOn(col)}">${esc(initials(s.name))}</span><span class="pnx"><span class="pnm">${esc(fname(s))}</span><em class="phr">${h.w||h.g?plHF(h.w||h.g)+(!h.w&&h.g?' gestion':''):'Repos'}</em></span></span></th>${cells}</tr>`}).join('');
-  const cov=DAYN.map((nm,d)=>{const n=nrows(p,d);let mn=99;for(let i=0;i<n;i++)mn=Math.min(mn,plCnt(p,d,null,null,i));if(mn===99)mn=0;
+  const cov=DAYN.map((nm,d)=>{const mn=plMinCov(p,d);
     return `<td class="${ds7[d]===t?'today':''}"><span class="cvb ${plCls(mn)}" role="img" aria-label="${nm} : au minimum ${mn} personne${mn>1?'s':''} en poste">${mn}</span></td>`}).join('');
   return `<div class="card wkcard"><div class="ptw"><table class="wkt"><thead><tr><th class="pn"><span class="sr">Personne</span></th>${head}</tr></thead><tbody>${body||`<tr><td colspan="8" class="muted" style="padding:18px">Aucun employé à afficher.</td></tr>`}</tbody><tfoot><tr class="cvr"><th class="pn" scope="row">Équipe</th>${cov}</tr></tfoot></table></div>
     <div class="wklg"><span><i class="wkb w" style="--c:var(--brand)"></i>Présent</span><span><i class="wkb g" style="--c:var(--brand)"></i>Gestion</span><span><i class="wkb lv"></i>Congé</span><span class="muted">« Équipe » : minimum de personnes présentes sur la journée. Touchez un jour pour ${isAdmin()?'le détailler et le modifier':'le détailler'}.</span></div></div>`;
@@ -7355,12 +7412,10 @@ function vTeam(m){
   const chips=plOrder().map(x=>`<button class="chip ${x.id===p.id?'on':''}" data-act="planset" data-id="${x.id}">${esc(x.name)}</button>`).join('');
   const hs=visStaff().map(s=>({s,h:planHours(p,s.id)})),mx=Math.max(1,...hs.map(x=>x.h.w));
   const tot=hs.map(({s,h})=>{const c=scol(s);return `<div class="tt"><span class="pav" style="background:${c};color:${inkOn(c)}">${esc(initials(s.name))}</span><div class="ttx"><small>${esc(fname(s))}</small><b class="num">${plHF(h.w)}</b>${h.g?`<em>+ ${plHF(h.g)} gestion</em>`:''}</div><i class="tbar" style="--w:${Math.round(h.w/mx*100)}%;--c:${c}"></i></div>`}).join('');
-  const low=[];for(let d=0;d<7;d++)for(let i=0;i<nrows(p,d);i++){if(plCnt(p,d,null,null,i)<MIN_STAFF)low.push(DAYN[d].slice(0,3)+' '+PSL[i])}
   const dir=plDir;plDir=0;
   m.innerHTML=`<div class="plpg"><div class="plan-h"><div class="plh-t"><h2 class="plan-t">${esc(p.name)}</h2><p class="muted">${prange(p)}</p></div>
      <div class="plact sc"><button class="btn" data-act="planpdf">PDF</button>${isAdmin()?`<button class="btn" data-act="planarch">Sauvegardes</button><button class="btn" data-act="planedit" data-id="${p.id}">Modifier</button><button class="btn primary" data-act="plannew">${ic('plus')}Nouveau planning</button>`:`<span class="pill">Consultation seule</span>`}</div></div>
     <div class="plrow"><div class="chips pch">${chips}</div><div class="seg plview" role="group" aria-label="Affichage"><button type="button" class="${wk?'':'on'}" data-act="plwk" data-k="jour">Jour</button><button type="button" class="${wk?'on':''}" data-act="plwk" data-k="semaine">Semaine</button></div></div>
-    ${low.length?`<div class="banner"><span>${low.length} créneau${low.length>1?'x':''} sous le minimum de ${MIN_STAFF} personnes (${low.slice(0,4).join(', ')}${low.length>4?'…':''}).</span></div>`:`<div class="banner ok"><span>Tous les créneaux respectent le minimum de ${MIN_STAFF} personnes.</span></div>`}
     ${td>=0?poCard('plan'):''}
     ${wk?plWeekHtml(p,td):plStrip(p,plSel,td)}
     ${wk?'':`<div class="plday${dir?' sl'+(dir>0?'r':'l'):''}">${dayCard(p,plSel,null)}</div>`}
@@ -11243,6 +11298,9 @@ document.addEventListener('submit',e=>{
   }else if(e.target.id==='pform'&&!e.target.dataset.plan){
     const id=e.target.dataset.id,o={name:$('#pn').value.trim(),cat:$('#pc').value,price:parseEur($('#pp').value),tva:+$('#pt').value,jumper:$('#pj').checked,active:$('#pa').checked};
     if(!o.name)return;
+    const bcv=String(($('#pbc')||{}).value||'').replace(/[\s\u0000-\u001f\u007f]+/g,''),bcK=s=>/^\d+$/.test(s)?s.replace(/^0+(?=\d)/,''):s.toUpperCase();
+    if(bcv){const dup=S.products.find(x=>x.id!==id&&x.bc&&bcK(x.bc)===bcK(bcv));if(dup){toast('Ce code-barres est déjà celui de « '+dup.name+' »');$('#pbc').focus();return}}
+    o.bc=bcv||undefined;
     if(pimg!==undefined)o.img=pimg||undefined;
     if(pimg===null){o.tile=undefined;o.tileOff=1}
     const tcv=($('#ptc')||{}).value;o.tcol=isHex(tcv)?tcv.toUpperCase():undefined;

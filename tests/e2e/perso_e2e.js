@@ -8,7 +8,7 @@ const run=async(nm,w,h,touch)=>{
  await p.evaluate(()=>{sessionStorage.clear();sessionStorage.setItem('lago-demo','1');sessionStorage.setItem('lago-demo-fresh','1');sessionStorage.setItem('lago-demo-sector','parc-trampoline');sessionStorage.setItem('lago-demo-tour','off')});
  await p.goto(base);await p.waitForSelector('#demobar');await p.waitForTimeout(1500);
  const ids=await p.evaluate(()=>{const A=LAGO.api;const s=A.S.products.find(x=>/chauss/i.test(x.name)),t=A.S.products.find(x=>x.jumper);return {sock:s.id,ses:t.id,all:A.S.products.filter(x=>x.active).map(x=>x.id)}});
- const goSell=async()=>{await p.evaluate(()=>{document.body.classList.remove('cart-open');LAGO.api.go('caisse','cx_vente')});await p.waitForSelector('#grid .tile');await p.waitForTimeout(400)};
+ const goSell=async()=>{await p.evaluate(()=>{document.body.classList.remove('cart-open');LAGO.api.go('caisse','cx_vente')});await p.waitForSelector('#grid .tile');await p.waitForTimeout(400);await p.evaluate(()=>{const b=document.querySelector('[data-tb=opts]'),m=document.getElementById('tillMore');if(b&&m&&!m.classList.contains('open'))b.click()});await p.waitForTimeout(150)};
  const qty=(pid)=>p.evaluate(id=>{const l=LAGO.api.cart.lines.find(x=>x.pid===id);return l?l.qty:0},pid);
  const tile=(id)=>p.locator(`#grid .tile[data-id="${id}"]`);
  const closeCart=()=>p.evaluate(()=>document.body.classList.remove('cart-open'));
