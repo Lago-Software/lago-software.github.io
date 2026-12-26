@@ -11153,6 +11153,7 @@ function tplSummary(t){
     cats:CATS.map((x,i)=>({n:names[i],k:cnt[x.id]})),
     n:t.products.length,
     ex:t.products.slice(0,4).map(p=>p.name+' '+tplEur(p.price)),
+    st:tplStarter(t.products).map(p=>p.name+' '+tplEur(p.price)),
     hours:tplHoursText(t),
     cap:c.capacite,staff:c.equipe_minimum,
     hidden:[...(c.modules_masques||[]).map(tplNavLabel),...(c.onglets_masques||[]).map(tplTabLabel)],
