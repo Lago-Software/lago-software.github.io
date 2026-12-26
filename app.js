@@ -8559,7 +8559,36 @@ function cfLegalLines(){
 function showReceipt(s,isNew){
   showReceiptX(s,isNew);
   try{cfReceiptFix(s,isNew)}catch(e){}
+  try{tkPrintBtn(s)}catch(e){}
 }
+/* --- impression du ticket (imprimante thermique 80 mm ou toute imprimante installée) : même contenu que le ticket affiché, sans ajout ni calcul --- */
+function ticketPrintHtml(s){
+  const av=s.ty==='av',lg=(()=>{try{return cfLegalLines()}catch(e){return[]}})(),cn=s.clientId?clientName(s.clientId):'',reg=S.regs&&S.regs[s.rg];
+  const row=(a,b,cl)=>`<div class="r${cl?' '+cl:''}"><span>${a}</span><span>${b}</span></div>`;
+  const body=`<div class="c b">${esc(S.settings.name||'')}</div>${lg.map(x=>`<div class="c">${esc(x)}</div>`).join('')}
+    <div class="c">${esc(s.no||'')} · ${new Date(s.ts).toLocaleDateString(LOC())} ${hm(s.ts)}</div>
+    ${av?`<div class="c b">AVOIR sur le ticket ${esc(s.rf||'')}</div><div class="c">Motif : ${esc(s.mt||'')}</div>`:''}${cn?`<div class="c">Client : ${esc(cn)}</div>`:''}<hr>
+    ${(s.lines||[]).map(l=>row(Math.abs(l.qty)===l.qty?l.qty+' × '+esc(l.name):'−'+Math.abs(l.qty)+' × '+esc(l.name),eur(l.price*l.qty))).join('')}<hr>
+    ${s.disc?row('Remise'+(s.discLabel?' '+esc(s.discLabel):''),eur(-s.disc)):''}
+    ${row(av?'TOTAL REMBOURSÉ TTC':'TOTAL TTC',eur(s.total),'b big')}
+    ${Object.entries(s.vat||{}).map(([r,v])=>row('dont TVA '+String(r).replace('.',',')+' %',eur(v.tva))).join('')}<hr>
+    ${(s.pay||[]).map(p=>row(esc(METHODS[p.m]||p.m),eur(p.amt))).join('')}${s.change?row('Rendu',eur(s.change)):''}
+    ${S.settings.ticketMsg&&!av?`<hr><div class="c">${esc(S.settings.ticketMsg)}</div>`:''}
+    ${s.h?`<hr><div class="c sm">${av?'Avoir':'Ticket'} n° ${esc(s.no)}${reg?' · caisse '+reg.k:''}${s.by&&s.by!=='-'?'<br>Opérateur : '+esc(s.by):''}<br>Lago ${esc(LAGO_V)} · empreinte ${esc(String(s.h).slice(0,16))}</div>`:''}`;
+  const css='@page{size:80mm auto;margin:3mm}body{margin:0;width:74mm;font:12px/1.35 "Courier New",ui-monospace,monospace;color:#000}.c{text-align:center}.b{font-weight:700}.big{font-size:15px}.sm{font-size:10px}.r{display:flex;justify-content:space-between;gap:6px}.r span:first-child{overflow-wrap:anywhere}hr{border:0;border-top:1px dashed #000;margin:5px 0}';
+  return{title:(av?'Avoir ':'Ticket ')+(s.no||''),body,css};
+}
+function tkPrintBtn(s){
+  const prim=document.querySelector('#modal button.primary[data-act="close"]');if(!prim||!s||!s.lines||!s.id)return;
+  if(document.querySelector('#modal [data-act="tk_print"]'))return;
+  const b=`<button class="btn" data-act="tk_print" data-id="${esc(s.id)}">${ic('ticket')}Imprimer</button>`,box=document.querySelector('#modal .cfacts');
+  if(box)box.insertAdjacentHTML('afterbegin',b);else prim.insertAdjacentHTML('beforebegin','<div class="acts cfacts">'+b+'</div>');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act="tk_print"]');if(!b)return;
+  const s=S.sales.find(x=>x.id===b.dataset.id);if(!s)return;
+  const h=ticketPrintHtml(s);printHtml(h.title,h.body,h.css);
+});
 function cfReceiptFix(s,isNew){
   const m=document.querySelector('#modal .modal'),r=m&&m.querySelector('.receipt');
   if(r&&s&&s.demo&&!s.h){r.insertAdjacentHTML('afterbegin','<div class="cfdup cfdemo">TICKET DE DÉMONSTRATION<small>Données fictives · sans valeur fiscale · exclu des clôtures et de l’archive</small></div>');return}
@@ -12384,7 +12413,7 @@ document.addEventListener('click',e=>{
 function printHtml(title,body,css){
   const f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
   const d=f.contentWindow.document;d.open();
-  d.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>*{box-sizing:border-box}body{font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;color:#0A1F4D;margin:18mm}h1,h2{margin:.2em 0}.qc{text-align:center;page-break-inside:avoid}.qc svg{width:70mm;height:70mm}${css||''}@page{margin:10mm}</style></head><body>${body}</body></html>`);d.close();
+  d.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>*{box-sizing:border-box}body{font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;color:#0A1F4D;margin:18mm}h1,h2{margin:.2em 0}.qc{text-align:center;page-break-inside:avoid}.qc svg{width:70mm;height:70mm}${css||''}${/@page/.test(css||'')?'':'@page{margin:10mm}'}</style></head><body>${body}</body></html>`);d.close();
   setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast('Impression impossible ici : téléchargez le fichier')}setTimeout(()=>f.remove(),5000)},350);
 }
 const qrX=(t,px)=>{const s=qrSvg(t,px);return s?s.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '):''};
@@ -16035,6 +16064,7 @@ drawCart=(o=>function(){const r=o.apply(this,arguments);try{lagoCall('cart')}cat
   try{A['CATS']=CATS}catch(e){}
   try{A['drawCart']=drawCart}catch(e){}
   try{A['tapProduct']=tapProduct}catch(e){}
+  try{A['ticketPrintHtml']=ticketPrintHtml}catch(e){}
   try{A['cfRefund']=cfRefund;A['cfRefPlan']=cfRefPlan;A['cfRefState']=cfRefState;A['cfCancel']=cfCancel;A['cfSealOne']=cfSealOne;A['cfEns']=cfEns;A['cfVerify']=cfVerify;A['cfAvOf']=cfAvOf}catch(e){}
   try{A['hm']=hm}catch(e){}
   try{A['clientName']=clientName}catch(e){}
