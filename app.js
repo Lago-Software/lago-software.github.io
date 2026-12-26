@@ -8056,6 +8056,7 @@ function cfAbandon(){
 function cfCancel(id,motif){
   const o=S.sales.find(x=>x.id===id);
   if(!o||!cfSealed(o)||o.ty==='av'||o.cx)return null;
+  if(cfAvOf(o).length){const st=cfRefState(o),r=cfRefund(id,o.lines.map((l,i)=>l.qty-st.q[i]),motif,'auto');return r&&!r.err?r:null}   /* déjà remboursé en partie : on rembourse seulement le reste */
   cfEns();
   const neg=v=>-(v||0);
   const av={id:uid(),ts:Date.now(),ty:'av',rf:o.no,rfId:o.id,mt:String(motif||'').slice(0,200),
@@ -8076,6 +8077,114 @@ function cfCancel(id,motif){
   cfLog('avoir','Avoir '+av.no+' sur '+o.no+' ('+eur(-av.total)+') : '+av.mt);
   save();return av;
 }
+
+/* --- remboursement partiel : avoir sur une partie des lignes (v178) ---
+   Le ticket d'origine reste scellé et intact. Chaque ligne d'avoir garde son rang « li » dans le ticket : les quantités déjà remboursées se déduisent des avoirs.
+   Les centimes (TTC et TVA) se calculent en cumulé : rembourser en plusieurs fois retombe exactement sur le ticket d'origine, au centime. */
+const cfAvOf=o=>S.sales.filter(a=>a.ty==='av'&&a.rfId===o.id);
+const cfPayKey=p=>p.m+(p.code?'|'+p.code:'');
+const cfLTtc=l=>typeof l.ttc==='number'?l.ttc:Math.round(l.price*l.qty);
+const cfShare=(ttc,qty,k)=>qty?Math.round(ttc*k/qty):0;
+const cfTvaOf=(ttc,rate)=>ttc-Math.round(ttc/(1+(+rate||0)/100));
+function cfRefState(o){
+  const av=cfAvOf(o),q=o.lines.map(()=>0),pay={};
+  av.forEach(a=>{(a.lines||[]).forEach(l=>{if(l.li!=null&&q[l.li]!=null)q[l.li]+=-l.qty});(a.pay||[]).forEach(p=>{pay[cfPayKey(p)]=(pay[cfPayKey(p)]||0)-p.amt})});
+  return{av,q,pay,total:av.reduce((s,a)=>s-a.total,0)};
+}
+function cfPayMap(o,st){
+  const map={};
+  (o.pay||[]).forEach(p=>{const k=cfPayKey(p),m=map[k]=map[k]||{k,m:p.m,code:p.code,left:0};m.left+=p.amt});
+  Object.keys(map).forEach(k=>{map[k].left-=((st||cfRefState(o)).pay[k]||0)});
+  return map;
+}
+/* calcule l'avoir sans rien modifier : { err } ou { lines, vat, sub, disc, total, pay, R, n, jp } */
+function cfRefPlan(o,qtys,how){
+  if(!o||o.ty==='av'||o.cx||!cfSealed(o))return{err:'Ce ticket ne peut pas être remboursé.'};
+  if(o.passUse||(o.newPasses&&o.newPasses.length))return{err:'Ce ticket contient un carnet : annulez-le en entier.'};
+  const st=cfRefState(o),lines=[],vat={};let R=0,S0=0,jp=0,n=0,err='';
+  o.lines.forEach((l,i)=>{
+    const q=Math.floor(+((qtys||[])[i])||0);if(q<=0)return;
+    if(q>l.qty-st.q[i]){err='Quantité trop élevée pour « '+l.name+' » : il en reste '+(l.qty-st.q[i])+' à rembourser.';return}
+    const T=cfLTtc(l),before=cfShare(T,l.qty,st.q[i]),after=cfShare(T,l.qty,st.q[i]+q),ttc=after-before,tva=cfTvaOf(after,l.rate)-cfTvaOf(before,l.rate);
+    lines.push({...l,qty:-q,ttc:-ttc,li:i});
+    const v=vat[l.rate]=vat[l.rate]||{ttc:0,tva:0};v.ttc-=ttc;v.tva-=tva;
+    R+=ttc;S0+=l.price*q;n+=q;if(l.jumper)jp+=q;
+  });
+  if(err)return{err};
+  if(!n)return{err:'Choisissez au moins un article à rembourser.'};
+  /* moyens de paiement : par défaut au prorata de ce qui reste dû sur chaque règlement ; sinon un seul moyen choisi */
+  const map=cfPayMap(o,st),ks=Object.keys(map).filter(k=>map[k].left>0),avail=ks.reduce((s,k)=>s+map[k].left,0),alloc={};
+  if(R>avail)return{err:'Le montant à rembourser dépasse les règlements restants du ticket.'};
+  if(R>0){
+    if(how&&how!=='auto'){const m=map[how];if(!m||m.left<R)return{err:'Ce moyen de paiement ne permet pas de rembourser '+eur(R)+'.'};alloc[how]=R}
+    else{
+      const raw=ks.map(k=>R*map[k].left/avail),fl=raw.map(Math.floor);let rest=R-fl.reduce((s,x)=>s+x,0);
+      const ord=raw.map((r,i)=>[r-Math.floor(r),i]).sort((x,y)=>y[0]-x[0]||x[1]-y[1]);
+      for(let j=0;j<rest;j++)fl[ord[j][1]]++;
+      ks.forEach((k,i)=>{if(fl[i]>0)alloc[k]=fl[i]});
+    }
+  }
+  const pay=Object.keys(alloc).map(k=>({m:map[k].m,amt:-alloc[k],...(map[k].code?{code:map[k].code}:{})}));
+  return{lines,vat,sub:-S0,disc:-(S0-R),total:-R,pay,R,n,jp,how:how||'auto',opts:ks.map(k=>({k,m:map[k].m,code:map[k].code,left:map[k].left}))};
+}
+function cfRefund(id,qtys,motif,how){
+  const o=S.sales.find(x=>x.id===id),pl=cfRefPlan(o,qtys,how);
+  if(pl.err)return pl;
+  const mt=String(motif||'').trim().slice(0,200);if(mt.length<3)return{err:'Le motif est obligatoire.'};
+  cfEns();
+  const st=cfRefState(o),ints=o.lines.map((l,i)=>Math.max(0,Math.floor(+((qtys||[])[i])||0)));
+  const av={id:uid(),ts:Date.now(),ty:'av',part:1,rf:o.no,rfId:o.id,mt,lines:pl.lines,sub:pl.sub,disc:pl.disc,discLabel:o.discLabel||'',total:pl.total,vat:pl.vat,pay:pl.pay,clientId:o.clientId||null,slot:null,dur:0,jumpers:0};
+  cfSealOne(av,false);S.sales.push(av);
+  const all=o.lines.every((l,i)=>st.q[i]+ints[i]>=l.qty);
+  try{
+    av.pay.forEach(p=>{if(p.m==='gift'&&p.code){const g=findGift(p.code);if(g){g.bal-=p.amt;g.log.push({ts:av.ts,d:-p.amt,note:'Avoir '+av.no})}}});
+    pl.lines.forEach(l=>{const s=stk()[l.pid];if(s)s.q+=-l.qty});
+    const cl=o.clientId?clientById(o.clientId):null;
+    if(cl&&o.pts&&o.total>0){const dp=Math.round(o.pts*(st.total+pl.R)/o.total)-Math.round(o.pts*st.total/o.total);cl.pts=Math.max(0,cl.pts-dp)}
+    if(pl.jp){if(o.jumpers0==null)o.jumpers0=o.jumpers;o.jumpers=Math.max(0,(o.jumpers||0)-pl.jp);if(!o.jumpers&&o.slot){o.slot0=o.slot;o.slot=null}}   /* libère les places du créneau */
+    if(all){o.cx={ts:av.ts,no:av.no,mt:av.mt,all:1};S.events=(S.events||[]).filter(e=>e.sale!==o.no)}
+  }catch(e){}
+  cfLog('avoir','Avoir '+av.no+(all?' (solde)':' (remboursement partiel)')+' sur '+o.no+' ('+eur(-av.total)+') : '+mt);
+  save();return av;
+}
+let RFQ=[],RFHOW='auto';
+function cfRefundModal(o){
+  const st=cfRefState(o);if(!RFQ||RFQ.o!==o.id){RFQ=o.lines.map(()=>0);RFQ.o=o.id;RFHOW='auto'}
+  const rows=o.lines.map((l,i)=>{const left=l.qty-st.q[i];if(left<=0)return'';
+    return `<div class="row cfrr"><span class="grow"><b>${esc(l.name)}</b><span class="muted">${eur(l.price)} l’unité${st.q[i]?' · '+st.q[i]+' déjà remboursé'+(st.q[i]>1?'s':''):''}</span></span>
+      <span class="cfrs"><button type="button" class="btn" data-rf="-" data-i="${i}" aria-label="Un de moins">−</button><b class="num" id="rfq${i}">${RFQ[i]}</b><span class="muted">/ ${left}</span><button type="button" class="btn" data-rf="+" data-i="${i}" aria-label="Un de plus">+</button></span></div>`}).join('');
+  const pl=cfRefPlan(o,RFQ,RFHOW),base=(m=>Object.keys(m).filter(k=>m[k].left>0).map(k=>m[k]))(cfPayMap(o,st));
+  showModal(`${mh('Rembourser une partie · '+esc(o.no))}<form id="rff" data-id="${esc(o.id)}"><p class="muted" style="margin:0 0 8px">Choisissez ce qui est rendu au client. Un avoir est établi ; le ticket d’origine reste conservé.</p>
+    <div class="cfrl">${rows}</div>
+    ${base.length>1?`<div class="field"><label for="rfh">Rembourser en</label><select id="rfh"><option value="auto">Comme à l’encaissement (réparti)</option>${base.map(x=>`<option value="${esc(x.k)}"${RFHOW===x.k?' selected':''}>${esc(METHODS[x.m]||x.m)}${x.code?' '+esc(x.code):''} (jusqu’à ${eur(x.left)})</option>`).join('')}</select></div>`:''}
+    <div class="field"><label for="rfm">Motif (obligatoire)</label><input id="rfm" autocomplete="off" maxlength="200" placeholder="ex : un enfant n’est pas venu"></div>
+    <div class="r cfrt"><b>Montant remboursé</b><b class="num" id="rftot">${eur(pl.err?0:pl.R)}</b></div>
+    <p class="warn-t" id="rferr" style="min-height:18px">${pl.err&&pl.err!=='Choisissez au moins un article à rembourser.'?esc(pl.err):''}</p>
+    <div class="acts"><button class="btn" type="button" data-act="close">Annuler</button><button class="btn primary" type="submit" id="rfok" ${pl.err?'disabled':''}>Établir l’avoir</button></div></form>`);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-rf]');if(!b||!isAdmin())return;
+  const f=b.closest('#rff'),o=f&&S.sales.find(x=>x.id===f.dataset.id);if(!o)return;
+  const st=cfRefState(o),i=+b.dataset.i,left=o.lines[i].qty-st.q[i];
+  RFQ[i]=Math.max(0,Math.min(left,(RFQ[i]||0)+(b.dataset.rf==='+'?1:-1)));
+  cfRefreshRefund(o);
+});
+document.addEventListener('change',e=>{
+  if(e.target.id!=='rfh')return;const f=e.target.closest('#rff'),o=f&&S.sales.find(x=>x.id===f.dataset.id);if(!o)return;
+  RFHOW=e.target.value;cfRefreshRefund(o);
+});
+function cfRefreshRefund(o){
+  RFQ.forEach((q,i)=>{const s=$('#rfq'+i);if(s)s.textContent=q});
+  const pl=cfRefPlan(o,RFQ,RFHOW),none=pl.err==='Choisissez au moins un article à rembourser.';
+  $('#rftot').textContent=eur(pl.err?0:pl.R);$('#rferr').textContent=pl.err&&!none?pl.err:'';$('#rfok').disabled=!!pl.err;
+}
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='rff'||!isAdmin())return;e.preventDefault();
+  const o=S.sales.find(x=>x.id===e.target.dataset.id);if(!o)return;
+  const r=cfRefund(o.id,RFQ,($('#rfm')||{}).value,RFHOW);
+  if(r.err){toast(r.err);return}
+  RFQ=[];showReceipt(r,true);if(view==='gestion'&&tab.gestion==='rapports')vReports($('#sub'));
+});
 
 /* --- clôtures --- */
 const cfEnd=d=>new Date(d+'T23:59:59.999').getTime();
@@ -8459,10 +8568,11 @@ function cfReceiptFix(s,isNew){
   if(first){const lg=cfLegalLines();if(lg.length)first.insertAdjacentHTML('afterend',lg.map(x=>'<div class="c cfleg1">'+esc(x)+'</div>').join(''))}
   if(av){
     const h=m.querySelector('.mh h2');if(h)h.textContent='Avoir '+s.no;
-    const sc=m.querySelector('.success span');if(sc)sc.textContent='Avoir de '+eur(-s.total)+' établi · ticket '+s.rf+' annulé';
+    const sc=m.querySelector('.success span');if(sc)sc.textContent='Avoir de '+eur(-s.total)+' établi · '+(s.part?'remboursement du ticket '+s.rf:'ticket '+s.rf+' annulé');
     r.insertAdjacentHTML('afterbegin','<div class="cfdup">AVOIR sur le ticket '+esc(s.rf)+'<small>Motif : '+esc(s.mt||'')+'</small></div>');
     r.querySelectorAll('.r').forEach(x=>{if(/^Remise/.test(x.textContent.trim())){const b=x.lastElementChild;if(b)b.textContent=eur(s.disc)}});
-  }else if(s.cx)r.insertAdjacentHTML('afterbegin','<div class="cfdup cfcx">TICKET ANNULÉ<small>Avoir '+esc(s.cx.no)+' · '+esc(s.cx.mt||'')+'</small></div>');
+  }else if(s.cx)r.insertAdjacentHTML('afterbegin','<div class="cfdup cfcx">'+(s.cx.all?'TICKET ENTIÈREMENT REMBOURSÉ':'TICKET ANNULÉ')+'<small>Avoir '+esc(s.cx.no)+' · '+esc(s.cx.mt||'')+'</small></div>');
+  else if(!av&&cfAvOf(s).length){const k=cfAvOf(s);r.insertAdjacentHTML('afterbegin','<div class="cfdup cfcx">REMBOURSÉ EN PARTIE<small>'+eur(-k.reduce((t,x)=>t+x.total,0))+' · avoir'+(k.length>1?'s ':' ')+k.map(x=>esc(x.no)).join(', ')+'</small></div>')}
   if(!isNew&&!av)r.insertAdjacentHTML('afterbegin','<div class="cfdup">DUPLICATA<small>Ticket d’origine du '+new Date(s.ts).toLocaleDateString('fr-FR')+' '+hm(s.ts)+'</small></div>');
   const reg=S.regs&&S.regs[s.rg];
   r.insertAdjacentHTML('beforeend','<hr><div class="c cfseal">'+(av?'Avoir':'Ticket')+' n° '+esc(s.no)+(reg?' · caisse '+reg.k:'')+(s.by&&s.by!=='-'?'<br>Opérateur : '+esc(s.by):'')+'<br>Lago '+esc(LAGO_V)+' · empreinte '+esc(s.h.slice(0,16))+'</div>');
@@ -8470,7 +8580,9 @@ function cfReceiptFix(s,isNew){
     const prim=m.querySelector('button.primary[data-act="close"]');
     if(prim){
       let b='<button class="btn" data-act="cf_dup" data-id="'+esc(s.id)+'">'+ic('ticket')+'Duplicata (PDF)</button>';
-      if(isAdmin()&&!av&&!s.cx)b+='<button class="btn cfno" data-act="cf_cancel" data-id="'+esc(s.id)+'">'+ic('x')+'Annuler ce ticket</button>';
+      if(isAdmin()&&!av&&!s.cx){const part=cfAvOf(s).length>0;
+        if(!(s.passUse||(s.newPasses&&s.newPasses.length))&&(s.lines||[]).length)b+='<button class="btn" data-act="cf_refund" data-id="'+esc(s.id)+'">'+ic('ticket')+'Rembourser une partie</button>';
+        b+='<button class="btn cfno" data-act="cf_cancel" data-id="'+esc(s.id)+'">'+ic('x')+(part?'Rembourser le reste':'Annuler ce ticket')+'</button>'}
       prim.insertAdjacentHTML('beforebegin','<div class="acts cfacts">'+b+'</div>');
     }
   }
@@ -8722,11 +8834,13 @@ document.addEventListener('click',e=>{
   else if(a==='cf_legal')cfLegalModal();
   else if(a==='cf_z')cfZModal(d.id);
   else if(a==='cf_dup'){const s=S.sales.find(x=>x.id===d.id);if(s&&cfSealed(s))cfTicketPdf(s)}
-  else if(a==='cf_cancel'&&isAdmin()){
-    const o=S.sales.find(x=>x.id===d.id);if(!o||!cfSealed(o))return;
-    askText('Annuler le ticket '+o.no,'Motif de l’annulation (obligatoire). Un avoir sera établi ; le ticket d’origine reste conservé.',v=>{
+  else if(a==='cf_refund'&&isAdmin()){
+    const o=S.sales.find(x=>x.id===d.id);if(!o||!cfSealed(o)||o.cx)return;RFQ=[];cfRefundModal(o);
+  }else if(a==='cf_cancel'&&isAdmin()){
+    const o=S.sales.find(x=>x.id===d.id);if(!o||!cfSealed(o))return;const part=cfAvOf(o).length>0;
+    askText(part?'Rembourser le reste du ticket '+o.no:'Annuler le ticket '+o.no,'Motif '+(part?'du remboursement':'de l’annulation')+' (obligatoire). Un avoir sera établi ; le ticket d’origine reste conservé.',v=>{
       v=(v||'').trim();if(v.length<3){toast('Le motif est obligatoire');return}
-      const av=cfCancel(o.id,v);if(av){showReceipt(av,true);if(view==='gestion'&&tab.gestion==='rapports')vReports($('#sub'))}
+      const av=cfCancel(o.id,v);if(av){showReceipt(av,true);if(view==='gestion'&&tab.gestion==='rapports')vReports($('#sub'))}else toast('Remboursement impossible : vérifiez le ticket.')
     });
   }else if(a==='cf_purge'&&isAdmin()&&!cfLocked()){
     askYes('Supprimer définitivement les tickets de test créés avant la mise en service ? Cela n’est possible qu’avant la première vente réelle.',()=>{
@@ -15921,6 +16035,7 @@ drawCart=(o=>function(){const r=o.apply(this,arguments);try{lagoCall('cart')}cat
   try{A['CATS']=CATS}catch(e){}
   try{A['drawCart']=drawCart}catch(e){}
   try{A['tapProduct']=tapProduct}catch(e){}
+  try{A['cfRefund']=cfRefund;A['cfRefPlan']=cfRefPlan;A['cfRefState']=cfRefState;A['cfCancel']=cfCancel;A['cfSealOne']=cfSealOne;A['cfEns']=cfEns;A['cfVerify']=cfVerify;A['cfAvOf']=cfAvOf}catch(e){}
   try{A['hm']=hm}catch(e){}
   try{A['clientName']=clientName}catch(e){}
   try{A['drawChips']=drawChips}catch(e){}

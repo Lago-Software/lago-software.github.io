@@ -801,3 +801,17 @@ body.till .pos .tile:not(.pk):not(.pe):active{transform:none;filter:brightness(.
   body.till .till-more.open{border-radius:12px}
   body.till .pos>.cart{border-radius:14px}
 }
+
+/* Remboursement partiel (v178) */
+.cfrl{margin:0 0 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.cfrr{display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--line)}
+.cfrr:first-child{border-top:0}
+.cfrr .muted{display:block;font-size:13px}
+.cfrs{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.cfrs .btn{min-width:44px;min-height:44px;padding:0;font-size:22px;line-height:1;border-radius:10px}
+.cfrs .num{min-width:22px;text-align:center;font-size:18px}
+.cfrt{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px;margin:4px 0 8px;border-radius:12px;background:var(--surface-2);font-size:18px}
+.cfrt .num{font-size:24px}
+.cfrr .grow{min-width:0}
+.cfrr .grow b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+@media (max-width:480px){.cfrs .btn{min-width:42px;min-height:42px}.cfrs{gap:6px}}
