@@ -784,7 +784,7 @@ function prodForm(id){
     <div class="field"><label for="pp">Prix TTC (€)</label><input id="pp" inputmode="decimal" required value="${inEur(p.price)}"></div></div>
     <div class="field"><label for="psub">Sous-catégorie</label><select id="psub">${subOpts(p.cat,p.scat)}</select></div>
     <div class="field"><label for="pt">TVA</label><select id="pt">${[5.5,10,20].map(t=>`<option value="${t}" ${p.tva===t?'selected':''}>${String(t).replace('.',',')} %</option>`).join('')}</select></div>
-    <div class="field"><label for="pbc">Code-barres (facultatif)</label><input id="pbc" inputmode="text" autocomplete="off" maxlength="40" value="${esc(p.bc||'')}" placeholder="Cliquez ici, puis scannez le produit"><p class="muted" style="font-size:13px;margin:2px 0 0">À la caisse, scanner ce code ajoute le produit au ticket. Une douchette USB ou Bluetooth suffit.</p></div>
+    <div class="field"><label for="pbc">Code-barres (facultatif)</label><input id="pbc" inputmode="text" autocomplete="off" maxlength="40" value="${esc(p.bc||'')}" placeholder="Cliquez ici, puis scannez le produit"><p class="muted" id="pbcHint" data-def="À la caisse, scanner ce code ajoute le produit au ticket. Codes EAN-13, EAN-8, UPC-A ou code interne ; une douchette USB ou Bluetooth suffit." style="font-size:13px;margin:2px 0 0">À la caisse, scanner ce code ajoute le produit au ticket. Codes EAN-13, EAN-8, UPC-A ou code interne ; une douchette USB ou Bluetooth suffit.</p></div>
     <div class="field"><label>Image du produit</label><div class="imgpick"><div id="pimgprev">${p.img?`<img class="art" src="${p.img}" alt="">`:(id?art(p):'<span class="muted">Image par défaut</span>')}</div><div><label class="btn" for="pimgf">Choisir une image</label><input type="file" id="pimgf" accept="image/*" hidden><button type="button" class="btn" data-act="pimgrm">Retirer</button></div></div></div>
     <div class="field"><label>Couleur de la dalle</label><p class="muted" style="font-size:13px;margin:2px 0 0">Utilisée quand la caisse affiche les dalles en couleurs (Paramètres › Caisse). Sans choix : la couleur de la catégorie.</p>
       <input type="hidden" id="ptc" value="${isHex(p.tcol)?p.tcol:''}">
@@ -11297,8 +11297,11 @@ document.addEventListener('submit',e=>{
   }else if(e.target.id==='pform'&&!e.target.dataset.plan){
     const id=e.target.dataset.id,o={name:$('#pn').value.trim(),cat:$('#pc').value,price:parseEur($('#pp').value),tva:+$('#pt').value,jumper:$('#pj').checked,active:$('#pa').checked};
     if(!o.name)return;
-    const bcv=String(($('#pbc')||{}).value||'').replace(/[\s\u0000-\u001f\u007f]+/g,''),bcK=s=>/^\d+$/.test(s)?s.replace(/^0+(?=\d)/,''):s.toUpperCase();
-    if(bcv){const dup=S.products.find(x=>x.id!==id&&x.bc&&bcK(x.bc)===bcK(bcv));if(dup){toast('Ce code-barres est déjà celui de « '+dup.name+' »');$('#pbc').focus();return}}
+    const LS=window.LagoScan,bcv=LS?LS.clean(($('#pbc')||{}).value):String(($('#pbc')||{}).value||'').replace(/\s+/g,''),bcOld=id&&prod(id)?String(prod(id).bc||''):'';
+    if(bcv&&LS){
+      if(bcv!==bcOld){const v=LS.validate(bcv);if(!v.ok){toast(v.msg);$('#pbc').focus();return}}   /* un code déjà enregistré n'est contrôlé que s'il change */
+      const dup=LS.clash(S.products,bcv,id);if(dup){toast('Ce code-barres est déjà celui de « '+dup.name+' »');$('#pbc').focus();return}
+    }
     o.bc=bcv||undefined;
     if(pimg!==undefined)o.img=pimg||undefined;
     if(pimg===null){o.tile=undefined;o.tileOff=1}
