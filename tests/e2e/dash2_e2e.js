@@ -56,7 +56,7 @@ const run=async(nm,w,h)=>{
  await p.locator('[data-dbd="goal"]').first().click();await p.waitForSelector('#goalform');
  await p.fill('#gl_day','1500');await p.fill('#gl_month','30000');await p.locator('#goalform [type="submit"]').click();await p.waitForTimeout(500);
  const g=await p.evaluate(()=>{const A=LAGO.api,td=A.today(),ca=(A.S.sales||[]).filter(s=>A.dkey(new Date(s.ts))===td).reduce((a,s)=>a+(s.total||0),0);return {pct:Math.round(ca/150000*100),txt:document.querySelector('.dw[data-w="goal"] .gl').textContent.replace(/\s+/g,' '),saved:JSON.stringify(A.S.settings.goals)}});
- T(nm+' objectifs : enregistrés, progression du jour exacte',g.saved==='{"day":150000,"month":3000000}'&&g.txt.includes(g.pct+' %'),JSON.stringify(g));
+ T(nm+' objectifs : enregistrés, progression du jour exacte',g.saved==='{"day":150000,"month":3000000}'&&(g.pct>=100?/atteint/i.test(g.txt):g.txt.includes(g.pct+' %')),JSON.stringify(g));
  await p.screenshot({path:`/tmp/refonte2/p5_${nm}_widgets.png`,fullPage:true});
  // 3. optionnels masqués par défaut hors démo, et le restent quand on masque autre chose
  await p.evaluate(()=>{const A=LAGO.api;Object.keys(localStorage).filter(k=>k.startsWith('lago-dash-')||k.startsWith('lago-dirmode-')).forEach(k=>localStorage.removeItem(k));A.S.demoSector=''});
