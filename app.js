@@ -4931,7 +4931,7 @@ let ciMsg='';
 function vEntrees(m){
   const t=today(),ex=S.sales.filter(s=>!s.demo&&s.slot&&s.slot.startsWith(t)).reduce((a,s)=>a+(s.jumpers||0),0);
   const todayE=entries().filter(e=>dkey(new Date(e.ts))===t).sort((a,b)=>b.ts-a.ts),en=todayE.reduce((a,e)=>a+e.n,0);
-  const cam=!!(window.BarcodeDetector&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+  const cam=qrCam();
   m.innerHTML=`<div class="x3scan"><label for="cin" class="lab">Scanner un QR code ou saisir un code</label>
    <div style="display:flex;gap:8px"><input id="cin" class="x3big" autocomplete="off" autocapitalize="characters" placeholder="T-0001, CS-… ou CC-…" aria-label="Code à scanner"><button class="btn primary" data-act="x3_ciok">Valider</button>${cam?`<button class="btn" data-act="x3_cam">Caméra</button>`:''}</div>
    <p class="muted" style="margin:6px 0 0">Une douchette USB ou Bluetooth fonctionne directement : le champ reste prêt à recevoir le code.</p></div>
@@ -4966,15 +4966,18 @@ function ciLookup(raw){
   if(g){const st=giftState(g);showModal(`${mh('Carte cadeau')}<div class="gc-card"><b class="num">${esc(g.code)}</b><strong>${eurP(g.bal)}</strong><span>${GSL[st][0]} · à utiliser en caisse</span></div>`);return}
   toast('Code inconnu : '+c);
 }
-async function ciCam(){
+/* caméra : lecteur du navigateur (Chrome, Android) ou lecteur de secours de js/qrscan.js (iPhone, iPad) */
+function qrCam(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&(window.BarcodeDetector||window.LagoQR))}
+function qrDet(){return window.BarcodeDetector?new BarcodeDetector({formats:['qr_code']}):LagoQR.detector()}
+async function ciCam(onCode){
   try{
-    const det=new BarcodeDetector({formats:['qr_code']}),st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    const det=qrDet(),st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
     showModal(`${mh('Scanner avec la caméra')}<video id="x3v" class="x3vid" playsinline muted></video><p class="muted" style="text-align:center">Placez le QR code dans le cadre.</p>`);
     const v=$('#x3v');v.srcObject=st;await v.play();
     const stop=()=>st.getTracks().forEach(t=>t.stop());
     (async function loop(){
       if(!document.body.contains(v)){stop();return}
-      try{const r=await det.detect(v);if(r.length){stop();closeModal();ciLookup(r[0].rawValue);return}}catch(e){}
+      try{const r=await det.detect(v);if(r.length){stop();closeModal();(onCode||ciLookup)(r[0].rawValue);return}}catch(e){}
       setTimeout(loop,250);
     })();
   }catch(e){toast('Caméra indisponible ici : utilisez une douchette ou saisissez le code')}
@@ -5663,7 +5666,7 @@ setInterval(()=>{
 },1500);
 document.addEventListener('change',e=>{if(e.target.id==='x4_signup'&&isAdmin()){S.settings.signup=e.target.checked;save();toast(e.target.checked?'« Créer mon compte » affiché sur les appareils d’équipe':'Création de compte réservée à l’administrateur')}});
 /* ---- écran de connexion : état de l'équipe, afficher le mot de passe ---- */
-const LAGO_V='v179';
+const LAGO_V='v180';
 function gateShell(inner){gateShellBase(inner);gateStat();try{const c=gate().querySelector('.gcard');if(c)c.insertAdjacentHTML('beforeend',langLink())}catch(e){}}
 function gateStat(){
   const g=document.getElementById('gate');if(!g||g.hidden)return;
@@ -12478,7 +12481,7 @@ function qrPrev(){
   return d?(s?`<div class="x3q">${s}</div><p class="muted" style="text-align:center;margin:6px 0 0;word-break:break-all">${esc(d.length>80?d.slice(0,80)+'…':d)}</p>`:`<p class="warn-t" style="text-align:center">Contenu trop long pour un QR code (environ 200 caractères maximum).</p>`):`<p class="muted" style="text-align:center">Remplissez le formulaire : le QR code apparaît ici.</p>`;
 }
 function vQr(m){
-  const cam=!!(window.BarcodeDetector&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),L=[...qrs()].sort((a,b)=>b.ts-a.ts);
+  const cam=qrCam(),L=[...qrs()].sort((a,b)=>b.ts-a.ts);
   m.innerHTML=`<div class="card"><h3>Scanner un QR code</h3><div class="x3scan"><div style="display:flex;gap:8px"><input id="cin" class="x3big" autocomplete="off" autocapitalize="characters" placeholder="Code ou QR à scanner" aria-label="Code à scanner"><button class="btn primary" data-act="x3_ciok">Valider</button>${cam?`<button class="btn" data-act="x3_cam">${ic('qr')}Caméra</button>`:''}</div>
    <p class="muted" style="margin:6px 0 0">Reconnaît les billets, carnets de séances, cartes cadeaux, événements, invités, cartes CSE et vos QR codes. Une douchette fonctionne directement.</p></div></div>
    <div class="card"><h3>Créer un QR code</h3><div class="tgs" role="tablist">${QRT.map(([k,l])=>`<button type="button" class="tg ${qrx.t===k?'on':''}" data-act="qr_t" data-v="${k}">${l}</button>`).join('')}</div>
@@ -13553,10 +13556,11 @@ async function walFlush(){
 /* règles de confidentialité : une fiche effacée ou anonymisée retire aussi sa carte du téléphone */
 cnAnon=(o=>function(c){const id=c&&c.wid,r=o.apply(this,arguments);if(id){c.wid='';c.wurl='';c.wh='';if(walOn())walRevoke(id)}return r})(cnAnon);
 /* envoi du lien au client */
-function walMsg(c){const nm=S.settings.name||'Lago';return 'Bonjour '+firstName(c.name)+', voici votre carte de fidélité '+nm+' à ajouter à votre téléphone (Apple Wallet ou Google Wallet) : '+c.wurl}
+function walTxt(c){const nm=S.settings.name||'Lago';return 'Bonjour '+firstName(c.name)+', voici votre carte de fidélité '+nm+' à ajouter à votre téléphone (Apple Wallet ou Google Wallet). Sur iPhone, ouvrez le lien avec Safari :'}
+function walMsg(c){return walTxt(c)+' '+c.wurl}
 async function walMail(c){
   const doc=mlRender({subject:tr('Votre carte de fidélité')+' '+(S.settings.name||''),title:tr('Votre carte de fidélité'),pre:tr('Ajoutez-la à votre téléphone'),parts:[
-    {t:'p',x:mlHello(c.name)},{t:'p',x:tr('Voici votre carte de fidélité. Ouvrez ce lien depuis votre téléphone pour l’ajouter à Apple Wallet ou à Google Wallet : vos points s’y mettront à jour tout seuls.')},
+    {t:'p',x:mlHello(c.name)},{t:'p',x:tr('Voici votre carte de fidélité. Ouvrez ce lien depuis votre téléphone pour l’ajouter à Apple Wallet ou à Google Wallet (sur iPhone, avec Safari) : vos points s’y mettront à jour tout seuls.')},
     {t:'box',x:c.wurl},{t:'small',x:tr('Présentez le code de la carte en caisse avant de payer.')}]});
   return mlSend({to:c.email,toName:c.name,subject:doc.subject,html:doc.html,kind:'wallet',ref:c.name});
 }
@@ -13572,7 +13576,8 @@ function walBlock(c){
   return `<div class="card walc"><div class="mrow"><b>Carte sur téléphone</b><span class="pill ${ok&&!err?'ok':'warn'}">${err?'À vérifier':ok?'À jour':'Mise à jour en cours'}</span></div>
     <div class="walqr">${c.wurl?`<div class="walq">${qrSvg(c.wurl,150)}</div>`:''}<p class="muted" style="font-size:13.5px;margin:0">Le client scanne ce code avec son téléphone, ou reçoit le lien ci-dessous. Sur iPhone, ouvrez-le dans Safari.</p></div>
     ${err?`<p class="warn-t" role="alert" style="margin:8px 0 0">${esc(err)}</p>`:''}
-    <div class="acts" style="margin-top:10px">${c.wurl?`<button class="btn" type="button" data-act="wal_cp" data-id="${c.id}">Copier le lien</button>`:''}
+    <div class="acts" style="margin-top:10px">${c.wurl&&navigator.share?`<button class="btn primary" type="button" data-act="wal_share" data-id="${c.id}">Partager le lien</button>`:''}
+     ${c.wurl?`<button class="btn" type="button" data-act="wal_cp" data-id="${c.id}">Copier le lien</button>`:''}
      ${c.phone&&c.wurl?`<button class="btn" type="button" data-act="wal_sms" data-id="${c.id}">Envoyer par SMS</button>`:''}
      ${c.email&&c.wurl?`<button class="btn" type="button" data-act="wal_mail" data-id="${c.id}">Envoyer par e-mail</button>`:''}
      <button class="btn" type="button" data-act="wal_up" data-id="${c.id}">Mettre à jour</button>
@@ -13598,6 +13603,7 @@ document.addEventListener('click',async e=>{
   }
   if(a==='wal_save'){walSave();return}
   if(a==='wal_test'){walTest();return}
+  if(a==='wal_share'&&c){try{await navigator.share({title:'Carte de fidélité '+(S.settings.name||''),text:walTxt(c),url:c.wurl})}catch(x){}return}
   if(a==='wal_cp'&&c){try{await navigator.clipboard.writeText(c.wurl);toast('Lien copié')}catch(x){toast(c.wurl)}return}
   if(a==='wal_sms'&&c){location.href='sms:'+String(c.phone).replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(walMsg(c));return}
   if(a==='wal_mail'&&c){
@@ -13626,10 +13632,11 @@ pickClient=(o=>function(){
   o.apply(this,arguments);
   try{
     const s=document.querySelector('#modal .search');
-    if(s&&walOn()&&window.BarcodeDetector&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)s.insertAdjacentHTML('afterend','<button class="btn" type="button" data-act="wal_scan" style="width:100%;margin:8px 0">Scanner la carte du client</button>');
+    if(s&&walOn()&&qrCam())s.insertAdjacentHTML('afterend','<button class="btn" type="button" data-act="wal_scan" style="width:100%;margin:8px 0">Scanner la carte du client</button>');
   }catch(e){}
 })(pickClient);
-document.addEventListener('click',e=>{if(e.target.closest('[data-act="wal_scan"]'))ciCam()});
+/* depuis le choix du client en caisse : la carte lue est rattachée au ticket (et non ouverte comme une fiche) */
+document.addEventListener('click',e=>{if(e.target.closest('[data-act="wal_scan"]'))ciCam(t=>{if(walParse(t))drawPick(t);else toast('Ce code n’est pas une carte de fidélité Lago')})});
 /* réglage */
 const WAL_COL={orange:'#F76300',blue:'#31ACF0',green:'#2E9E5B',red:'#D64545',purple:'#7A4FD6',dark:'#1D1F27'};
 function walForm(){
