@@ -816,3 +816,11 @@ body.till .pos .tile:not(.pk):not(.pe):active{transform:none;filter:brightness(.
 .cfrr .grow{min-width:0}
 .cfrr .grow b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
 @media (max-width:480px){.cfrs .btn{min-width:42px;min-height:42px}.cfrs{gap:6px}}
+
+/* caisse sur téléphone : les sous-catégories tiennent sur UNE ligne qui défile (avant : 3 à 4 lignes qui mangeaient l'écran, aucun produit visible sur un petit iPhone) */
+@media (max-width:700px){
+  .pos>section>.chips.sub{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;margin:-2px 0 8px;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .pos>section>.chips.sub::-webkit-scrollbar{display:none}
+  .pos>section>.chips.sub .cat.subc,.pos>section>.chips.sub .chip{flex:none;min-height:40px;font-size:13.5px;font-weight:600;padding:0 14px;white-space:nowrap}
+  .pos>section>.chips#chips .cat{min-height:46px}
+}
