@@ -9281,6 +9281,24 @@ async function webOpen(r){
 const webDb=()=>{const c=cloudCfg();return c&&c.u?c.u.replace(/\/+$/,''):''};
 const webDbNow=()=>{const c=cloudCfg();return c&&c.u?cHostFor(c,c.alt):''};
 const webU=p=>webDbNow()+'/pub/'+webCfg().k+'/'+p+'.json';
+/* Écritures du gérant dans pub/<clé> (réglages, places, paiement, effacement de demandes) : par le serveur Lago Cloud quand cet appareil a le jeton propriétaire, ce qui permet de fermer l'écriture
+   publique de ces nœuds dans les règles Firebase ; sinon (autre base, appareil d'équipe, serveur injoignable ou ancienne version du serveur) directement dans Firebase, comme avant.
+   ops : [{m:'PUT'|'PATCH'|'DELETE', p:'' | 'cfg' | 'base' | 'pay' | 'web' | 'req/<id>', v}] ; renvoie {ok,status}. */
+async function pubWrite(ops){
+  const c=cloudCfg(),w=webCfg();
+  if(typeof ssOn==='function'&&ssOn()&&c.o&&(w.k||'').length>=16){
+    try{
+      const r=await fetch(c.w.replace(/\/+$/,'')+'/v1/pub/write',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({r:c.r,o:c.o,k:w.k,ops})});
+      if(r.ok)return{ok:true,status:r.status,via:'srv'};
+    }catch(e){}
+  }
+  let st=200;
+  for(const o of ops){
+    try{const r=await fetch(webU(o.p),{method:o.m,headers:o.m==='DELETE'?undefined:{'content-type':'application/json'},body:o.m==='DELETE'?undefined:JSON.stringify(o.v)});if(!r.ok)return{ok:false,status:r.status,via:'fb'};st=r.status}
+    catch(e){return{ok:false,status:0,via:'fb'}}
+  }
+  return{ok:true,status:st,via:'fb'};
+}
 const webReady=()=>{const w=webCfg();return !!((w.on||(w.reg&&w.reg.on)||(w.api&&w.api.on))&&w.k&&w.pub&&w.priv&&cloudOn())};
 function webEmbedParam(){const w=webCfg();return wb64(new TextEncoder().encode(JSON.stringify({u:webDb(),k:w.k,p:w.pub,...(payCfg().pub?{s:payCfg().pub}:{})})))}
 const webLink=()=>WEB_PAGE+'?c='+webEmbedParam();
@@ -9321,8 +9339,8 @@ async function fbDiag(){
   const badR=['cfg','base','web','pay'].filter((n,i)=>!rd[i].ok);
   row(badR.length?'ko':'ok',badR.length?'Pages de réservation et de paiement : lecture refusée ('+badR.join(', ')+')':'Pages de réservation et de paiement : lecture autorisée',badR.length?'Règles à mettre à jour : collez le texte proposé puis « Publier » dans Firebase.':'');
   /* écriture des places réservées (essai effacé aussitôt) */
-  const wp=await q('PUT',P+'web/_essai.json',{0:0});
-  if(wp.ok)q('DELETE',P+'web/_essai.json').catch(()=>{});
+  const wp=await q('PUT',P+'web/1970-01-01.json',{0:0});   /* une date réelle (les règles refusent les autres noms) : essai effacé aussitôt */
+  if(wp.ok)q('DELETE',P+'web/1970-01-01.json').catch(()=>{});
   row(wp.ok?'ok':'ko',wp.ok?'Réservations en ligne : écriture des places autorisée':'Réservations en ligne : écriture refusée',wp.ok?'':'Règles à mettre à jour : collez le texte proposé puis « Publier » dans Firebase.');
   /* paiements et demandes (index) */
   const [pn,rq]=await Promise.all([q('GET',P+'pn.json?orderBy="t"&limitToFirst=1'),q('GET',P+'req.json?orderBy="ts"&limitToFirst=1')]);
@@ -9374,7 +9392,7 @@ async function webPublish(force){
   const cfgO=webCfgOut(w),baseO=w.on?webBase(w):null,h=JSON.stringify([{...cfgO,upd:0},baseO]);
   if(!force&&h===WEBR.h&&Date.now()-WEBR.t<600000)return true;
   try{
-    const r=await fetch(webU('').replace(/\.json$/,'')+'.json',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({cfg:cfgO,base:baseO})});
+    const r=await pubWrite([{m:'PATCH',p:'',v:{cfg:cfgO,base:baseO}}]);
     if(!r.ok)throw new Error('http '+r.status);
     WEBR.h=h;WEBR.t=Date.now();WEBR.err='';w.lastPub=WEBR.t;return true;
   }catch(e){WEBR.err=fbErr(e);return false}
@@ -9399,7 +9417,7 @@ async function webReconcile(){
   if(!webReady()||!webCfg().on)return;
   const exp={},t0=addDays(today(),-1);
   webArr().filter(b=>(b.st==='ok'||b.st==='full')&&b.date>=t0).forEach(b=>webSlots(b).forEach(([i,n])=>{(exp[b.date]=exp[b.date]||{});exp[b.date][i]=(exp[b.date][i]||0)+n}));
-  try{const r=await fetch(webU('web'),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(Object.keys(exp).length?exp:null)});if(r.ok)WEBR.rec=Date.now()}catch(e){}
+  try{const r=await pubWrite([{m:'PUT',p:'web',v:Object.keys(exp).length?exp:null}]);if(r.ok)WEBR.rec=Date.now()}catch(e){}
 }
 /* ---------- importer les demandes ---------- */
 function webRebuild(){
@@ -9476,7 +9494,7 @@ async function webPoll(){
     }
     /* nettoyage des demandes de plus de 8 jours, déjà importées */
     const old=Object.keys(J).filter(id=>J[id]&&+J[id].ts<Date.now()-8*86400000&&webArr().some(b=>b.id===id));
-    for(const id of old.slice(0,20))fetch(webU('req/'+id),{method:'DELETE'}).catch(()=>{});
+    for(let i=0;i<Math.min(old.length,20);i+=6)pubWrite(old.slice(i,Math.min(i+6,20)).map(id=>({m:'DELETE',p:'req/'+id}))).catch(()=>{});
     WEBR.pend=0;
     /* remise à jour des compteurs publics : après un moment sans nouvelle demande */
     if(Date.now()-WEBR.rec>300000&&Date.now()-Math.max(maxTs,WEBR.seen||0)>180000)await webReconcile();
@@ -9602,7 +9620,7 @@ document.addEventListener('change',async e=>{
       if(!cloudOn()){t.checked=false;toast('Connectez d’abord l’équipe (Paramètres › Personnaliser › Équipe connectée)');return}
       w.on=true;webSite(w);try{await webKeys(w)}catch(x){w.on=false;t.checked=false;toast('Ce navigateur ne permet pas de créer les clés de chiffrement');return}
       toast('Réservation en ligne activée');
-    }else{w.on=false;fetch(webU('cfg'),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({on:false})}).catch(()=>{});toast('Réservation en ligne fermée')}
+    }else{w.on=false;pubWrite([{m:'PATCH',p:'cfg',v:{on:false}}]).catch(()=>{});toast('Réservation en ligne fermée')}
     redo=true;
   }
   else if(t.dataset.web==='prod'||t.dataset.web==='add'){const k=t.dataset.web==='prod'?'prods':'adds',i=w[k].indexOf(t.dataset.id);if(t.checked&&i<0)w[k].push(t.dataset.id);if(!t.checked&&i>=0)w[k].splice(i,1)}
@@ -9818,7 +9836,7 @@ async function payPublish(force){
   if(!force&&b===PAYS.h&&Date.now()-PAYS.t<1800000)return true;
   try{
     const s=await paySign(b);
-    const r=await fetch(webU('pay'),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({b,s,t:Date.now()})});
+    const r=await pubWrite([{m:'PUT',p:'pay',v:{b,s,t:Date.now()}}]);
     if(!r.ok)throw new Error('http '+r.status);
     PAYS.h=b;PAYS.t=Date.now();PAYS.err='';return true;
   }catch(e){PAYS.err=fbErr(e);return false}
@@ -14785,7 +14803,8 @@ async function regPurge(){
     const r=await fetch(webU('req')+'?orderBy="ts"&endAt='+(Date.now()-8*864e5),{cache:'no-store'});
     if(!r.ok)return;
     const J=await r.json()||{};
-    for(const id of Object.keys(J).filter(i=>ids.includes(i)).slice(0,30))await fetch(webU('req/'+id),{method:'DELETE'}).catch(()=>{});
+    const del=Object.keys(J).filter(i=>ids.includes(i)).slice(0,30);
+    for(let i=0;i<del.length;i+=6)await pubWrite(del.slice(i,i+6).map(id=>({m:'DELETE',p:'req/'+id}))).catch(()=>{});
   }catch(e){}
   finally{REG_PURGE.busy=false}
 }
@@ -14832,7 +14851,7 @@ document.addEventListener('change',async e=>{
       const w0=webCfg();webSite(w0);try{await webKeys(w0)}catch(x){t.checked=false;toast('Ce navigateur ne permet pas de créer les clés de chiffrement');return}
       Object.assign(webCfg(),{k:w0.k,pub:w0.pub,priv:w0.priv});
       regCfg().on=true;toast('Inscription en ligne ouverte');
-    }else{r.on=false;fetch(webU('cfg')+'',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({reg:{on:false}})}).catch(()=>{});toast('Inscription en ligne fermée')}
+    }else{r.on=false;pubWrite([{m:'PATCH',p:'cfg',v:{reg:{on:false}}}]).catch(()=>{});toast('Inscription en ligne fermée')}
     redo=true;
   }
   else if(t.id==='reg_tel')r.tel=['req','opt','off'].includes(t.value)?t.value:'req';
@@ -16073,6 +16092,9 @@ drawCart=(o=>function(){const r=o.apply(this,arguments);try{lagoCall('cart')}cat
   try{A['drawCart']=drawCart}catch(e){}
   try{A['tapProduct']=tapProduct}catch(e){}
   try{A['ticketPrintHtml']=ticketPrintHtml}catch(e){}
+  try{A['pubWrite']=pubWrite}catch(e){}
+  try{A['webPublish']=webPublish}catch(e){}
+  try{A['payPublish']=payPublish}catch(e){}
   try{A['cfRefund']=cfRefund;A['cfRefPlan']=cfRefPlan;A['cfRefState']=cfRefState;A['cfCancel']=cfCancel;A['cfSealOne']=cfSealOne;A['cfEns']=cfEns;A['cfVerify']=cfVerify;A['cfAvOf']=cfAvOf}catch(e){}
   try{A['hm']=hm}catch(e){}
   try{A['clientName']=clientName}catch(e){}
